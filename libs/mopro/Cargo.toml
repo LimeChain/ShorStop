@@ -3,6 +3,7 @@ resolver = "2"
 members = [
     "plonky3-adapter",
     "binius-adapter",
+    "mopro-bindings",
 ]
 
 [workspace.package]

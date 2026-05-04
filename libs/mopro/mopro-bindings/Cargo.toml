@@ -1,0 +1,61 @@
+
+[package]
+name = "mopro-bindings"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+crate-type = ["lib", "cdylib", "staticlib"]
+
+# Adapters for different proof systems
+[features]
+default = ["uniffi"]
+uniffi = ["mopro-ffi/uniffi"]
+flutter = ["mopro-ffi/flutter"]
+wasm = ["mopro-ffi/wasm"]
+
+[dependencies]
+mopro-ffi = { version = "=0.3.5" }
+thiserror = "2.0.12"
+anyhow = "1.0.99"
+tokio = { version = "1.52.1", features = ["rt", "rt-multi-thread"] }
+
+# Renamed direct dep — same `uniffi` crate that mopro-ffi pulls
+# transitively, but tagged here only to enable the `tokio` feature so
+# `#[uniffi::export(async_runtime = "tokio")]` compiles. The local name
+# is `_uniffi_tokio_feature` to avoid colliding with the `extern crate
+# uniffi` that `mopro_ffi::app!()` injects. We never reference this
+# directly in code; cargo unifies features across both declarations of
+# the same package, so the single compiled `uniffi` ends up with
+# `bindgen + tokio` enabled together.
+_uniffi_tokio_feature = { package = "uniffi", version = "=0.29.0", features = ["tokio"] }
+
+# Our STARK adapters. Plain Rust crates — no UniFFI plumbing of their own;
+# this crate (`mopro-bindings`) is the single point that exposes them to
+# foreign languages via #[uniffi::export].
+plonky3-adapter = { path = "../plonky3-adapter" }
+binius-adapter = { path = "../binius-adapter" }
+
+# CIRCOM_DEPENDENCIES
+# HALO2_DEPENDENCIES
+# NOIR_DEPENDENCIES
+# GNARK_DEPENDENCIES
+
+[build-dependencies]
+# CIRCOM_BUILD_DEPENDENCIES
+# HALO2_BUILD_DEPENDENCIES
+# NOIR_BUILD_DEPENDENCIES
+# GNARK_BUILD_DEPENDENCIES
+
+[dev-dependencies]
+mopro-ffi = { version = "=0.3.5", features = ["uniffi-tests"] }
+
+# CIRCOM_DEV_DEPENDENCIES
+# HALO2_DEV_DEPENDENCIES
+# NOIR_DEV_DEPENDENCIES
+# GNARK_DEV_DEPENDENCIES
+
+[target.wasm32-unknown-unknown.dependencies]
+mopro-ffi = { version = "=0.3.5", features = ["wasm"] }
+wasm-bindgen = "0.2"
+serde-wasm-bindgen = "0.6"

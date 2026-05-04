@@ -1,0 +1,7 @@
+rust:
+  directory: /Users/danielhalachev/ShorStop/libs/mopro/mopro-bindings
+  manifestPath: Cargo.toml
+
+android:
+    apiLevel: 28
+    useSharedLibrary: true
