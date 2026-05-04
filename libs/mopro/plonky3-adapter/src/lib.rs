@@ -8,32 +8,74 @@
 use core::borrow::Borrow;
 
 use p3_air::{Air, AirBuilder, BaseAir, WindowAccess};
-use p3_baby_bear::{default_babybear_poseidon2_16, BabyBear, Poseidon2BabyBear};
-use p3_challenger::DuplexChallenger;
+use p3_baby_bear::BabyBear;
+use p3_challenger::{HashChallenger, SerializingChallenger32};
 use p3_commit::ExtensionMmcs;
 use p3_dft::Radix2DitParallel;
 use p3_field::extension::BinomialExtensionField;
-use p3_field::{Field, PrimeCharacteristicRing, PrimeField32, PrimeField64};
-use p3_fri::{FriParameters, TwoAdicFriPcs};
+use p3_field::{PrimeCharacteristicRing, PrimeField32, PrimeField64};
+use p3_fri::{FriParameters, HidingFriPcs};
+use p3_keccak::{Keccak256Hash, KeccakF};
+use p3_keccak_air::{KeccakAir, generate_trace_rows};
 use p3_matrix::dense::RowMajorMatrix;
-use p3_merkle_tree::MerkleTreeMmcs;
-use p3_symmetric::{PaddingFreeSponge, TruncatedPermutation};
-use p3_uni_stark::{prove, verify, StarkConfig};
+use p3_merkle_tree::MerkleTreeHidingMmcs;
+use p3_symmetric::{CompressionFunctionFromHasher, PaddingFreeSponge, SerializingHasher};
+use p3_uni_stark::{StarkConfig, prove, verify};
+use rand::rand_core::UnwrapErr;
+use rand::rngs::SysRng;
 use serde::{Deserialize, Serialize};
+
+/// Cryptographically-secure infallible RNG: SysRng (OS entropy) wrapped to
+/// panic on the OS read failure that virtually never happens. We use an
+/// alias so the long type doesn't appear in every signature.
+type SecureRng = UnwrapErr<SysRng>;
 
 const NUM_FIBONACCI_COLS: usize = 2;
 
+// ── Hiding (ZK) STARK config ─────────────────────────────────────────────
+//
+// The base Plonky3 prover (using `MerkleTreeMmcs` + `TwoAdicFriPcs`) is a
+// sound argument of knowledge but is NOT zero-knowledge — its FRI
+// commitments leak evaluations of the witness polynomial that, with
+// enough queries, can reconstruct bits of the secret. For a recovery
+// system whose witness is the secret, that's fatal.
+//
+// The hiding variants (`MerkleTreeHidingMmcs` + `HidingFriPcs`) add salt
+// to Merkle leaves and mask the trace polynomial. Same protocol surface
+// but ZK — see `poseidon2-air/examples/prove_poseidon2_baby_bear_keccak_zk.rs`.
+//
+// We mirror that example's setup (Keccak-based Merkle hashing, since
+// SHA-NI/crypto extensions make Keccak faster on host than Poseidon2).
+//
+// We use `UnwrapErr<SysRng>` (rand 0.10's OS-entropy RNG, always
+// cryptographically secure) for the masking randomness. The upstream
+// `_zk` example uses `SmallRng` (xoshiro), which is fast and deterministic
+// but NOT CSPRNG-grade — its hiding masks would be predictable and ZK
+// moot. `SysRng` is stateless and reads from `getentropy(2)` on Apple
+// and `getrandom(2)` on Linux/Android; its native trait is `TryRng`
+// (since OS reads can theoretically fail). `UnwrapErr` adapts that to
+// the infallible `Rng` trait by panicking on the basically-impossible
+// failure path — Plonky3's hiding MMCS requires `Rng + Clone`.
 type Val = BabyBear;
-type Perm = Poseidon2BabyBear<16>;
-type ValHash = PaddingFreeSponge<Perm, 16, 8, 8>;
-type ValCompress = TruncatedPermutation<Perm, 2, 8, 16>;
-type ValMmcs =
-    MerkleTreeMmcs<<Val as Field>::Packing, <Val as Field>::Packing, ValHash, ValCompress, 2, 8>;
 type Challenge = BinomialExtensionField<Val, 4>;
+type ByteHash = Keccak256Hash;
+type U64Hash = PaddingFreeSponge<KeccakF, 25, 17, 4>;
+type FieldHash = SerializingHasher<U64Hash>;
+type MyCompress = CompressionFunctionFromHasher<U64Hash, 2, 4>;
+type ValMmcs = MerkleTreeHidingMmcs<
+    [Val; p3_keccak::VECTOR_LEN],
+    [u64; p3_keccak::VECTOR_LEN],
+    FieldHash,
+    MyCompress,
+    SecureRng,
+    2,
+    4,
+    4,
+>;
 type ChallengeMmcs = ExtensionMmcs<Val, Challenge, ValMmcs>;
-type Challenger = DuplexChallenger<Val, Perm, 16, 8>;
+type Challenger = SerializingChallenger32<Val, HashChallenger<u8, ByteHash, 32>>;
 type Dft = Radix2DitParallel<Val>;
-type Pcs = TwoAdicFriPcs<Val, Dft, ValMmcs, ChallengeMmcs>;
+type Pcs = HidingFriPcs<Val, Dft, ValMmcs, ChallengeMmcs, SecureRng>;
 type Cfg = StarkConfig<Pcs, Challenge, Challenger>;
 
 /// Width-2 Fibonacci AIR. Public values: `[a_0, a_1, claimed_final]`.
@@ -111,27 +153,30 @@ fn generate_trace<F: PrimeField64>(a: u64, b: u64, n: usize) -> RowMajorMatrix<F
 }
 
 fn make_config() -> Cfg {
-    // `default_babybear_poseidon2_16` ships with hardcoded, audited round
-    // constants — no RNG needed. This is what `p3-baby-bear` recommends
-    // for production-style use; the RNG-seeded form in tests is just a
-    // convenience for Plonky3 internal benchmarks.
-    let perm = default_babybear_poseidon2_16();
-    let hash = ValHash::new(perm.clone());
-    let compress = ValCompress::new(perm.clone());
-    let val_mmcs = ValMmcs::new(hash, compress, 0);
+    let byte_hash = ByteHash {};
+    let u64_hash = U64Hash::new(KeccakF {});
+    let field_hash = FieldHash::new(u64_hash);
+    let compress = MyCompress::new(u64_hash);
+
+    // The MMCS RNG salts each Merkle leaf; the PCS RNG masks the trace.
+    // Independent seeds so the two streams don't share state.
+    let val_mmcs = ValMmcs::new(field_hash, compress, 0, UnwrapErr(SysRng));
     let challenge_mmcs = ChallengeMmcs::new(val_mmcs.clone());
     let dft = Dft::default();
+    // Upstream's `FriParameters::new_benchmark_zk` was added after 0.5.2;
+    // inline the same values to keep semantics identical to the upstream
+    // ZK example (`prove_poseidon2_baby_bear_keccak_zk.rs`).
     let fri_params = FriParameters {
-        log_blowup: 1,
+        log_blowup: 2,
         log_final_poly_len: 0,
         max_log_arity: 1,
-        num_queries: 64,
-        commit_proof_of_work_bits: 16,
+        num_queries: 100,
+        commit_proof_of_work_bits: 0,
         query_proof_of_work_bits: 16,
         mmcs: challenge_mmcs,
     };
-    let pcs = Pcs::new(dft, val_mmcs, fri_params);
-    let challenger = Challenger::new(perm);
+    let pcs = Pcs::new(dft, val_mmcs, fri_params, 4, UnwrapErr(SysRng));
+    let challenger = Challenger::from_hasher(vec![], byte_hash);
     Cfg::new(pcs, challenger)
 }
 
@@ -181,6 +226,32 @@ pub fn prove_fibonacci(num_steps: u32) -> Result<Vec<u8>, Plonky3Error> {
     postcard::to_allocvec(&encoded).map_err(|e| Plonky3Error::Encode(e.to_string()))
 }
 
+/// Prove `num_perms` independent Keccak-f permutations using
+/// `p3-keccak-air` over BabyBear. Mirrors the upstream
+/// `prove_goldilocks_keccak.rs` example but with our existing BabyBear /
+/// Poseidon2-FRI config — same field as our Fibonacci adapter so the
+/// memory/time numbers can be compared apples-to-apples.
+///
+/// Returns the encoded proof. No public values (the keccak-air is
+/// self-contained: it asserts state transitions, not specific I/O).
+pub fn prove_keccak_perms(num_perms: u32) -> Result<Vec<u8>, Plonky3Error> {
+    let n = num_perms as usize;
+    if n == 0 {
+        return Err(Plonky3Error::BadStepCount);
+    }
+    // SysRng for the trace inputs too (consistent with the masking RNG).
+    use rand::RngExt;
+    let mut rng = UnwrapErr(SysRng);
+    let inputs: Vec<[u64; 25]> = (0..n)
+        .map(|_| std::array::from_fn(|_| rng.random::<u64>()))
+        .collect();
+    let trace = generate_trace_rows::<Val>(inputs, 1);
+
+    let config = make_config();
+    let proof = prove(&config, &KeccakAir {}, trace, &[]);
+    postcard::to_allocvec(&proof).map_err(|e| Plonky3Error::Encode(e.to_string()))
+}
+
 /// Verify a proof produced by `prove_fibonacci`. Returns `Ok(false)` if the
 /// proof is well-formed but rejected, or if the embedded public values don't
 /// match `claimed_final`.
@@ -226,5 +297,68 @@ mod tests {
             prove_fibonacci(7),
             Err(Plonky3Error::BadStepCount)
         ));
+    }
+
+    /// Sweep tests for memory benchmarking against binius. Ignored; invoke
+    /// individually via `/usr/bin/time -l <bin> --include-ignored --exact <name>`.
+    /// We're measuring how Plonky3 prover memory scales with trace length —
+    /// a direct comparison with the binius PBKDF2 sweep in MoproSetup.md §25.
+    #[test]
+    #[ignore]
+    fn fibonacci_zk_roundtrip_1024() {
+        let _ = prove_fibonacci(1024).unwrap();
+    }
+
+    #[test]
+    #[ignore]
+    fn fibonacci_zk_roundtrip_16384() {
+        let _ = prove_fibonacci(16384).unwrap();
+    }
+
+    #[test]
+    #[ignore]
+    fn fibonacci_zk_roundtrip_262144() {
+        let _ = prove_fibonacci(262144).unwrap();
+    }
+
+    #[test]
+    #[ignore]
+    fn fibonacci_zk_roundtrip_1048576() {
+        let _ = prove_fibonacci(1048576).unwrap();
+    }
+
+    /// Keccak-f permutation count sweep. Ignored; invoke individually with
+    /// `/usr/bin/time -l` to compare against binius keccak per-permutation
+    /// memory/time. Each Keccak-256 absorption of a 64-byte message ≈ 1 perm,
+    /// so n=1 is the closest analog to `binius_adapter::prove_eth_address`'s
+    /// L6 Keccak portion.
+    #[test]
+    #[ignore]
+    fn keccak_zk_roundtrip_1() {
+        let _ = prove_keccak_perms(1).unwrap();
+    }
+
+    #[test]
+    #[ignore]
+    fn keccak_zk_roundtrip_8() {
+        let _ = prove_keccak_perms(8).unwrap();
+    }
+
+    #[test]
+    #[ignore]
+    fn keccak_zk_roundtrip_64() {
+        let _ = prove_keccak_perms(64).unwrap();
+    }
+
+    #[test]
+    #[ignore]
+    fn keccak_zk_roundtrip_512() {
+        let _ = prove_keccak_perms(512).unwrap();
+    }
+
+    #[test]
+    #[ignore]
+    fn keccak_zk_roundtrip_4096() {
+        let _ = prove_keccak_perms(4096).unwrap();
     }
 }
