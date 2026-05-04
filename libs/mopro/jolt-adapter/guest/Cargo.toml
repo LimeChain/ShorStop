@@ -1,0 +1,27 @@
+[package]
+name = "guest"
+version = "0.1.0"
+edition = "2021"
+
+[features]
+guest = []
+
+[dependencies]
+jolt = { package = "jolt-sdk", git = "https://github.com/a16z/jolt" }
+# Mirror of the host-side dep but without the `host` feature (this is the
+# guest crate, compiled to RISC-V). The precompile sdk just exposes the
+# `Keccak256::digest(input)` API; the host knows how to translate the
+# emitted custom opcodes into the inline chip at prove time.
+jolt-inlines-keccak256 = { git = "https://github.com/a16z/jolt" }
+# secp256k1 inlines: Fq mul/square/div, Fr mul/square/div, GLV decomposition.
+# Jolt has no native scalar-mul opcode — `scalar_mul_g` in the guest still
+# loops over 128 bits — but each EC point op then dispatches to these
+# field-arithmetic precompiles, replacing thousands of plain-RISC-V cycles
+# per multiplication with a single custom instruction.
+jolt-inlines-secp256k1 = { git = "https://github.com/a16z/jolt" }
+
+# Software SHA-512 (no Jolt precompile exists — `jolt-inlines-sha2` only
+# ships SHA-256). `default-features = false` keeps the no_std path with
+# no host-side cpu-feature detection; `force-soft` avoids any
+# architecture-specific asm fallbacks the crate may pull in by default.
+sha2 = { version = "0.10", default-features = false, features = ["force-soft"] }

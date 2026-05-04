@@ -1,0 +1,62 @@
+# Standalone workspace — NOT a member of libs/mopro's workspace. Jolt
+# requires a `[patch.crates-io]` block (see below) and pins Rust 1.94 in
+# `rust-toolchain.toml`; both would conflict with binius/plonky3 if merged.
+# Run cargo from inside this directory to use the local toolchain.
+[package]
+name = "jolt-adapter"
+version = "0.1.0"
+edition = "2021"
+
+[workspace]
+members = ["guest"]
+
+[profile.release]
+# Generated `jolt new` template uses lto="fat" + codegen-units=1; on a tight
+# disk the link-step temp files exceed available space. Thin LTO is ~5%
+# slower runtime but ~3× cheaper to link and avoids the 99%-disk failure.
+debug = 1
+codegen-units = 1
+lto = "thin"
+
+[dependencies]
+# `zk` flips Jolt to BlindFold-ZK: the sumcheck stages get masked so the
+# proof transcript is simulatable from public inputs alone (no witness
+# leakage). Without it Jolt produces a sound argument of knowledge that
+# may leak bits of the witness — unacceptable for a recovery system whose
+# witness IS the secret. See jolt-sdk/Cargo.toml: `zk = ["jolt-core?/zk"]`.
+jolt-sdk = { git = "https://github.com/a16z/jolt", features = ["host", "zk"] }
+# Keccak-256 inline precompile. Guest calls
+# `jolt_inlines_keccak256::Keccak256::digest(input)` and the prover handles
+# each invocation via its custom RISC-V opcode (0x0B) instead of running
+# 24 rounds of Keccak-f as plain RISC-V instructions. Host needs `host`
+# feature because it instantiates the precompile chips at proof time.
+jolt-inlines-keccak256 = { git = "https://github.com/a16z/jolt", features = ["host"] }
+# secp256k1 inlines (Fq/Fr mul, square, div, and Fr GLV decomposition).
+# Same host-side `features = ["host"]` requirement as keccak256: the host
+# binary has to register these chips with the prover via `inventory` at link
+# time, otherwise the tracer panics on the corresponding custom opcodes.
+jolt-inlines-secp256k1 = { git = "https://github.com/a16z/jolt", features = ["host"] }
+guest = { path = "./guest" }
+tracing = "0.1"
+tracing-subscriber = "0.3"
+hex = "0.4"
+
+# Reference implementations of each BIP-39 stage. Used to print expected
+# outputs alongside Jolt's claimed output for sanity checking; verification
+# itself relies only on the Jolt prove → verify roundtrip.
+sha2 = "0.10"
+hmac = "0.12"
+pbkdf2 = "0.12"
+sha3 = "0.10"
+k256 = "0.13"
+# Used in `reference_bip32_eth` for the IL+parent_privkey mod n addition
+# (the host-side reference; the in-circuit version uses Secp256k1Fr.add).
+num-bigint = "0.4"
+
+[patch.crates-io]
+ark-ff = { git = "https://github.com/a16z/arkworks-algebra", branch = "dev/twist-shout" }
+ark-ec = { git = "https://github.com/a16z/arkworks-algebra", branch = "dev/twist-shout" }
+jolt-optimizations = { git = "https://github.com/a16z/arkworks-algebra", branch = "dev/twist-shout" }
+ark-serialize = { git = "https://github.com/a16z/arkworks-algebra", branch = "dev/twist-shout" }
+ark-bn254 = { git = "https://github.com/a16z/arkworks-algebra", branch = "dev/twist-shout" }
+allocative = { git = "https://github.com/facebookexperimental/allocative", rev = "85b773d85d526d068ce94724ff7a7b81203fc95e" }
