@@ -1,0 +1,81 @@
+[package]
+name = "binius-adapter"
+version = "0.1.0"
+edition = "2024"
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["lib"]
+
+# Binius64 is git-only. The crates we depend on are not published to
+# crates.io (the four `binius-*` 0.1.0 entries you'll find there are
+# placeholder name reservations, not real releases). All deps point at
+# the same git source — Cargo.lock will record the resolved commit, so
+# subsequent builds are reproducible until you `cargo update`.
+[dependencies]
+
+# CircuitBuilder DSL: add_inout / add_witness / add_constant_64 / assert_eq.
+# This is the API a circuit author writes against.
+binius-frontend  = { git = "https://github.com/IrreducibleOSS/binius64.git", branch = "main" }
+
+# Compiled circuit types: ConstraintSystem (output of builder.build()), Word
+# (a u64 wire), ValueVec (a witness vector), KeyCollection.
+binius-core      = { git = "https://github.com/IrreducibleOSS/binius64.git", branch = "main" }
+
+# Prover::setup / Prover::prove. Generates the proof transcript.
+binius-prover    = { git = "https://github.com/IrreducibleOSS/binius64.git", branch = "main" }
+
+# Verifier::setup / Verifier::verify. Used in two places:
+#   1. As an ingredient of `Prover::setup` (the prover and verifier share
+#      parameters, so the Prover constructor takes a Verifier).
+#   2. To back our `verify_*` functions — the off-chain reference verifier
+#      we use for the prove+verify benchmark loop on device.
+binius-verifier  = { git = "https://github.com/IrreducibleOSS/binius64.git", branch = "main" }
+
+# ProverTranscript / VerifierTranscript. Binius's prove/verify is
+# transcript-driven (Fiat-Shamir): the prover writes commitments and
+# challenges into the transcript, finalizes it, and those bytes ARE the proof.
+binius-transcript = { git = "https://github.com/IrreducibleOSS/binius64.git", branch = "main" }
+
+# Hash function compressions used inside the Merkle commitments. We pick
+# StdCompression (SHA-256) for the smoke test — hardware-accelerated on
+# every modern CPU. Vision4 is the ZK-friendly alternative for recursion.
+binius-hash      = { git = "https://github.com/IrreducibleOSS/binius64.git", branch = "main" }
+
+# The binary tower field BinaryField128bGhash (B128) and tower arithmetic.
+# Pulled explicitly so cargo resolves it without depending on a feature
+# flag of a transitive dep. Mostly defensive — it would resolve anyway.
+binius-field     = { git = "https://github.com/IrreducibleOSS/binius64.git", branch = "main" }
+
+# Pre-built ZK gadgets: SHA-256, SHA-512, HMAC-SHA512, Keccak, secp256k1,
+# ECDSA, etc. We build the BIP-39 → address circuit by composing these.
+binius-circuits  = { git = "https://github.com/IrreducibleOSS/binius64.git", branch = "main" }
+
+anyhow = "1.0"
+thiserror = "2.0"
+
+# Entropy source for the ZK prover's blinding RNG. ZKProver::prove takes
+# `impl CryptoRng`; we pass `rand::rng()` (ThreadRng), which is a per-thread
+# CSPRNG seeded from OS entropy and impls CryptoRng directly in rand 0.9
+# (OsRng does not, due to a missing DerefMut impl). Required for the ZK
+# property — a deterministic RNG would still be sound but trivially
+# distinguishable, breaking the simulator argument.
+rand = "0.9"
+
+# Out-of-circuit reference SHA-512 used at prove time to compute the
+# expected digest the circuit will assert against. In a production setup
+# the digest would be supplied by the caller; for the PoC the adapter
+# computes it itself for ergonomics.
+sha2 = "0.10"
+hmac = "0.12"
+pbkdf2 = "0.12"
+
+# Used by bip32.rs reference implementation for 256-bit modular arithmetic.
+num-bigint = "0.4"
+# Used by bip32.rs + eth_address.rs for compile-time curve constants.
+hex-literal = "0.4"
+# secp256k1 arithmetic for the eth_address reference implementation.
+k256 = { version = "0.13", default-features = false, features = ["arithmetic"] }
+# Keccak-256 reference implementation.
+sha3 = "0.10"

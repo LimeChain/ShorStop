@@ -1,0 +1,37 @@
+[package]
+name = "plonky3-adapter"
+version = "0.1.0"
+edition = "2021"
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["lib"]
+
+# Plonky3 publishes every crate we need to crates.io as of v0.5.2 (Apr 2026).
+# Pin to a single version across all p3-* deps to avoid resolver skew.
+[dependencies]
+p3-air         = "0.5.2"
+p3-baby-bear   = "0.5.2"
+p3-keccak      = "0.5.2"
+p3-keccak-air  = "0.5.2"
+# Match Plonky3's internal rand version (0.10) so the RNG types match.
+# `sys_rng` enables `OsRng` (OS-entropy CSPRNG, always cryptographically
+# secure). Default features pull in chacha20 0.10 stable (only
+# pre-releases exist on crates.io as of Apr 2026) which we don't need
+# since OsRng pulls entropy from the platform directly.
+rand           = { version = "0.10", default-features = false, features = ["sys_rng"] }
+p3-challenger  = "0.5.2"
+p3-commit      = "0.5.2"
+p3-dft         = "0.5.2"
+p3-field       = "0.5.2"
+p3-fri         = "0.5.2"
+p3-matrix      = "0.5.2"
+p3-merkle-tree = "0.5.2"
+p3-poseidon2   = "0.5.2"
+p3-symmetric   = "0.5.2"
+p3-uni-stark   = "0.5.2"
+
+postcard = { version = "1.0", features = ["alloc"] }
+serde = { version = "1.0", features = ["derive"] }
+thiserror = "2.0"
