@@ -7,7 +7,14 @@
 //!
 //! SHA-512 compression AIR lives in [`sha512_air`]; spec at
 //! `docs/sha512-spec.md`.
+//!
+//! Ed25519 fixed-base scalar-mult AIR lives in [`ed25519_air`]; spec at
+//! `docs/ed25519-spec.md`. (Module is currently a compile-clean scaffold;
+//! constraints land in subsequent commits.)
 
+pub mod batched_air;
+pub mod ed25519_air;
+pub mod range_check_u16_air;
 pub mod sha512_air;
 
 use core::borrow::Borrow;
@@ -50,6 +57,25 @@ fn fresh_secure_rng() -> SecureRng {
 type SecureRng = rand_chacha::ChaCha20Rng;
 
 const NUM_FIBONACCI_COLS: usize = 2;
+
+// ── FRI config knobs (bench-time toggle) ─────────────────────────────────
+//
+// Two FRI parameter sets at matched ~100-bit query soundness, opposite
+// ends of the prover-time-vs-proof-size knob:
+//
+//   default: `log_blowup=2`, `num_queries=100` — smaller proofs, more
+//            prover work per row (4× trace expansion).
+//   fast:    `log_blowup=1`, `num_queries=200` — larger proofs, less
+//            prover work per row (2× trace expansion).
+//
+// Per-query soundness contribution is `log_blowup` bits, so total query
+// soundness = `log_blowup * num_queries` ≈ 200 in both configs. Toggle
+// via `BENCH_FRI_FAST=1`. Default behavior is unchanged when unset.
+const FRI_LOG_BLOWUP_DEFAULT: usize = 2;
+const FRI_NUM_QUERIES_DEFAULT: usize = 100;
+const FRI_LOG_BLOWUP_FAST: usize = 1;
+const FRI_NUM_QUERIES_FAST: usize = 200;
+const BENCH_FRI_FAST_ENV: &str = "BENCH_FRI_FAST";
 
 // ── Hiding (ZK) STARK config ─────────────────────────────────────────────
 //
@@ -185,12 +211,20 @@ fn make_config() -> Cfg {
     let dft = Dft::default();
     // Upstream's `FriParameters::new_benchmark_zk` was added after 0.5.2;
     // inline the same values to keep semantics identical to the upstream
-    // ZK example (`prove_poseidon2_baby_bear_keccak_zk.rs`).
+    // ZK example (`prove_poseidon2_baby_bear_keccak_zk.rs`). `log_blowup`
+    // and `num_queries` are bench-toggleable via `BENCH_FRI_FAST` (see
+    // FRI_*_DEFAULT / FRI_*_FAST constants); other fields are fixed.
+    let fast = std::env::var(BENCH_FRI_FAST_ENV).is_ok_and(|v| v == "1");
+    let (log_blowup, num_queries) = if fast {
+        (FRI_LOG_BLOWUP_FAST, FRI_NUM_QUERIES_FAST)
+    } else {
+        (FRI_LOG_BLOWUP_DEFAULT, FRI_NUM_QUERIES_DEFAULT)
+    };
     let fri_params = FriParameters {
-        log_blowup: 2,
+        log_blowup,
         log_final_poly_len: 0,
         max_log_arity: 1,
-        num_queries: 100,
+        num_queries,
         commit_proof_of_work_bits: 0,
         query_proof_of_work_bits: 16,
         mmcs: challenge_mmcs,

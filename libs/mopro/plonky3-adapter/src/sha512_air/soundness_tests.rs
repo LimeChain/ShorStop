@@ -87,7 +87,7 @@ fn honest_witness_is_accepted() {
 fn rejects_bit_set_to_two() {
     let mut row = honest_trace_u64();
     {
-        let cols: &mut Sha512Cols<u64> = row.as_mut_slice().borrow_mut();
+        let cols: &mut Sha512Cols<u64> = (&mut row[..NUM_SHA512_COLS]).borrow_mut();
         // Pick any committed bit column and set it to 2 (out of {0, 1}).
         cols.a_chain[10][5] = 2;
     }
@@ -101,7 +101,7 @@ fn rejects_bit_set_to_two() {
 fn rejects_h_in_packed_decoupled_from_chain() {
     let mut row = honest_trace_u64();
     {
-        let cols: &mut Sha512Cols<u64> = row.as_mut_slice().borrow_mut();
+        let cols: &mut Sha512Cols<u64> = (&mut row[..NUM_SHA512_COLS]).borrow_mut();
         // Modify h_in[0]'s low limb without updating a_chain[3] (the
         // chain entry it's supposed to bind to via §5.3).
         cols.h_in[0][0] ^= 0xABCD;
@@ -116,7 +116,7 @@ fn rejects_h_in_packed_decoupled_from_chain() {
 fn rejects_h_out_bit_flip() {
     let mut row = honest_trace_u64();
     {
-        let cols: &mut Sha512Cols<u64> = row.as_mut_slice().borrow_mut();
+        let cols: &mut Sha512Cols<u64> = (&mut row[..NUM_SHA512_COLS]).borrow_mut();
         // Flip a single bit of H_out_0. The final-state add will then
         // disagree with H_in + final_var.
         cols.h_out[0][0] ^= 1;
@@ -131,7 +131,7 @@ fn rejects_h_out_bit_flip() {
 fn rejects_sigma1_e_packed_corruption() {
     let mut row = honest_trace_u64();
     {
-        let cols: &mut Sha512Cols<u64> = row.as_mut_slice().borrow_mut();
+        let cols: &mut Sha512Cols<u64> = (&mut row[..NUM_SHA512_COLS]).borrow_mut();
         // Corrupt round-5's Σ_1(e) low limb. The defining constraint
         // `sigma1_e[0] = pack_word(XOR3(rotated e bits))` then breaks.
         cols.rounds[5].sigma1_e[0] ^= 0x1234;
@@ -143,7 +143,7 @@ fn rejects_sigma1_e_packed_corruption() {
 fn rejects_ch_packed_corruption() {
     let mut row = honest_trace_u64();
     {
-        let cols: &mut Sha512Cols<u64> = row.as_mut_slice().borrow_mut();
+        let cols: &mut Sha512Cols<u64> = (&mut row[..NUM_SHA512_COLS]).borrow_mut();
         cols.rounds[3].ch[1] ^= 0xBEEF;
     }
     assert!(!constraints_accept(&row), "Ch definition missing");
@@ -153,7 +153,7 @@ fn rejects_ch_packed_corruption() {
 fn rejects_maj_packed_corruption() {
     let mut row = honest_trace_u64();
     {
-        let cols: &mut Sha512Cols<u64> = row.as_mut_slice().borrow_mut();
+        let cols: &mut Sha512Cols<u64> = (&mut row[..NUM_SHA512_COLS]).borrow_mut();
         cols.rounds[7].maj[2] ^= 0xCAFE;
     }
     assert!(!constraints_accept(&row), "Maj definition missing");
@@ -163,7 +163,7 @@ fn rejects_maj_packed_corruption() {
 fn rejects_w_schedule_bit_flip() {
     let mut row = honest_trace_u64();
     {
-        let cols: &mut Sha512Cols<u64> = row.as_mut_slice().borrow_mut();
+        let cols: &mut Sha512Cols<u64> = (&mut row[..NUM_SHA512_COLS]).borrow_mut();
         // Flip a bit in W[20] (in the schedule extension range).
         cols.w[20][7] ^= 1;
     }
@@ -177,7 +177,7 @@ fn rejects_w_schedule_bit_flip() {
 fn rejects_h_out_carry_corruption() {
     let mut row = honest_trace_u64();
     {
-        let cols: &mut Sha512Cols<u64> = row.as_mut_slice().borrow_mut();
+        let cols: &mut Sha512Cols<u64> = (&mut row[..NUM_SHA512_COLS]).borrow_mut();
         // Set the lowest h_out_carries[0][0] to non-{0,1}.
         cols.h_out_carries[0][0] = 5;
     }
@@ -191,7 +191,7 @@ fn rejects_h_out_carry_corruption() {
 fn rejects_add3_carry_corruption() {
     let mut row = honest_trace_u64();
     {
-        let cols: &mut Sha512Cols<u64> = row.as_mut_slice().borrow_mut();
+        let cols: &mut Sha512Cols<u64> = (&mut row[..NUM_SHA512_COLS]).borrow_mut();
         // Set tmp1_carries to 7 (out of {0,1,2}).
         cols.rounds[2].tmp1_carries[1] = 7;
     }
@@ -205,7 +205,7 @@ fn rejects_add3_carry_corruption() {
 fn rejects_a_chain_round_output_tampering() {
     let mut row = honest_trace_u64();
     {
-        let cols: &mut Sha512Cols<u64> = row.as_mut_slice().borrow_mut();
+        let cols: &mut Sha512Cols<u64> = (&mut row[..NUM_SHA512_COLS]).borrow_mut();
         // a_chain[7] = a'_3 (the freshly-computed `a` after round 3).
         // Flip a bit; the round-3 update equation should reject.
         cols.a_chain[7][12] ^= 1;
@@ -217,7 +217,7 @@ fn rejects_a_chain_round_output_tampering() {
 fn rejects_e_chain_round_output_tampering() {
     let mut row = honest_trace_u64();
     {
-        let cols: &mut Sha512Cols<u64> = row.as_mut_slice().borrow_mut();
+        let cols: &mut Sha512Cols<u64> = (&mut row[..NUM_SHA512_COLS]).borrow_mut();
         cols.e_chain[15][3] ^= 1;
     }
     assert!(!constraints_accept(&row), "round update for e' missing");
@@ -227,7 +227,7 @@ fn rejects_e_chain_round_output_tampering() {
 fn rejects_sched_tmp_corruption() {
     let mut row = honest_trace_u64();
     {
-        let cols: &mut Sha512Cols<u64> = row.as_mut_slice().borrow_mut();
+        let cols: &mut Sha512Cols<u64> = (&mut row[..NUM_SHA512_COLS]).borrow_mut();
         cols.sched_tmp[0][0] ^= 0x9876;
     }
     assert!(
@@ -255,7 +255,7 @@ fn rejects_sched_tmp_corruption() {
 fn audit_tmp1_out_of_range_is_caught_by_overdetermined_system() {
     let mut row = honest_trace_u64();
     {
-        let cols: &mut Sha512Cols<u64> = row.as_mut_slice().borrow_mut();
+        let cols: &mut Sha512Cols<u64> = (&mut row[..NUM_SHA512_COLS]).borrow_mut();
         let r = &mut cols.rounds[0];
         // Try shifting tmp1[0] up by 2^16 and the next-limb carry down
         // by 1 to keep the immediate add3 equation balanced.
@@ -281,7 +281,7 @@ fn audit_tmp1_out_of_range_is_caught_by_overdetermined_system() {
 fn audit_t1_out_of_range_is_caught_by_overdetermined_system() {
     let mut row = honest_trace_u64();
     {
-        let cols: &mut Sha512Cols<u64> = row.as_mut_slice().borrow_mut();
+        let cols: &mut Sha512Cols<u64> = (&mut row[..NUM_SHA512_COLS]).borrow_mut();
         let r = &mut cols.rounds[0];
         r.t1[0] = r.t1[0].wrapping_add(1 << 16);
         if r.t1_carries[0] >= 1 {
@@ -301,7 +301,7 @@ fn audit_t1_out_of_range_is_caught_by_overdetermined_system() {
 fn audit_sched_tmp_out_of_range_is_caught_by_overdetermined_system() {
     let mut row = honest_trace_u64();
     {
-        let cols: &mut Sha512Cols<u64> = row.as_mut_slice().borrow_mut();
+        let cols: &mut Sha512Cols<u64> = (&mut row[..NUM_SHA512_COLS]).borrow_mut();
         cols.sched_tmp[0][0] = cols.sched_tmp[0][0].wrapping_add(1 << 16);
         if cols.sched_tmp_carries[0][0] >= 1 {
             cols.sched_tmp_carries[0][0] -= 1;
@@ -325,7 +325,7 @@ fn audit_sched_tmp_out_of_range_is_caught_by_overdetermined_system() {
 fn rejects_corruption_in_late_round() {
     let mut row = honest_trace_u64();
     {
-        let cols: &mut Sha512Cols<u64> = row.as_mut_slice().borrow_mut();
+        let cols: &mut Sha512Cols<u64> = (&mut row[..NUM_SHA512_COLS]).borrow_mut();
         let last = NUM_COMPRESSION_ROUNDS - 1;
         cols.rounds[last].t1[U64_LIMBS - 1] ^= 0x123;
     }
