@@ -197,6 +197,7 @@ impl<T> BorrowMut<Sha512Cols<T>> for [T] {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use p3_baby_bear::BabyBear;
 
     /// `NUM_SHA512_COLS` matches the spec's bookkeeping: a manual sum of
     /// every column group. If the struct grows or shrinks accidentally,
@@ -272,8 +273,6 @@ mod tests {
     /// reads wrong cells.
     #[test]
     fn struct_is_flat_for_every_t_we_use() {
-        use p3_baby_bear::BabyBear;
-
         // For any T where align_of(T) divides every offset (true for
         // power-of-2-sized T like u8/u32/u64/BabyBear), size_of the
         // struct should equal NUM_SHA512_COLS × size_of(T).

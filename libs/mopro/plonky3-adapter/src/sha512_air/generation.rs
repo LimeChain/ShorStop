@@ -7,7 +7,7 @@
 //!
 //! Independent implementation based on the spec — not a port of any reference.
 
-use core::borrow::BorrowMut;
+use core::borrow::{Borrow, BorrowMut};
 
 use p3_field::PrimeField64;
 
@@ -305,7 +305,6 @@ pub fn generate_trace<F: PrimeField64>(
 /// Reconstruct the 64-byte SHA-512 digest from a filled row's `H_out`
 /// columns. Used by tests; not used in proving / verifying.
 pub fn h_out_bytes_be(row: &[u64]) -> [u8; 64] {
-    use core::borrow::Borrow;
     let cols: &Sha512Cols<u64> = row.borrow();
     let mut bytes = [0u8; 64];
     for i in 0..STATE_WORDS {
@@ -321,6 +320,9 @@ pub fn h_out_bytes_be(row: &[u64]) -> [u8; 64] {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use p3_baby_bear::BabyBear;
+    use p3_field::{PrimeCharacteristicRing, PrimeField32};
+
     use crate::sha512_air::constants::SHA512_IV;
 
     /// FIPS 180-4 Appendix C.1: SHA-512("abc") expected digest.
@@ -491,9 +493,6 @@ mod tests {
     /// Validates the `from_u64` conversion path.
     #[test]
     fn fill_row_field_typed_matches_fips_for_abc() {
-        use p3_baby_bear::BabyBear;
-        use p3_field::{PrimeCharacteristicRing, PrimeField32};
-
         let mut row = vec![BabyBear::ZERO; NUM_SHA512_COLS];
         fill_row::<BabyBear>(SHA512_IV, ABC_BLOCK, &mut row);
 

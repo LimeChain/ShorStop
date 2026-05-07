@@ -433,6 +433,8 @@ mod tests {
     use curve25519_dalek::constants::ED25519_BASEPOINT_POINT;
     use curve25519_dalek::scalar::Scalar;
     use p3_baby_bear::BabyBear;
+    use rand::{Rng, SeedableRng};
+    use rand_chacha::ChaCha20Rng;
 
     /// Compute the dalek reference pubkey bytes for a scalar.
     fn dalek_pubkey(scalar_bytes_le: &[u8; 32]) -> [u8; 32] {
@@ -502,9 +504,6 @@ mod tests {
     /// low 3 bits).
     #[test]
     fn random_fuzz_clamped_scalars_match_dalek() {
-        use rand::{Rng, SeedableRng};
-        use rand_chacha::ChaCha20Rng;
-
         const NUM_TRIALS: usize = 64;
         const FUZZ_SEED: u64 = 0xED25519_FA1B_5EED;
 

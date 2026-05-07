@@ -14,6 +14,7 @@
 
 pub mod batched_air;
 pub mod ed25519_air;
+pub mod hmac_air;
 pub mod range_check_u16_air;
 pub mod sha512_air;
 
@@ -39,6 +40,7 @@ use p3_uni_stark::{StarkConfig, prove, verify};
 use rand::SeedableRng;
 use rand::rand_core::UnwrapErr;
 use rand::rngs::SysRng;
+use rand::RngExt;
 use serde::{Deserialize, Serialize};
 
 /// Seed a fresh `SecureRng` from OS entropy. Performs `O(1)` `getentropy`
@@ -270,7 +272,6 @@ pub fn prove_keccak_perms(num_perms: u32) -> Result<Vec<u8>, Plonky3Error> {
         return Err(Plonky3Error::BadStepCount);
     }
     // Userspace CSPRNG for trace inputs — same rationale as in `make_config`.
-    use rand::RngExt;
     let mut rng = fresh_secure_rng();
     let inputs: Vec<[u64; 25]> = (0..n)
         .map(|_| std::array::from_fn(|_| rng.random::<u64>()))
@@ -297,7 +298,6 @@ pub fn prove_sha512_compressions(num_compressions: u32) -> Result<Vec<u8>, Plonk
     if n == 0 {
         return Err(Plonky3Error::BadStepCount);
     }
-    use rand::RngExt;
     let mut rng = fresh_secure_rng();
     let inputs: Vec<([u64; 8], [u64; 16])> = (0..n)
         .map(|_| {
@@ -510,7 +510,6 @@ mod tests {
     /// would silently leak that "this is the same secret" across runs.
     #[test]
     fn fresh_secure_rng_produces_distinct_streams() {
-        use rand::RngExt;
         let mut rng_a = fresh_secure_rng();
         let mut rng_b = fresh_secure_rng();
         let a: [u64; 8] = std::array::from_fn(|_| rng_a.random::<u64>());

@@ -25,9 +25,9 @@ use crate::sha512_air::columns::{
 };
 use crate::sha512_air::constants::{
     BIG_SIGMA0_ROTATIONS, BIG_SIGMA1_ROTATIONS, BITS_PER_LIMB, BLOCK_WORDS, CHAIN_LEN,
-    NUM_COMPRESSION_ROUNDS, NUM_SHA512_TUPLE_LIMBS, SCHEDULE_EXTENSIONS,
-    SHA512_COMPRESSIONS_BUS_NAME, SHA512_K, SMALL_SIGMA0_ROTATIONS, SMALL_SIGMA0_SHIFT,
-    SMALL_SIGMA1_ROTATIONS, SMALL_SIGMA1_SHIFT, STATE_WORDS, U64_LIMBS, WORD_BITS,
+    NUM_COMPRESSION_ROUNDS, SCHEDULE_EXTENSIONS, SHA512_COMPRESSIONS_BUS_NAME, SHA512_K,
+    SMALL_SIGMA0_ROTATIONS, SMALL_SIGMA0_SHIFT, SMALL_SIGMA1_ROTATIONS, SMALL_SIGMA1_SHIFT,
+    STATE_WORDS, U64_LIMBS, WORD_BITS,
 };
 
 /// AIR for the SHA-512 compression. Stateful so the `LookupAir` extension
@@ -525,26 +525,6 @@ fn eval_finalization<AB: AirBuilder>(builder: &mut AB, local: &Sha512Cols<AB::Va
 // The constraint stays at degree 3 regardless of tuple size — see the
 // degree analysis in `ed25519_air/air.rs` and `pipeline-spec.md` §5.1.
 
-/// Pack 16 bit-form symbolic cells into a single 16-bit-limb expression.
-/// Mirrors `pack_limb_from_bits` for `AirBuilder` cells, but operates
-/// on the `SymbolicVariable<F>` cells produced by `SymbolicAirBuilder`.
-fn pack_limb_from_bit_symbols<F: Field, V>(
-    bits: &[V; WORD_BITS],
-    limb_index: usize,
-) -> SymbolicExpression<F>
-where
-    V: Copy + Into<SymbolicExpression<F>>,
-{
-    let mut acc: SymbolicExpression<F> = F::ZERO.into();
-    for bit_offset in 0..BITS_PER_LIMB {
-        let pow: SymbolicExpression<F> = F::from_u32(1u32 << bit_offset).into();
-        let bit: SymbolicExpression<F> =
-            bits[limb_index * BITS_PER_LIMB + bit_offset].into();
-        acc = acc + pow * bit;
-    }
-    acc
-}
-
 impl<F: Field> LookupAir<F> for Sha512Air {
     fn add_lookup_columns(&mut self) -> Vec<usize> {
         // Sha512Air owns no lookup-allocation counter (only one Lookup
@@ -569,35 +549,38 @@ impl<F: Field> LookupAir<F> for Sha512Air {
         let preprocessed_local: &Sha512PreprocessedCols<_> =
             (*preprocessed_window.current_slice()).borrow();
 
-        // Canonical 128-element compression tuple, in the order pinned by
-        // `pipeline-spec.md` §5.4: [h_in.limbs, block.limbs, h_out.limbs]
-        // where each word's limbs are low-first (`limb[0]` = low 16 bits).
-        // Receivers MUST use this exact ordering or the multiset on the
-        // bus silently fails to match — see soundness test in §13.5.
-        let mut tuple: Vec<SymbolicExpression<F>> =
-            Vec::with_capacity(NUM_SHA512_TUPLE_LIMBS);
-
-        // h_in: already 16-bit-limb-packed in the main trace.
+        // Flatten this row's witness cells into the slice shapes the
+        // shared `compression_tuple` helper expects (see
+        // `hmac_air::helpers` for the canonical order). Going through
+        // the helper guarantees sender and every receiver build the
+        // bus-tuple in lockstep — drift is the §13.5 endianness-
+        // mismatch failure mode.
+        let mut h_in_limbs: Vec<SymbolicExpression<F>> =
+            Vec::with_capacity(STATE_WORDS * U64_LIMBS);
         for word_index in 0..STATE_WORDS {
             for limb_index in 0..U64_LIMBS {
-                tuple.push(main_local.h_in[word_index][limb_index].into());
+                h_in_limbs.push(main_local.h_in[word_index][limb_index].into());
             }
         }
-        // block = w[0..BLOCK_WORDS]: bit-decomposed; pack to limbs inline.
+        let mut block_bits: Vec<SymbolicExpression<F>> =
+            Vec::with_capacity(BLOCK_WORDS * WORD_BITS);
         for block_word_index in 0..BLOCK_WORDS {
-            let bits = &main_local.w[block_word_index];
-            for limb_index in 0..U64_LIMBS {
-                tuple.push(pack_limb_from_bit_symbols::<F, _>(bits, limb_index));
+            for bit_index in 0..WORD_BITS {
+                block_bits.push(main_local.w[block_word_index][bit_index].into());
             }
         }
-        // h_out: bit-decomposed; pack to limbs inline (same convention).
+        let mut h_out_bits: Vec<SymbolicExpression<F>> =
+            Vec::with_capacity(STATE_WORDS * WORD_BITS);
         for state_word_index in 0..STATE_WORDS {
-            let bits = &main_local.h_out[state_word_index];
-            for limb_index in 0..U64_LIMBS {
-                tuple.push(pack_limb_from_bit_symbols::<F, _>(bits, limb_index));
+            for bit_index in 0..WORD_BITS {
+                h_out_bits.push(main_local.h_out[state_word_index][bit_index].into());
             }
         }
-        debug_assert_eq!(tuple.len(), NUM_SHA512_TUPLE_LIMBS);
+        let tuple = crate::hmac_air::helpers::compression_tuple::<F>(
+            &h_in_limbs,
+            &block_bits,
+            &h_out_bits,
+        );
 
         // Multiplicity = preprocessed `is_real_compression_row` selector
         // (1 on real rows, 0 on padding). Padding rows are functionally
@@ -621,11 +604,13 @@ impl<F: Field> LookupAir<F> for Sha512Air {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use p3_air::check_constraints;
     use p3_baby_bear::BabyBear;
     use p3_field::PrimeCharacteristicRing;
     use p3_matrix::dense::RowMajorMatrix;
+    use p3_matrix::Matrix;
 
-    use crate::sha512_air::constants::SHA512_IV;
+    use crate::sha512_air::constants::{NUM_SHA512_TUPLE_LIMBS, SHA512_IV};
     use crate::sha512_air::generation::fill_row;
 
     /// FIPS 180-4 padded "abc" block (1024 bits, big-endian-encoded).
@@ -684,7 +669,6 @@ mod tests {
     /// assert no constraint fires. The "constraints accept the honest
     /// witness" smoke test for this module.
     fn assert_constraints_accept(trace: RowMajorMatrix<BabyBear>) {
-        use p3_air::check_constraints;
         check_constraints(&Sha512Air::default(), &trace, &[]);
     }
 
@@ -707,7 +691,6 @@ mod tests {
     #[test]
     fn trace_width_equals_num_cols() {
         let trace = make_trace(SHA512_IV, EMPTY_BLOCK);
-        use p3_matrix::Matrix;
         assert_eq!(trace.width(), NUM_SHA512_COLS);
         assert_eq!(trace.height(), 2); // two rows after pad
     }
@@ -726,7 +709,6 @@ mod tests {
     /// LogUp sends so padding rows do not appear on the bus.
     #[test]
     fn preprocessed_selector_matches_real_row_count() {
-        use p3_matrix::Matrix;
         for &num_real in &[1usize, 2, 3, 5, 7, 8, 13, 16] {
             let air = Sha512Air::new(num_real);
             let trace = <Sha512Air as BaseAir<BabyBear>>::preprocessed_trace(&air)
