@@ -13,6 +13,7 @@ pub mod constants;
 pub mod helpers;
 pub mod keysched;
 pub mod pbkdf2_hmac;
+pub mod slip10_hmac;
 
 #[cfg(test)]
 mod bus_smoke_tests;
@@ -22,3 +23,6 @@ mod keysched_tests;
 
 #[cfg(test)]
 mod pbkdf2_hmac_tests;
+
+#[cfg(test)]
+mod slip10_hmac_tests;
