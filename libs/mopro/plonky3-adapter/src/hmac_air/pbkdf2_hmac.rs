@@ -126,6 +126,15 @@ pub const NUM_MSG_BITS: usize = STANDARD_MSG_BYTE_LEN * 8;
 /// Width of `h_out_bits`: 8 state words × 64 bits = 512 cells, **word-flat**.
 pub const NUM_H_OUT_BITS: usize = STATE_WORDS * WORD_BITS;
 
+/// Name of the global LogUp bus that pairs Pbkdf2HmacAir's per-iteration
+/// HMAC output (the `U_i` digest at the outer row's `h_out_bits`) with
+/// the Pbkdf2Air orchestrator's `u_packed` row. Spec source:
+/// `docs/pipeline-spec.md` §6.3.2 ("Output bus") and §7. Tuple shape:
+/// `[iter_index, U_i_limb_0, ..., U_i_limb_31]` (33 elements; `U_i`
+/// in 16-bit-limbs-low-first order matching the canonical
+/// `compression_tuple` h_out portion).
+pub const PBKDF2_OUTPUTS_BUS_NAME: &str = "pbkdf2_outputs";
+
 // ── Main-trace columns ────────────────────────────────────────────────
 
 #[repr(C)]
@@ -465,7 +474,7 @@ impl<F: Field> LookupAir<F> for Pbkdf2HmacAir {
         );
 
         let bus_kind = || Kind::Global(SHA512_COMPRESSIONS_BUS_NAME.to_string());
-        let mut lookups: Vec<Lookup<F>> = Vec::with_capacity(3);
+        let mut lookups: Vec<Lookup<F>> = Vec::with_capacity(4);
 
         let inputs_first_inner = [(tuple_first_inner, mult_first_inner, Direction::Receive)];
         lookups.push(LookupAir::register_lookup(self, bus_kind(), &inputs_first_inner));
@@ -473,8 +482,44 @@ impl<F: Field> LookupAir<F> for Pbkdf2HmacAir {
         let inputs_other_inner = [(tuple_other_inner, mult_other_inner, Direction::Receive)];
         lookups.push(LookupAir::register_lookup(self, bus_kind(), &inputs_other_inner));
 
-        let inputs_outer = [(tuple_outer, mult_outer, Direction::Receive)];
+        let inputs_outer = [(tuple_outer, mult_outer.clone(), Direction::Receive)];
         lookups.push(LookupAir::register_lookup(self, bus_kind(), &inputs_outer));
+
+        // Output bus: per outer row, send `(iter_index, U_i_limbs)` to
+        // the Phase 3 orchestrator (`Pbkdf2Air`). `U_i` is this row's
+        // `h_out` packed as 16-bit limbs in low-first per-word order
+        // (the same canonical packing used inside `compression_tuple`'s
+        // h_out portion). Multiplicity = role (= 1 only on outer rows).
+        // Spec §6.3.2 "Output bus".
+        let mut u_i_packed_inline: Vec<SymbolicExpression<F>> =
+            Vec::with_capacity(H_IN_LIMB_COUNT);
+        for word_index in 0..STATE_WORDS {
+            for limb_index in 0..U64_LIMBS {
+                let mut limb_expr: SymbolicExpression<F> = F::ZERO.into();
+                for bit_offset in 0..16 {
+                    let pow: SymbolicExpression<F> = F::from_u32(1u32 << bit_offset).into();
+                    let bit_idx = word_index * WORD_BITS + limb_index * 16 + bit_offset;
+                    let bit_expr: SymbolicExpression<F> =
+                        main_local.h_out_bits[word_index][limb_index * 16 + bit_offset].into();
+                    let _ = bit_idx;
+                    limb_expr = limb_expr + pow * bit_expr;
+                }
+                u_i_packed_inline.push(limb_expr);
+            }
+        }
+        debug_assert_eq!(u_i_packed_inline.len(), H_IN_LIMB_COUNT);
+
+        let mut output_bus_tuple: Vec<SymbolicExpression<F>> =
+            Vec::with_capacity(1 + H_IN_LIMB_COUNT);
+        output_bus_tuple.push(preprocessed_local.iter_index.into());
+        output_bus_tuple.extend(u_i_packed_inline);
+
+        let inputs_output_bus = [(output_bus_tuple, mult_outer, Direction::Send)];
+        lookups.push(LookupAir::register_lookup(
+            self,
+            Kind::Global(PBKDF2_OUTPUTS_BUS_NAME.to_string()),
+            &inputs_output_bus,
+        ));
 
         lookups
     }

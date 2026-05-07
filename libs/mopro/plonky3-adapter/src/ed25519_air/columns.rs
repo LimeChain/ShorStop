@@ -32,6 +32,16 @@ pub struct Ed25519Cols<T> {
     /// Scalar bit $s_t \in \{0, 1\}$ processed at this row.
     pub scalar_bit: T,
 
+    /// Running accumulator that builds the byte-level value of the
+    /// scalar across 8 consecutive rows. At byte-start row k (k % 8
+    /// == 0): `acc = scalar_bit_k`. Within a byte: `acc_{k+1} = acc_k
+    /// + 2^{(k+1)%8} · scalar_bit_{k+1}`. At byte-end rows (k % 8 ==
+    /// 7): the final `acc` value is pinned to `scalar_packed_PV[k/8]`
+    /// via 32 byte-end indicator constraints — this is what binds
+    /// the upstream priv (Slip10Air's `priv_packed`) to Ed25519's
+    /// scalar.
+    pub scalar_byte_accumulator: T,
+
     /// Running accumulator $X_t$ in extended Edwards coordinates,
     /// 16 × 16-bit little-endian limbs.
     pub accumulator_x: [T; NUM_LIMBS],
@@ -215,6 +225,19 @@ pub struct Ed25519PreprocessedCols<T> {
     pub precomputed_y_minus_x: [T; NUM_LIMBS],
     pub precomputed_y_plus_x: [T; NUM_LIMBS],
     pub precomputed_two_d_xy: [T; NUM_LIMBS],
+
+    /// `2^{row_index % 8}` — the bit-position weight inside the
+    /// current byte. Cycles `1, 2, 4, 8, 16, 32, 64, 128`. Used by
+    /// the `scalar_byte_accumulator` transition.
+    pub bit_weight_in_byte: T,
+    /// 1 on rows where `row_index % 8 == 0` (rows 0, 8, 16, …, 248).
+    /// Gates the byte-start case of the accumulator constraint.
+    pub is_byte_start: T,
+    /// 32 indicators, one per byte. `is_byte_end_for_byte[i] = 1`
+    /// only on row `8 * i + 7` (rows 7, 15, …, 255). Gates the
+    /// byte-end PV-equality constraint that binds the accumulator
+    /// to `scalar_packed_PV[i]`.
+    pub is_byte_end_for_byte: [T; NUM_LIMBS],
 }
 
 /// Total preprocessed-column count per row.

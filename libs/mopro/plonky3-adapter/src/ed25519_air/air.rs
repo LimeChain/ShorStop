@@ -71,6 +71,15 @@ pub struct ConstraintMask {
     pub output_mul_transitions: bool,
     pub linear_modular_chain: bool,
     pub output_mul_last_row_boundary: bool,
+    /// Phase 5 scalar-byte-accumulator family: binds per-row
+    /// `scalar_bit` cells to the `scalar_packed` PV input. Catches
+    /// any scalar-bit mutation that doesn't simultaneously fix the
+    /// byte accumulator + PV. Provides defense-in-depth against
+    /// scalar mutations that the older `scalar_clamping` /
+    /// `table_entry_mux` families also catch (the redundancy is
+    /// intentional: the byte accumulator is the canonical anchor for
+    /// the upstream mnemonic-to-priv chain).
+    pub scalar_byte_accumulator: bool,
 }
 
 impl ConstraintMask {
@@ -86,6 +95,7 @@ impl ConstraintMask {
         output_mul_transitions: true,
         linear_modular_chain: true,
         output_mul_last_row_boundary: true,
+        scalar_byte_accumulator: true,
     };
 }
 
@@ -225,6 +235,9 @@ where
         if mask.output_mul_last_row_boundary {
             evaluate_output_mul_last_row_boundary(builder, local);
         }
+        if mask.scalar_byte_accumulator {
+            evaluate_scalar_byte_accumulator(builder, local, next, preprocessed_local);
+        }
     }
 }
 
@@ -259,6 +272,18 @@ fn build_preprocessed_trace<F: PrimeCharacteristicRing + Clone + Send + Sync>() 
                 F::from_u64(table_entry[1][limb_index] as u64);
             preprocessed_columns.precomputed_two_d_xy[limb_index] =
                 F::from_u64(table_entry[2][limb_index] as u64);
+        }
+
+        // Scalar-byte-accumulator selectors.
+        let bit_pos = row_index % 8;
+        preprocessed_columns.bit_weight_in_byte = F::from_u64(1u64 << bit_pos);
+        if bit_pos == 0 {
+            preprocessed_columns.is_byte_start = F::ONE;
+        }
+        if bit_pos == 7 {
+            // row_index = 8 * byte_index + 7  →  byte_index = row_index / 8.
+            let byte_index = row_index / 8;
+            preprocessed_columns.is_byte_end_for_byte[byte_index] = F::ONE;
         }
     }
 
@@ -741,6 +766,85 @@ fn evaluate_output_mul_last_row_boundary<AB: AirBuilder>(
     );
 }
 
+/// Bind the per-row `scalar_bit` cells to the `scalar_packed` PV
+/// input (32 × 8-bit limbs at `SCALAR_PACKED_OFFSET`). This is what
+/// closes the soundness chain mnemonic → seed → priv → [s]B in the
+/// full pipeline (Phase 5): upstream Slip10Air emits `priv_packed` as
+/// PV output; here Ed25519Air consumes the same vector as PV input,
+/// and the per-row constraints below verify that `priv_packed[i]` is
+/// the byte-level reconstruction of `scalar_bit_{8i}, …, scalar_bit_{8i+7}`.
+///
+/// Three constraint families:
+///   1. **Byte-start** (gated by `is_byte_start`): `accumulator =
+///      scalar_bit` (since `bit_weight_in_byte = 1` at byte-start).
+///   2. **Within-byte transition** (gated by `1 - is_byte_end_local`):
+///      `next.accumulator = local.accumulator + 2 · bit_weight_local
+///      · next.scalar_bit`. The `2 ·` factor is the byte-internal
+///      doubling (`2^{(k+1)%8} = 2 · 2^{k%8}` within a byte).
+///   3. **Byte-end PV equality** (gated by `is_byte_end_for_byte[i]`):
+///      `accumulator = scalar_packed_PV[i]`, one constraint per byte
+///      index.
+fn evaluate_scalar_byte_accumulator<AB: AirBuilder>(
+    builder: &mut AB,
+    local: &Ed25519Cols<AB::Var>,
+    next: &Ed25519Cols<AB::Var>,
+    preprocessed_local: &Ed25519PreprocessedCols<AB::Var>,
+) {
+    // Snapshot all cells we'll need so we can later borrow `builder`
+    // mutably for `assert_zero` / `when_transition`.
+    let local_scalar_bit = local.scalar_bit;
+    let local_accumulator = local.scalar_byte_accumulator;
+    let next_scalar_bit = next.scalar_bit;
+    let next_accumulator = next.scalar_byte_accumulator;
+    let bit_weight_local = preprocessed_local.bit_weight_in_byte;
+    let is_byte_start_local = preprocessed_local.is_byte_start;
+    let is_byte_end_for_byte = preprocessed_local.is_byte_end_for_byte;
+
+    let scalar_packed_pv: [AB::PublicVar; NUM_LIMBS] = {
+        let public_values = builder.public_values();
+        debug_assert_eq!(public_values.len(), NUM_PUBLIC_VALUES);
+        let mut snapshot = [public_values[SCALAR_PACKED_OFFSET]; NUM_LIMBS];
+        for i in 0..NUM_LIMBS {
+            snapshot[i] = public_values[SCALAR_PACKED_OFFSET + i];
+        }
+        snapshot
+    };
+
+    // (1) Byte-start: accumulator = scalar_bit.
+    let is_byte_start_expr: AB::Expr = is_byte_start_local.into();
+    let acc_local_expr: AB::Expr = local_accumulator.into();
+    let scalar_bit_local_expr: AB::Expr = local_scalar_bit.into();
+    builder.assert_zero(
+        is_byte_start_expr * (acc_local_expr.clone() - scalar_bit_local_expr),
+    );
+
+    // (3) Byte-end PV equality, one constraint per byte index.
+    for byte_index in 0..NUM_LIMBS {
+        let indicator: AB::Expr = is_byte_end_for_byte[byte_index].into();
+        let pv: AB::Expr = scalar_packed_pv[byte_index].into();
+        builder.assert_zero(indicator * (acc_local_expr.clone() - pv));
+    }
+
+    // (2) Within-byte transition. Sum of 32 byte_end indicators is 1
+    // on byte-end rows, 0 elsewhere — used as an inline gate.
+    let mut is_byte_end_local_expr: AB::Expr = AB::Expr::ZERO;
+    for byte_index in 0..NUM_LIMBS {
+        let indicator: AB::Expr = is_byte_end_for_byte[byte_index].into();
+        is_byte_end_local_expr = is_byte_end_local_expr + indicator;
+    }
+    let bit_weight_local_expr: AB::Expr = bit_weight_local.into();
+    let next_accumulator_expr: AB::Expr = next_accumulator.into();
+    let next_scalar_bit_expr: AB::Expr = next_scalar_bit.into();
+    let two: AB::Expr = AB::Expr::TWO;
+    let mut when_trans = builder.when_transition();
+    when_trans.assert_zero(
+        (AB::Expr::ONE - is_byte_end_local_expr)
+            * (next_accumulator_expr
+                - acc_local_expr
+                - two * bit_weight_local_expr * next_scalar_bit_expr),
+    );
+}
+
 /// Sign of the $\sigma \cdot p$ term in a linear modular constraint.
 /// Add ops use `Subtract` (the integer identity is $a + b - \sigma p =
 /// r$); sub ops use `Add` ($a - b + \sigma p = r$).
@@ -960,14 +1064,24 @@ const NUM_LINEAR_MOD_OPS: usize = 7;
 const NUM_PUBLIC_INPUT_COORDINATES: usize = 2;
 
 /// Total public-value cell count per Ed25519 instance.
-/// `NUM_PUBLIC_INPUT_COORDINATES × NUM_LIMBS` raw `BabyBear` cells,
-/// laid out as `[x_A[0..NUM_LIMBS], y_A[0..NUM_LIMBS]]`.
-pub const NUM_PUBLIC_VALUES: usize = NUM_PUBLIC_INPUT_COORDINATES * NUM_LIMBS;
+///   `[x_A (32 × 8-bit) || y_A (32 × 8-bit) || scalar_packed (32 × 8-bit)]`
+/// = 96 cells. `scalar_packed` is the PV INPUT that upstream pipeline
+/// AIRs (Slip10Air via `priv_packed`) bind against — closes the
+/// soundness chain mnemonic → seed → priv → [s]B = address. Bound
+/// row-wise via `scalar_byte_accumulator` and 32 byte-end PV-equality
+/// constraints; see `Ed25519Cols::scalar_byte_accumulator` and
+/// `Ed25519PreprocessedCols::is_byte_end_for_byte`.
+pub const NUM_PUBLIC_VALUES: usize =
+    NUM_PUBLIC_INPUT_COORDINATES * NUM_LIMBS + NUM_LIMBS;
 
 /// Public-value index of the start of `x_A`'s limbs.
-const PUBLIC_INPUT_X_OFFSET: usize = 0 * NUM_LIMBS;
+pub const PUBLIC_INPUT_X_OFFSET: usize = 0 * NUM_LIMBS;
 /// Public-value index of the start of `y_A`'s limbs.
-const PUBLIC_INPUT_Y_OFFSET: usize = 1 * NUM_LIMBS;
+pub const PUBLIC_INPUT_Y_OFFSET: usize = 1 * NUM_LIMBS;
+/// Public-value index of the start of `scalar_packed` (32 × 8-bit
+/// limbs, byte-flat little-endian — i.e. limb `k` holds byte `k` of
+/// the 256-bit scalar with bit 0 = LSB of byte 0).
+pub const SCALAR_PACKED_OFFSET: usize = 2 * NUM_LIMBS;
 
 /// Total cells sent per row whose limbs must fit in `[0, LIMB_BASE)`.
 const TOTAL_LIMB_RANGE_SENDS_PER_ROW: usize = (NUM_ACCUMULATOR_COORDINATES

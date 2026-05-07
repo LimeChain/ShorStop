@@ -65,6 +65,7 @@ pub(crate) struct BatchedInputs {
 pub(crate) fn extract_all_range_check_send_events(
     trace: &p3_matrix::dense::RowMajorMatrix<Val>,
     final_accumulator: &PointRepresentation,
+    scalar_bytes: &[u8; 32],
 ) -> Vec<u16> {
     let row_count = trace.height();
     let mut events: Vec<u16> = Vec::with_capacity(row_count * TOTAL_RANGE_CHECK_SENDS_PER_ROW);
@@ -171,8 +172,10 @@ pub(crate) fn extract_all_range_check_send_events(
         "per-row extracted send-event count must match TOTAL_RANGE_CHECK_SENDS_PER_ROW × rows"
     );
 
-    // Public-value sends (64 cells, exactly once per proof). Order matches
-    // `Ed25519Air::get_lookups`: x_A limbs first, then y_A limbs.
+    // Public-value sends (96 cells, exactly once per proof). Order
+    // matches `Ed25519Air::get_lookups`: x_A limbs, y_A limbs, then
+    // scalar_packed bytes (Phase 5 addition that binds the scalar to
+    // upstream `priv_packed` via the AIR's `scalar_byte_accumulator`).
     let (x_affine, y_affine) = final_accumulator.to_affine();
     for &limb_value in x_affine.limbs().iter() {
         push_limb_cell(&mut events, Val::from_u64(limb_value as u64));
@@ -180,10 +183,13 @@ pub(crate) fn extract_all_range_check_send_events(
     for &limb_value in y_affine.limbs().iter() {
         push_limb_cell(&mut events, Val::from_u64(limb_value as u64));
     }
+    for &byte_value in scalar_bytes.iter() {
+        push_limb_cell(&mut events, Val::from_u64(byte_value as u64));
+    }
     debug_assert_eq!(
         events.len(),
         row_count * TOTAL_RANGE_CHECK_SENDS_PER_ROW + NUM_PUBLIC_VALUES,
-        "total event count must include the 64 once-per-proof public-value sends"
+        "total event count must include the 96 once-per-proof public-value sends"
     );
 
     events
@@ -193,16 +199,15 @@ pub(crate) fn extract_all_range_check_send_events(
 /// proof of one fixed-base scalar multiplication.
 pub(crate) fn build_batched_inputs(scalar_bytes: &[u8; 32]) -> BatchedInputs {
     let (ed25519_trace, final_accumulator) = generate_ed25519_trace::<Val>(scalar_bytes);
-    let send_events = extract_all_range_check_send_events(&ed25519_trace, &final_accumulator);
+    let send_events =
+        extract_all_range_check_send_events(&ed25519_trace, &final_accumulator, scalar_bytes);
     let range_check_trace = generate_range_check_trace::<Val>(&send_events);
 
-    // Public values for the Ed25519 instance: $A = [s] B$ in **affine**
-    // coords, laid out as `[x_A[0..NUM_LIMBS], y_A[0..NUM_LIMBS]]` per
-    // spec §3.6 / §4.6. Recover affine via single Z-inversion (the
-    // trace generator does the same internally for the boundary mul
-    // witnesses). The AIR's last-row boundary mul constraints
-    // (`x_A · G ≡ E (mod p)` and `y_A · F ≡ H (mod p)`) bind these
-    // cells to the witnessed HWCD output.
+    // Public values for the Ed25519 instance: laid out as
+    //   [x_A (32 × 8-bit) || y_A (32 × 8-bit) || scalar_packed (32 × 8-bit)]
+    // per the post-Phase-5 PV schema. `scalar_packed` is the byte-flat
+    // little-endian encoding of the scalar bytes (== `scalar_bytes`),
+    // bound to per-row scalar_bit cells via `evaluate_scalar_byte_accumulator`.
     let (x_affine, y_affine) = final_accumulator.to_affine();
     let mut ed25519_public_values: Vec<Val> = Vec::with_capacity(NUM_PUBLIC_VALUES);
     for &limb_value in x_affine.limbs().iter() {
@@ -210,6 +215,9 @@ pub(crate) fn build_batched_inputs(scalar_bytes: &[u8; 32]) -> BatchedInputs {
     }
     for &limb_value in y_affine.limbs().iter() {
         ed25519_public_values.push(Val::from_u64(limb_value as u64));
+    }
+    for &byte_value in scalar_bytes.iter() {
+        ed25519_public_values.push(Val::from_u64(byte_value as u64));
     }
     debug_assert_eq!(ed25519_public_values.len(), NUM_PUBLIC_VALUES);
 

@@ -15,8 +15,10 @@
 pub mod batched_air;
 pub mod ed25519_air;
 pub mod hmac_air;
+pub mod pbkdf2_air;
 pub mod range_check_u16_air;
 pub mod sha512_air;
+pub mod slip10_air;
 
 #[cfg(test)]
 mod bench_split;

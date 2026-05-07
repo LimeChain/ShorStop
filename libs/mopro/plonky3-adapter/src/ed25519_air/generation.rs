@@ -61,17 +61,29 @@ pub fn generate_trace<F: PrimeField64>(
     // boundary muls.
     let mut accumulator_point = PointRepresentation::IDENTITY;
     let mut last_row_intermediates: Option<MixedAddIntermediates> = None;
+    // Running byte-accumulator: resets to 0 at byte starts, then
+    // accumulates 2^bit_pos · scalar_bit per row. At byte-end rows
+    // the value matches `scalar_packed[byte_index]` (the AIR's PV).
+    let mut byte_accumulator: u64 = 0;
     for (bit_index, row_chunk) in trace_values
         .chunks_exact_mut(NUM_ED25519_COLS)
         .enumerate()
     {
         let scalar_bit_value = scalar_bit_at(scalar_bytes_le, bit_index);
+        let bit_pos_in_byte = bit_index % 8;
+        let bit_weight = 1u64 << bit_pos_in_byte;
+        if bit_pos_in_byte == 0 {
+            byte_accumulator = if scalar_bit_value { 1 } else { 0 };
+        } else {
+            byte_accumulator += bit_weight * if scalar_bit_value { 1 } else { 0 };
+        }
         let table_entry = &PRECOMPUTED_BASE_MULTIPLES[bit_index];
         let (next_accumulator_point, mixed_add_intermediates) =
             accumulator_point.step(scalar_bit_value, table_entry);
         populate_row(
             row_chunk,
             scalar_bit_value,
+            byte_accumulator,
             &accumulator_point,
             table_entry,
             &mixed_add_intermediates,
@@ -174,6 +186,7 @@ fn scalar_bit_at(scalar_bytes: &[u8; 32], bit_index: usize) -> bool {
 fn populate_row<F: PrimeField64>(
     row: &mut [F],
     scalar_bit_value: bool,
+    byte_accumulator: u64,
     accumulator_point: &PointRepresentation,
     table_entry: &[[u8; NUM_LIMBS]; 3],
     mixed_add_intermediates: &MixedAddIntermediates,
@@ -181,6 +194,7 @@ fn populate_row<F: PrimeField64>(
     debug_assert_eq!(row.len(), NUM_ED25519_COLS);
     let columns: &mut Ed25519Cols<F> = row.borrow_mut();
     columns.scalar_bit = if scalar_bit_value { F::ONE } else { F::ZERO };
+    columns.scalar_byte_accumulator = F::from_u64(byte_accumulator);
     write_field_to_columns(&mut columns.accumulator_x, &accumulator_point.x);
     write_field_to_columns(&mut columns.accumulator_y, &accumulator_point.y);
     write_field_to_columns(&mut columns.accumulator_z, &accumulator_point.z);

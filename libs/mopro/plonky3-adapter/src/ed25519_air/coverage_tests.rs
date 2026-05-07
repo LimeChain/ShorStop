@@ -168,6 +168,7 @@ fn honest_trace_accepts_under_all_constraints_disabled() {
             output_mul_transitions: false,
             linear_modular_chain: false,
             output_mul_last_row_boundary: false,
+            scalar_byte_accumulator: false,
         },
     );
     prove_and_verify_verdict(inputs)
@@ -281,10 +282,11 @@ fn scalar_clamping_is_load_bearing() {
     //
     // FALLBACK: disable mux too, isolate clamping vs the rest.
     assert_family_catches_corruption(
-        "scalar_clamping (with mux co-disabled — cannot isolate cleanly without it)",
+        "scalar_clamping (with mux + scalar_byte_accumulator co-disabled)",
         ConstraintMask {
             scalar_clamping: false,
             table_entry_mux: false,
+            scalar_byte_accumulator: false,
             ..ConstraintMask::ALL_ENABLED
         },
         |inputs| {
