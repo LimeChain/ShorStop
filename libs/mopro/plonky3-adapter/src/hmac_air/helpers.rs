@@ -239,17 +239,27 @@ where
 /// degree-1 references to `msg_bits`; the 0x80 separator, zero-pad,
 /// and length suffix are constants.
 ///
-/// Single-block padding only: `msg_byte_len ≤ 111` (otherwise the
-/// padding would overflow into a second block — out of scope for this
-/// helper).
+/// Single-block padding only: this helper produces ONE 128-byte
+/// block, so `msg_byte_len ≤ 111`. For HMAC inner / outer
+/// compressions the K'⊕ipad / opad_state already-compressed prefix
+/// means the SHA-512 input is `prior_block_bytes + msg_byte_len`
+/// bytes long, and the length suffix in the final block must reflect
+/// the **full** input length (RFC 3174 / FIPS 180-4 §5.1.2). Use
+/// `prior_block_bytes = 0` for standalone SHA-512 padding,
+/// `prior_block_bytes = 128` for HMAC inner / outer (since the
+/// keyschedule precompute consumed exactly one block).
 ///
 /// # Arguments
 /// * `msg_bits` — `msg_byte_len * 8` committed bit cells in **byte-flat**
 ///   order, LSB-first within each byte.
 /// * `msg_byte_len` — message length in bytes; must be `≤ 111`.
+/// * `prior_block_bytes` — bytes of input that preceded this msg (must
+///   be a multiple of 128, since SHA-512 processes block-by-block).
+///   Affects ONLY the 16-byte length suffix at the end of the block.
 pub fn inline_block_bits_for_padded_msg<AB: AirBuilder>(
     msg_bits: &[AB::Var],
     msg_byte_len: usize,
+    prior_block_bytes: usize,
 ) -> Vec<AB::Expr>
 where
     AB::Var: Copy + Into<AB::Expr>,
@@ -263,8 +273,13 @@ where
         msg_byte_len * 8,
         "msg_bits length must be msg_byte_len * 8"
     );
+    assert_eq!(
+        prior_block_bytes % 128,
+        0,
+        "prior_block_bytes must be a multiple of the SHA-512 block size"
+    );
 
-    let msg_bit_len = (msg_byte_len * 8) as u128;
+    let msg_bit_len = ((prior_block_bytes + msg_byte_len) * 8) as u128;
 
     let mut block_bits: Vec<AB::Expr> = Vec::with_capacity(BLOCK_BIT_COUNT_WORD_FLAT);
     for word_index in 0..BLOCK_WORDS {
