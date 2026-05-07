@@ -309,7 +309,7 @@ pub fn prove_sha512_compressions(num_compressions: u32) -> Result<Vec<u8>, Plonk
     let trace = sha512_air::generation::generate_trace::<Val>(&inputs);
 
     let config = make_config();
-    let proof = prove(&config, &sha512_air::air::Sha512Air, trace, &[]);
+    let proof = prove(&config, &sha512_air::air::Sha512Air::default(), trace, &[]);
     postcard::to_allocvec(&proof).map_err(|e| Plonky3Error::Encode(e.to_string()))
 }
 
@@ -321,7 +321,7 @@ pub fn prove_sha512_compressions(num_compressions: u32) -> Result<Vec<u8>, Plonk
 fn prove_sha512_one_fixed(input: ([u64; 8], [u64; 16])) -> Result<Vec<u8>, Plonky3Error> {
     let trace = sha512_air::generation::generate_trace::<Val>(&[input]);
     let config = make_config();
-    let proof = prove(&config, &sha512_air::air::Sha512Air, trace, &[]);
+    let proof = prove(&config, &sha512_air::air::Sha512Air::default(), trace, &[]);
     postcard::to_allocvec(&proof).map_err(|e| Plonky3Error::Encode(e.to_string()))
 }
 
@@ -331,7 +331,7 @@ pub fn verify_sha512_compressions(proof_bytes: &[u8]) -> Result<bool, Plonky3Err
     let proof: p3_uni_stark::Proof<Cfg> = postcard::from_bytes(proof_bytes)
         .map_err(|e| Plonky3Error::Decode(e.to_string()))?;
     let config = make_config();
-    Ok(verify(&config, &sha512_air::air::Sha512Air, &proof, &[]).is_ok())
+    Ok(verify(&config, &sha512_air::air::Sha512Air::default(), &proof, &[]).is_ok())
 }
 
 /// Verify a proof produced by `prove_fibonacci`. Returns `Ok(false)` if the

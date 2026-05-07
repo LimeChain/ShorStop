@@ -12,30 +12,95 @@
 
 use core::borrow::Borrow;
 
-use p3_air::{Air, AirBuilder, BaseAir, WindowAccess};
-use p3_field::PrimeCharacteristicRing;
+use p3_air::symbolic::{AirLayout, SymbolicAirBuilder};
+use p3_air::{Air, AirBuilder, BaseAir, SymbolicExpression, WindowAccess};
+use p3_field::{Field, PrimeCharacteristicRing};
+use p3_lookup::lookup_traits::{Direction, Kind, Lookup};
+use p3_lookup::LookupAir;
+use p3_matrix::dense::RowMajorMatrix;
 
-use crate::sha512_air::columns::{Sha512Cols, CARRIES_PER_ADD, NUM_SHA512_COLS};
+use crate::sha512_air::columns::{
+    Sha512Cols, Sha512PreprocessedCols, CARRIES_PER_ADD, NUM_SHA512_COLS,
+    NUM_SHA512_PREPROCESSED_COLS,
+};
 use crate::sha512_air::constants::{
     BIG_SIGMA0_ROTATIONS, BIG_SIGMA1_ROTATIONS, BITS_PER_LIMB, BLOCK_WORDS, CHAIN_LEN,
-    NUM_COMPRESSION_ROUNDS, SCHEDULE_EXTENSIONS, SHA512_K, SMALL_SIGMA0_ROTATIONS,
-    SMALL_SIGMA0_SHIFT, SMALL_SIGMA1_ROTATIONS, SMALL_SIGMA1_SHIFT, STATE_WORDS, U64_LIMBS,
-    WORD_BITS,
+    NUM_COMPRESSION_ROUNDS, NUM_SHA512_TUPLE_LIMBS, SCHEDULE_EXTENSIONS,
+    SHA512_COMPRESSIONS_BUS_NAME, SHA512_K, SMALL_SIGMA0_ROTATIONS, SMALL_SIGMA0_SHIFT,
+    SMALL_SIGMA1_ROTATIONS, SMALL_SIGMA1_SHIFT, STATE_WORDS, U64_LIMBS, WORD_BITS,
 };
 
-/// Marker type implementing `Air` and `BaseAir` for the SHA-512 compression.
-pub struct Sha512Air;
+/// AIR for the SHA-512 compression. Stateful so the `LookupAir` extension
+/// (added in pipeline-spec.md §5.6) can size its `is_real_compression_row`
+/// preprocessed selector to the trace's effective length.
+///
+/// `num_real_rows` is the number of rows in the main trace that hold real
+/// SHA-512 compressions; the trace is then padded up to the next power of
+/// two with copies of the row-0 input (see [`crate::sha512_air::generation`]).
+/// The padding rows are functionally valid (the AIR has no transition
+/// constraints) but must not be sent on the `sha512_compressions` LogUp bus
+/// — the preprocessed selector is what gates that.
+///
+/// For the standalone single-table flow (`prove`/`verify` from
+/// `p3-uni-stark`, which ignores `LookupAir` entirely), `num_real_rows` is
+/// unused. Use `Sha512Air::default()` in that path.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Sha512Air {
+    /// Number of real (non-padding) compression rows in the trace. Set
+    /// at AIR-instantiation time so the preprocessed-trace selector
+    /// pattern is deterministic from the row index.
+    pub num_real_rows: usize,
+}
 
-impl<F> BaseAir<F> for Sha512Air {
+impl Sha512Air {
+    /// Construct a `Sha512Air` with the effective real-row count. Use
+    /// this in the batched (`prove_batch`) flow where the LogUp bus is
+    /// engaged. For standalone `prove`/`verify`, `Sha512Air::default()`
+    /// is equivalent.
+    pub const fn new(num_real_rows: usize) -> Self {
+        Self { num_real_rows }
+    }
+}
+
+impl<F: PrimeCharacteristicRing + Clone + Send + Sync> BaseAir<F> for Sha512Air {
     fn width(&self) -> usize {
         NUM_SHA512_COLS
     }
     fn max_constraint_degree(&self) -> Option<usize> {
         Some(3)
     }
+
+    fn preprocessed_trace(&self) -> Option<RowMajorMatrix<F>> {
+        // Standalone path (`prove`/`verify` from p3-uni-stark) constructs
+        // `Sha512Air::default()` (`num_real_rows = 0`) and ignores
+        // `LookupAir`. Returning `None` here keeps that flow byte-identical
+        // to the pre-LookupAir behavior.
+        if self.num_real_rows == 0 {
+            return None;
+        }
+        // Batched flow: trace generator pads `num_real_rows` to the next
+        // power of two with copies of the row-0 input
+        // (see `crate::sha512_air::generation::generate_trace`). The
+        // selector mirrors that pattern: 1 for the original rows, 0 for
+        // the padding tail. Multiset equality on the bus then ignores
+        // the padding rows (`docs/pipeline-spec.md` §5.7).
+        let padded_height = self.num_real_rows.next_power_of_two();
+        let mut values = vec![F::ZERO; padded_height * NUM_SHA512_PREPROCESSED_COLS];
+        for row_index in 0..self.num_real_rows {
+            values[row_index * NUM_SHA512_PREPROCESSED_COLS] = F::ONE;
+        }
+        Some(RowMajorMatrix::new(values, NUM_SHA512_PREPROCESSED_COLS))
+    }
+
+    fn preprocessed_next_row_columns(&self) -> Vec<usize> {
+        Vec::new()
+    }
 }
 
-impl<AB: AirBuilder> Air<AB> for Sha512Air {
+impl<AB: AirBuilder> Air<AB> for Sha512Air
+where
+    AB::F: Clone + Send + Sync,
+{
     fn eval(&self, builder: &mut AB) {
         let main = builder.main();
         let local: &Sha512Cols<AB::Var> = (*main.current_slice()).borrow();
@@ -442,6 +507,117 @@ fn eval_finalization<AB: AirBuilder>(builder: &mut AB, local: &Sha512Cols<AB::Va
     }
 }
 
+// ── LogUp `sha512_compressions` bus ────────────────────────────────────
+//
+// Per `docs/pipeline-spec.md` §5: the SHA-512 AIR is the sole **sender**
+// on a global LogUp bus named `sha512_compressions`; wrapper AIRs
+// (HMAC instances) **receive** to enforce that every claimed
+// compression has a matching SHA-512 row.
+//
+// The transition constraint emitted by `p3-lookup`'s `LogUpGadget` is
+//
+//   when_transition: (s_next - s_local) * ∏_i (α - combined_elt[i]) - num = 0
+//
+// where the product runs over OUTER ENTRIES of the Lookup. With one
+// outer entry whose inner tuple has 128 elements, β-Horner inside the
+// gadget collapses the tuple to a single field-element value
+// (`p3_lookup::logup::combine_elements`, deg 1 in committed cells).
+// The constraint stays at degree 3 regardless of tuple size — see the
+// degree analysis in `ed25519_air/air.rs` and `pipeline-spec.md` §5.1.
+
+/// Pack 16 bit-form symbolic cells into a single 16-bit-limb expression.
+/// Mirrors `pack_limb_from_bits` for `AirBuilder` cells, but operates
+/// on the `SymbolicVariable<F>` cells produced by `SymbolicAirBuilder`.
+fn pack_limb_from_bit_symbols<F: Field, V>(
+    bits: &[V; WORD_BITS],
+    limb_index: usize,
+) -> SymbolicExpression<F>
+where
+    V: Copy + Into<SymbolicExpression<F>>,
+{
+    let mut acc: SymbolicExpression<F> = F::ZERO.into();
+    for bit_offset in 0..BITS_PER_LIMB {
+        let pow: SymbolicExpression<F> = F::from_u32(1u32 << bit_offset).into();
+        let bit: SymbolicExpression<F> =
+            bits[limb_index * BITS_PER_LIMB + bit_offset].into();
+        acc = acc + pow * bit;
+    }
+    acc
+}
+
+impl<F: Field> LookupAir<F> for Sha512Air {
+    fn add_lookup_columns(&mut self) -> Vec<usize> {
+        // Sha512Air owns no lookup-allocation counter (only one Lookup
+        // per row). Always allocates index 0; the Lookup gadget
+        // namespaces this index per AIR within `prove_batch`.
+        vec![0]
+    }
+
+    fn get_lookups(&mut self) -> Vec<Lookup<F>> {
+        // Build symbolic references to the main and preprocessed traces.
+        // The `Borrow` impls give a typed view over each row; the cell
+        // type is the symbolic builder's column variable (convertible
+        // to `SymbolicExpression<F>` via `Into`).
+        let symbolic_builder = SymbolicAirBuilder::<F>::new(AirLayout {
+            main_width: NUM_SHA512_COLS,
+            preprocessed_width: NUM_SHA512_PREPROCESSED_COLS,
+            ..Default::default()
+        });
+        let main_window = symbolic_builder.main();
+        let main_local: &Sha512Cols<_> = (*main_window.current_slice()).borrow();
+        let preprocessed_window = symbolic_builder.preprocessed();
+        let preprocessed_local: &Sha512PreprocessedCols<_> =
+            (*preprocessed_window.current_slice()).borrow();
+
+        // Canonical 128-element compression tuple, in the order pinned by
+        // `pipeline-spec.md` §5.4: [h_in.limbs, block.limbs, h_out.limbs]
+        // where each word's limbs are low-first (`limb[0]` = low 16 bits).
+        // Receivers MUST use this exact ordering or the multiset on the
+        // bus silently fails to match — see soundness test in §13.5.
+        let mut tuple: Vec<SymbolicExpression<F>> =
+            Vec::with_capacity(NUM_SHA512_TUPLE_LIMBS);
+
+        // h_in: already 16-bit-limb-packed in the main trace.
+        for word_index in 0..STATE_WORDS {
+            for limb_index in 0..U64_LIMBS {
+                tuple.push(main_local.h_in[word_index][limb_index].into());
+            }
+        }
+        // block = w[0..BLOCK_WORDS]: bit-decomposed; pack to limbs inline.
+        for block_word_index in 0..BLOCK_WORDS {
+            let bits = &main_local.w[block_word_index];
+            for limb_index in 0..U64_LIMBS {
+                tuple.push(pack_limb_from_bit_symbols::<F, _>(bits, limb_index));
+            }
+        }
+        // h_out: bit-decomposed; pack to limbs inline (same convention).
+        for state_word_index in 0..STATE_WORDS {
+            let bits = &main_local.h_out[state_word_index];
+            for limb_index in 0..U64_LIMBS {
+                tuple.push(pack_limb_from_bit_symbols::<F, _>(bits, limb_index));
+            }
+        }
+        debug_assert_eq!(tuple.len(), NUM_SHA512_TUPLE_LIMBS);
+
+        // Multiplicity = preprocessed `is_real_compression_row` selector
+        // (1 on real rows, 0 on padding). Padding rows are functionally
+        // valid compressions but must not appear on the bus
+        // (pipeline-spec.md §5.7).
+        let multiplicity: SymbolicExpression<F> =
+            preprocessed_local.is_real_compression_row.into();
+
+        let lookup_inputs: [(Vec<SymbolicExpression<F>>, SymbolicExpression<F>, Direction); 1] =
+            [(tuple, multiplicity, Direction::Send)];
+
+        let lookup = LookupAir::register_lookup(
+            self,
+            Kind::Global(SHA512_COMPRESSIONS_BUS_NAME.to_string()),
+            &lookup_inputs,
+        );
+        vec![lookup]
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -509,7 +685,7 @@ mod tests {
     /// witness" smoke test for this module.
     fn assert_constraints_accept(trace: RowMajorMatrix<BabyBear>) {
         use p3_air::check_constraints;
-        check_constraints(&Sha512Air, &trace, &[]);
+        check_constraints(&Sha512Air::default(), &trace, &[]);
     }
 
     #[test]
@@ -534,5 +710,67 @@ mod tests {
         use p3_matrix::Matrix;
         assert_eq!(trace.width(), NUM_SHA512_COLS);
         assert_eq!(trace.height(), 2); // two rows after pad
+    }
+
+    /// Default `Sha512Air` (`num_real_rows = 0`) returns no preprocessed
+    /// trace — preserves the standalone p3-uni-stark flow byte-for-byte.
+    #[test]
+    fn preprocessed_trace_is_none_for_default() {
+        let air = Sha512Air::default();
+        assert!(<Sha512Air as BaseAir<BabyBear>>::preprocessed_trace(&air).is_none());
+    }
+
+    /// `Sha512Air::new(n)` produces a 1-column preprocessed trace of
+    /// height `next_power_of_two(n)`, with 1 in the first `n` rows and
+    /// 0 in the padding tail. This is the §5.7 selector that gates
+    /// LogUp sends so padding rows do not appear on the bus.
+    #[test]
+    fn preprocessed_selector_matches_real_row_count() {
+        use p3_matrix::Matrix;
+        for &num_real in &[1usize, 2, 3, 5, 7, 8, 13, 16] {
+            let air = Sha512Air::new(num_real);
+            let trace = <Sha512Air as BaseAir<BabyBear>>::preprocessed_trace(&air)
+                .expect("Sha512Air::new(>0) must return Some");
+            let expected_height = num_real.next_power_of_two();
+            assert_eq!(trace.height(), expected_height, "n={num_real}");
+            assert_eq!(trace.width(), NUM_SHA512_PREPROCESSED_COLS);
+            for row_index in 0..expected_height {
+                let cell = trace.values[row_index * NUM_SHA512_PREPROCESSED_COLS];
+                let expected = if row_index < num_real {
+                    BabyBear::ONE
+                } else {
+                    BabyBear::ZERO
+                };
+                assert_eq!(cell, expected, "n={num_real}, row={row_index}");
+            }
+        }
+    }
+
+    /// Pin the §5.4 canonical-tuple length. The constraint-degree
+    /// argument and the receiver-side soundness analysis all hinge on
+    /// the tuple having exactly 128 elements (32 h_in + 64 block + 32
+    /// h_out). Drift here is a silent break of LogUp multiset equality.
+    #[test]
+    fn lookup_tuple_length_is_128() {
+        let mut air = Sha512Air::default();
+        let lookups = <Sha512Air as LookupAir<BabyBear>>::get_lookups(&mut air);
+        assert_eq!(lookups.len(), 1, "Sha512Air must register exactly one Lookup");
+        let lookup = &lookups[0];
+        // One outer entry (the canonical compression tuple).
+        assert_eq!(lookup.element_exprs.len(), 1, "exactly one outer entry");
+        // 128 limbs in the inner tuple — the binding contract of §5.4.
+        assert_eq!(
+            lookup.element_exprs[0].len(),
+            NUM_SHA512_TUPLE_LIMBS,
+            "inner tuple must be 128 elements (32 h_in + 64 block + 32 h_out)"
+        );
+        // The bus name must match the canonical constant; receivers
+        // pair on this exact string.
+        match &lookup.kind {
+            p3_lookup::lookup_traits::Kind::Global(name) => {
+                assert_eq!(name, SHA512_COMPRESSIONS_BUS_NAME);
+            }
+            other => panic!("expected Global bus, got {other:?}"),
+        }
     }
 }

@@ -62,7 +62,7 @@ fn constraints_accept(rows_u64: &[u64]) -> bool {
     let trace = RowMajorMatrix::new(bb_values, NUM_SHA512_COLS);
 
     catch_unwind(AssertUnwindSafe(|| {
-        check_constraints(&Sha512Air, &trace, &[]);
+        check_constraints(&Sha512Air::default(), &trace, &[]);
     }))
     .is_ok()
 }

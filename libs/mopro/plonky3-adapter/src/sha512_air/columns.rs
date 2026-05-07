@@ -132,6 +132,44 @@ pub struct Sha512Cols<T> {
 /// definition above.
 pub const NUM_SHA512_COLS: usize = size_of::<Sha512Cols<u8>>();
 
+/// Preprocessed-trace columns for the SHA-512 AIR. Currently a single
+/// selector that gates LogUp sends on the `sha512_compressions` bus
+/// (1 = real compression row, 0 = padding). See
+/// `docs/pipeline-spec.md` §5.7.
+#[repr(C)]
+pub struct Sha512PreprocessedCols<T> {
+    /// 1 on real compression rows (those holding a witness compression);
+    /// 0 on padding rows the trace generator inserts to reach a power
+    /// of two. Used as the multiplicity of the row's LogUp send so
+    /// padding never appears on the bus.
+    pub is_real_compression_row: T,
+}
+
+/// Preprocessed-trace column count.
+pub const NUM_SHA512_PREPROCESSED_COLS: usize = size_of::<Sha512PreprocessedCols<u8>>();
+
+impl<T> Borrow<Sha512PreprocessedCols<T>> for [T] {
+    fn borrow(&self) -> &Sha512PreprocessedCols<T> {
+        debug_assert_eq!(self.len(), NUM_SHA512_PREPROCESSED_COLS);
+        let (prefix, shorts, suffix) = unsafe { self.align_to::<Sha512PreprocessedCols<T>>() };
+        debug_assert!(prefix.is_empty(), "alignment mismatch");
+        debug_assert!(suffix.is_empty(), "alignment mismatch");
+        debug_assert_eq!(shorts.len(), 1);
+        &shorts[0]
+    }
+}
+
+impl<T> BorrowMut<Sha512PreprocessedCols<T>> for [T] {
+    fn borrow_mut(&mut self) -> &mut Sha512PreprocessedCols<T> {
+        debug_assert_eq!(self.len(), NUM_SHA512_PREPROCESSED_COLS);
+        let (prefix, shorts, suffix) = unsafe { self.align_to_mut::<Sha512PreprocessedCols<T>>() };
+        debug_assert!(prefix.is_empty(), "alignment mismatch");
+        debug_assert!(suffix.is_empty(), "alignment mismatch");
+        debug_assert_eq!(shorts.len(), 1);
+        &mut shorts[0]
+    }
+}
+
 impl<T> Borrow<Sha512Cols<T>> for [T] {
     fn borrow(&self) -> &Sha512Cols<T> {
         debug_assert_eq!(self.len(), NUM_SHA512_COLS);

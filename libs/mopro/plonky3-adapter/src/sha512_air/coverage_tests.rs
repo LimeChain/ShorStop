@@ -27,7 +27,7 @@ use crate::sha512_air::generation::{fill_row, fill_row_u64, generate_trace, h_ou
 
 #[test]
 fn air_width_matches_num_sha512_cols() {
-    let width = <Sha512Air as BaseAir<BabyBear>>::width(&Sha512Air);
+    let width = <Sha512Air as BaseAir<BabyBear>>::width(&Sha512Air::default());
     assert_eq!(
         width, NUM_SHA512_COLS,
         "Sha512Air::width must equal NUM_SHA512_COLS — drift here breaks the borrow trick"
@@ -36,7 +36,7 @@ fn air_width_matches_num_sha512_cols() {
 
 #[test]
 fn air_max_constraint_degree_is_three() {
-    let degree = <Sha512Air as BaseAir<BabyBear>>::max_constraint_degree(&Sha512Air);
+    let degree = <Sha512Air as BaseAir<BabyBear>>::max_constraint_degree(&Sha512Air::default());
     assert_eq!(
         degree,
         Some(3),
@@ -54,7 +54,7 @@ fn assert_constraints_accept(h_in: [u64; STATE_WORDS], block: [u64; BLOCK_WORDS]
     let mut all = row.clone();
     all.extend(row);
     let trace = RowMajorMatrix::new(all, NUM_SHA512_COLS);
-    check_constraints(&Sha512Air, &trace, &[]);
+    check_constraints(&Sha512Air::default(), &trace, &[]);
 }
 
 /// All-zero state, all-zero block. The most degenerate input — forces
@@ -125,7 +125,7 @@ fn random_batch_8_passes_check_constraints() {
         })
         .collect();
     let trace = generate_trace::<BabyBear>(&inputs);
-    check_constraints(&Sha512Air, &trace, &[]);
+    check_constraints(&Sha512Air::default(), &trace, &[]);
 }
 
 /// Same inputs as `random_batch_8_passes_check_constraints` but check
@@ -298,12 +298,12 @@ fn wrong_message_content_yields_different_proof_and_digest() {
     let mut all_b = bb_b.clone();
     all_b.extend(bb_b);
     check_constraints(
-        &Sha512Air,
+        &Sha512Air::default(),
         &RowMajorMatrix::new(all_a, NUM_SHA512_COLS),
         &[],
     );
     check_constraints(
-        &Sha512Air,
+        &Sha512Air::default(),
         &RowMajorMatrix::new(all_b, NUM_SHA512_COLS),
         &[],
     );

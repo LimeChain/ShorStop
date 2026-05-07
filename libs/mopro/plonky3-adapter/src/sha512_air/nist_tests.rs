@@ -237,6 +237,6 @@ fn nist_subset_passes_check_constraints() {
         let n_rows = rows_u64.len() / NUM_SHA512_COLS;
         let trace = babybear_trace_from_u64(&rows_u64, n_rows);
 
-        check_constraints(&Sha512Air, &trace, &[]);
+        check_constraints(&Sha512Air::default(), &trace, &[]);
     }
 }

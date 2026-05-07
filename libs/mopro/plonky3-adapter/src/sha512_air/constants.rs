@@ -89,6 +89,26 @@ pub const SMALL_SIGMA0_SHIFT: u32 = 7;
 pub const SMALL_SIGMA1_ROTATIONS: [u32; 2] = [19, 61];
 pub const SMALL_SIGMA1_SHIFT: u32 = 6;
 
+/// Name of the global LogUp bus that pairs SHA-512 compression rows
+/// (sender) with wrapper-AIR receivers (HMAC instances, etc.). Per
+/// `docs/pipeline-spec.md` §5: "every wrapper-claimed compression has a
+/// corresponding proven SHA-512 row, and vice versa". All AIRs that
+/// participate must register `Kind::Global(SHA512_COMPRESSIONS_BUS_NAME)`.
+pub const SHA512_COMPRESSIONS_BUS_NAME: &str = "sha512_compressions";
+
+/// Length of the canonical compression-tuple sent on the
+/// `sha512_compressions` bus. One tuple binds one full compression as
+/// `(h_in, block, h_out)` decomposed into 16-bit limbs:
+///   8 state words × 4 limbs (h_in)
+/// + 16 block words × 4 limbs (block)
+/// + 8 state words × 4 limbs (h_out)
+/// = 128 limbs. β-Horner inside the LogUp gadget collapses the 128
+/// elements to a single combined value at constraint-eval time, so the
+/// transition constraint stays at degree 3 regardless of tuple size
+/// (`docs/pipeline-spec.md` §5.1).
+pub const NUM_SHA512_TUPLE_LIMBS: usize =
+    STATE_WORDS * U64_LIMBS + BLOCK_WORDS * U64_LIMBS + STATE_WORDS * U64_LIMBS;
+
 #[cfg(test)]
 mod tests {
     use super::*;

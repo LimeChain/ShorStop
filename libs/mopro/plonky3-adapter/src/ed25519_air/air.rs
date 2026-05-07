@@ -123,23 +123,38 @@ impl<F: PrimeCharacteristicRing + Clone + Send + Sync> BaseAir<F> for Ed25519Air
         // transition constraint that `p3-lookup`'s `LogUpGadget` emits
         // at `logup.rs:247-249` is
         //
-        //   when_transition: (s_next - s_local) * ∏(α - e_i) - num = 0
+        //   when_transition: (s_next - s_local) * ∏_i(α - e_i) - num = 0
         //
-        // and `when_transition` multiplies by a degree-1 row selector,
-        // so the *actual* emitted degree is `1 + (1 + k) = k + 2` for
-        // `k` tuples bundled into one `Lookup`. Only `k = 1` yields
-        // degree 3.
+        // where the product runs over OUTER ENTRIES (separate
+        // "things being looked up" within a single `Lookup`), NOT over
+        // tuple elements within a thing. Each outer entry's tuple is
+        // collapsed to a single value via β-Horner inside the gadget
+        // (`logup.rs:82-93`):
         //
-        // OpenVM / Valida / SP1 use a custom gadget (per-chunk
-        // reciprocal column + single per-AIR running sum) that hits
-        // degree 3 with chunk size 2 (≈ 33 perm cols vs our 64).
-        // `p3-batch-stark::prove_batch` hardcodes `LogUpGadget::new()`
-        // at `prover.rs:81` (with a literal "TODO: Extend if additional
-        // lookup gadgets are added." comment), so plugging in a custom
-        // gadget requires forking the prover + verifier (~1.8k LOC of
-        // plonky3 internals). Tracking upstream — once `prove_batch` is
-        // generic over `LookupGadget`, we switch to chunk-size 2 and
-        // reclaim ~32 permutation columns.
+        //   combined_elt[i] = e_i[k-1] + e_i[k-2]·β + … + e_i[0]·β^(k-1)
+        //
+        // — degree 1 in the committed cells (β is a challenge, treated
+        // as a constant during constraint evaluation). So:
+        //
+        //   - One Lookup with ONE outer entry whose tuple has k elements
+        //     → constraint degree 3 regardless of k. ✓
+        //   - One Lookup with N outer entries (k=1 each) → degree N + 2.
+        //   - Multiple separate Lookups, each with k=1, one outer entry
+        //     each → each constraint is degree 3, but N aux columns.
+        //
+        // This AIR's current pattern (many separate Lookups with k=1)
+        // gives degree 3 at the cost of many permutation columns. The
+        // tuple-bundling alternative (one Lookup with one outer entry,
+        // k=many) gives degree 3 with fewer permutation columns. Both
+        // are degree-3 — there is no degree pressure forcing the
+        // many-Lookups choice.
+        //
+        // Optimization opportunity: consolidate the
+        // many k=1 Lookups into a single Lookup with one outer entry
+        // whose tuple is the full per-row send list, reclaiming most
+        // of the permutation-column cost.
+        // The existing `p3-batch-stark::prove_batch` +
+        // `LogUpGadget` already supports this pattern.
         Some(3)
     }
 
@@ -225,8 +240,8 @@ where
 ///      `precomputed_two_d_xy`) — row $t$ holds the three derived
 ///      components of $R_t = [2^t] B$, sourced from
 ///      [`PRECOMPUTED_BASE_MULTIPLES`].
-fn build_preprocessed_trace<F: PrimeCharacteristicRing + Clone + Send + Sync>(
-) -> RowMajorMatrix<F> {
+fn build_preprocessed_trace<F: PrimeCharacteristicRing + Clone + Send + Sync>() -> RowMajorMatrix<F>
+{
     let total_cells = NUM_ROWS_PER_SCALAR_MUL * NUM_ED25519_PREPROCESSED_COLS;
     let mut preprocessed_values: Vec<F> = (0..total_cells).map(|_| F::ZERO).collect();
 
@@ -400,8 +415,7 @@ fn evaluate_table_entry_mux<AB: AirBuilder>(
         );
 
         let muxed_y_plus_x: AB::Expr = local.muxed_table_y_plus_x[limb_index].into();
-        let precomp_y_plus_x: AB::Expr =
-            preprocessed_local.precomputed_y_plus_x[limb_index].into();
+        let precomp_y_plus_x: AB::Expr = preprocessed_local.precomputed_y_plus_x[limb_index].into();
         builder.assert_zero(
             muxed_y_plus_x
                 - identity_limb_value.clone()
@@ -413,8 +427,7 @@ fn evaluate_table_entry_mux<AB: AirBuilder>(
     // collapses to `muxed = bit · precomputed`.
     for limb_index in 0..NUM_LIMBS {
         let muxed_two_d_xy: AB::Expr = local.muxed_table_two_d_xy[limb_index].into();
-        let precomp_two_d_xy: AB::Expr =
-            preprocessed_local.precomputed_two_d_xy[limb_index].into();
+        let precomp_two_d_xy: AB::Expr = preprocessed_local.precomputed_two_d_xy[limb_index].into();
         builder.assert_zero(muxed_two_d_xy - scalar_bit.clone() * precomp_two_d_xy);
     }
 }
@@ -468,10 +481,9 @@ fn evaluate_nonnative_mul_constraint<AB: AirBuilder, LhsAt, RhsAt, ResultAt>(
     // Subtract the offset back when reading to recover the signed honest
     // value. See `constants::MUL_CARRY_OFFSET` for the rationale.
     let mul_carry_offset_expr: AB::Expr = AB::Expr::from(AB::F::from_u64(MUL_CARRY_OFFSET));
-    let read_honest_carry =
-        |column_index: usize| -> AB::Expr {
-            AB::Expr::from(carry_cells[column_index]) - mul_carry_offset_expr.clone()
-        };
+    let read_honest_carry = |column_index: usize| -> AB::Expr {
+        AB::Expr::from(carry_cells[column_index]) - mul_carry_offset_expr.clone()
+    };
 
     for position_index in 0..NUM_PRODUCT_POSITIONS {
         let mut signed_coefficient: AB::Expr = AB::Expr::ZERO;
@@ -479,8 +491,8 @@ fn evaluate_nonnative_mul_constraint<AB: AirBuilder, LhsAt, RhsAt, ResultAt>(
         for left_index in 0..NUM_LIMBS {
             let right_index = position_index.wrapping_sub(left_index);
             if right_index < NUM_LIMBS {
-                signed_coefficient = signed_coefficient
-                    + lhs_at_position(left_index) * rhs_at_position(right_index);
+                signed_coefficient =
+                    signed_coefficient + lhs_at_position(left_index) * rhs_at_position(right_index);
             }
         }
         // − ∑_{i+j=k} q[i] · p[j]   (degree 1; p[j] is a compile-time constant)
@@ -488,8 +500,7 @@ fn evaluate_nonnative_mul_constraint<AB: AirBuilder, LhsAt, RhsAt, ResultAt>(
             let right_index = position_index.wrapping_sub(left_index);
             if right_index < NUM_LIMBS {
                 let quotient_expr: AB::Expr = quotient_limbs[left_index].into();
-                let prime_limb_constant: AB::F =
-                    AB::F::from_u64(PRIME_LIMBS[right_index] as u64);
+                let prime_limb_constant: AB::F = AB::F::from_u64(PRIME_LIMBS[right_index] as u64);
                 signed_coefficient = signed_coefficient - quotient_expr * prime_limb_constant;
             }
         }
@@ -512,10 +523,7 @@ fn evaluate_nonnative_mul_constraint<AB: AirBuilder, LhsAt, RhsAt, ResultAt>(
 
 /// Constrain mul A: $(Y - X) \cdot \text{muxed\_y\_minus\_x} \equiv
 /// \text{hwcd\_a} \pmod p$.
-fn evaluate_mul_a_constraint<AB: AirBuilder>(
-    builder: &mut AB,
-    local: &Ed25519Cols<AB::Var>,
-) {
+fn evaluate_mul_a_constraint<AB: AirBuilder>(builder: &mut AB, local: &Ed25519Cols<AB::Var>) {
     let lhs_limbs = local.y_minus_x_reduced;
     let rhs_limbs = local.muxed_table_y_minus_x;
     let result_limbs = local.hwcd_a;
@@ -531,10 +539,7 @@ fn evaluate_mul_a_constraint<AB: AirBuilder>(
 
 /// Constrain mul B: $(Y + X) \cdot \text{muxed\_y\_plus\_x} \equiv
 /// \text{hwcd\_b} \pmod p$.
-fn evaluate_mul_b_constraint<AB: AirBuilder>(
-    builder: &mut AB,
-    local: &Ed25519Cols<AB::Var>,
-) {
+fn evaluate_mul_b_constraint<AB: AirBuilder>(builder: &mut AB, local: &Ed25519Cols<AB::Var>) {
     let lhs_limbs = local.y_plus_x_reduced;
     let rhs_limbs = local.muxed_table_y_plus_x;
     let result_limbs = local.hwcd_b;
@@ -550,10 +555,7 @@ fn evaluate_mul_b_constraint<AB: AirBuilder>(
 
 /// Constrain mul C: $T \cdot \text{muxed\_two\_d\_xy} \equiv
 /// \text{hwcd\_c} \pmod p$.
-fn evaluate_mul_c_constraint<AB: AirBuilder>(
-    builder: &mut AB,
-    local: &Ed25519Cols<AB::Var>,
-) {
+fn evaluate_mul_c_constraint<AB: AirBuilder>(builder: &mut AB, local: &Ed25519Cols<AB::Var>) {
     let lhs_limbs = local.accumulator_t;
     let rhs_limbs = local.muxed_table_two_d_xy;
     let result_limbs = local.hwcd_c;
@@ -792,24 +794,21 @@ fn evaluate_linear_modular_constraint<AB, SignedLhs, ResultAt>(
     // Carry cells are committed offset-shifted (= honest carry +
     // LINEAR_CARRY_OFFSET) for u16-bus range checks. Subtract back when
     // reading. See `constants::LINEAR_CARRY_OFFSET`.
-    let linear_carry_offset_expr: AB::Expr =
-        AB::Expr::from(AB::F::from_u64(LINEAR_CARRY_OFFSET));
-    let read_honest_carry =
-        |column_index: usize| -> AB::Expr {
-            AB::Expr::from(carry_cells[column_index]) - linear_carry_offset_expr.clone()
-        };
+    let linear_carry_offset_expr: AB::Expr = AB::Expr::from(AB::F::from_u64(LINEAR_CARRY_OFFSET));
+    let read_honest_carry = |column_index: usize| -> AB::Expr {
+        AB::Expr::from(carry_cells[column_index]) - linear_carry_offset_expr.clone()
+    };
 
     for position_index in 0..NUM_LIMBS {
-        let prime_limb_constant: AB::F =
-            AB::F::from_u64(PRIME_LIMBS[position_index] as u64);
+        let prime_limb_constant: AB::F = AB::F::from_u64(PRIME_LIMBS[position_index] as u64);
         let sigma_p_term: AB::Expr = sigma_expr.clone() * prime_limb_constant;
         let sigma_p_signed: AB::Expr = match sigma_p_sign {
             SigmaPolynomialSign::Subtract => -sigma_p_term,
             SigmaPolynomialSign::Add => sigma_p_term,
         };
 
-        let mut constraint_expr: AB::Expr =
-            signed_lhs_at_position(position_index) + sigma_p_signed - result_at_position(position_index);
+        let mut constraint_expr: AB::Expr = signed_lhs_at_position(position_index) + sigma_p_signed
+            - result_at_position(position_index);
 
         if position_index > 0 {
             constraint_expr = constraint_expr + read_honest_carry(position_index - 1);
@@ -836,10 +835,7 @@ fn evaluate_linear_modular_constraint<AB, SignedLhs, ResultAt>(
 ///
 /// Each contributes one boolean σ-constraint plus 16 per-limb identity
 /// constraints (degree 1).
-fn evaluate_linear_modular_chain<AB: AirBuilder>(
-    builder: &mut AB,
-    local: &Ed25519Cols<AB::Var>,
-) {
+fn evaluate_linear_modular_chain<AB: AirBuilder>(builder: &mut AB, local: &Ed25519Cols<AB::Var>) {
     // y_minus_x_reduced = Y − X
     let acc_y = local.accumulator_y;
     let acc_x = local.accumulator_x;
@@ -986,8 +982,7 @@ const TOTAL_MUL_CARRY_SENDS_PER_ROW: usize = NUM_NONNATIVE_MULS * NUM_MUL_CARRY_
 
 /// Total linear-add/sub-carry cells sent per row (offset-shifted, same
 /// range as mul carries).
-const TOTAL_LINEAR_CARRY_SENDS_PER_ROW: usize =
-    NUM_LINEAR_MOD_OPS * NUM_LINEAR_CARRY_CELLS;
+const TOTAL_LINEAR_CARRY_SENDS_PER_ROW: usize = NUM_LINEAR_MOD_OPS * NUM_LINEAR_CARRY_CELLS;
 
 /// Sum of all range-check sends per row. Public so tests / downstream
 /// code that builds the receive-side range-check trace can size their
@@ -1061,8 +1056,16 @@ impl<F: Field> LookupAir<F> for Ed25519Air {
         // ---------- HWCD intermediate-result limbs (in [0, LIMB_BASE)) ----------
         // Pre-mul reduced sub-operands.
         for limb_index in 0..NUM_LIMBS {
-            send_one_cell(&mut lookups, self, main_local.y_minus_x_reduced[limb_index].into());
-            send_one_cell(&mut lookups, self, main_local.y_plus_x_reduced[limb_index].into());
+            send_one_cell(
+                &mut lookups,
+                self,
+                main_local.y_minus_x_reduced[limb_index].into(),
+            );
+            send_one_cell(
+                &mut lookups,
+                self,
+                main_local.y_plus_x_reduced[limb_index].into(),
+            );
         }
         // The eight HWCD intermediates A, B, C, D, E, F, G, H.
         for limb_index in 0..NUM_LIMBS {
