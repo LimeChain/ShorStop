@@ -23,9 +23,9 @@ mod coverage_tests;
 #[cfg(test)]
 mod nist_tests;
 #[cfg(test)]
-mod prove_verify_helpers;
+pub(crate) mod prove_verify_helpers;
 #[cfg(test)]
-mod prove_verify_tests;
+pub(crate) mod prove_verify_tests;
 #[cfg(test)]
 mod soundness_tests;
 #[cfg(test)]
