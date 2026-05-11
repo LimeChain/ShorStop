@@ -1,4 +1,6 @@
-//! Shared test-only helpers for end-to-end prove/verify tests.
+//! Shared helpers for the batched Ed25519 + RangeCheckU16 prove/verify
+//! path. Used by integration tests AND by the production
+//! `crate::bip39_to_solana::prove` chain proof.
 //!
 //! Two helpers are factored out:
 //!
@@ -7,10 +9,7 @@
 //!     side (range-check multiplicities) can be built from it.
 //!   - [`build_batched_inputs`] composes the two AIRs, generates both
 //!     traces, and packages the public values for `prove_batch` /
-//!     `verify_batch`. Used by the positive prove/verify cases, the
-//!     RFC 8032 vectors, and the drop-each-constraint soundness sweep.
-
-#![cfg(test)]
+//!     `verify_batch`.
 
 use core::borrow::Borrow;
 

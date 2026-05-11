@@ -17,13 +17,17 @@ pub mod generation;
 pub mod mul_witness;
 pub mod point;
 pub mod precomputed_base_multiples;
+/// Helpers for the batched (Ed25519 + RangeCheckU16) prove/verify path.
+/// Used both by integration tests and by the production
+/// [`crate::bip39_to_solana::prove`] entry point — exposed
+/// crate-wide (not gated to `cfg(test)`) so the chain proof can
+/// reuse the Ed25519+RangeCheck witness builder.
+pub(crate) mod prove_verify_helpers;
 
 #[cfg(test)]
 mod coverage_tests;
 #[cfg(test)]
 mod nist_tests;
-#[cfg(test)]
-pub(crate) mod prove_verify_helpers;
 #[cfg(test)]
 pub(crate) mod prove_verify_tests;
 #[cfg(test)]

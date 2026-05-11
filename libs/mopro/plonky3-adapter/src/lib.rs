@@ -13,6 +13,8 @@
 //! constraints land in subsequent commits.)
 
 pub mod batched_air;
+pub mod bip39_to_solana;
+pub mod bip39_to_solana_air;
 pub mod ed25519_air;
 pub mod hmac_air;
 pub mod pbkdf2_air;
