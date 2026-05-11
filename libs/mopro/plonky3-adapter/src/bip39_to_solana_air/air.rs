@@ -10,14 +10,14 @@ use p3_matrix::dense::RowMajorMatrix;
 
 use crate::bip39_to_solana_air::columns::{
     Bip39ToSolanaCols, Bip39ToSolanaPreprocessedCols, BIP39_TO_SOLANA_TRACE_HEIGHT,
-    NUM_BIP39_TO_SOLANA_COLS, NUM_BIP39_TO_SOLANA_PREPROCESSED_COLS, NUM_SOLANA_ADDRESS_BYTES,
+    NUM_BIP39_TO_SOLANA_COLS, NUM_BIP39_TO_SOLANA_PREPROCESSED_COLS, NUM_PQ_DESTINATION_BYTES,
+    NUM_RECENT_BLOCKHASH_BYTES, NUM_SOLANA_ADDRESS_BYTES,
 };
 
-/// Public-value count: 32 byte-cells holding the Solana address. The
-/// verifier reads these as the canonical chain output. Spec §11
-/// extensions (PQ destination + freshness, +64 cells) slot in here
-/// later by extending `NUM_PUBLIC_VALUES` to 96.
-pub const NUM_PUBLIC_VALUES: usize = NUM_SOLANA_ADDRESS_BYTES;
+/// Public-value count: 96 byte-cells holding the Solana address (32),
+/// PQ destination address (32), and recent blockhash (32).
+pub const NUM_PUBLIC_VALUES: usize =
+    NUM_SOLANA_ADDRESS_BYTES + NUM_PQ_DESTINATION_BYTES + NUM_RECENT_BLOCKHASH_BYTES;
 
 /// 1-row composition AIR exposing `solana_address` as the canonical
 /// pipeline public value.
@@ -95,6 +95,20 @@ where
             let address_cell: AB::Expr = solana_address_local[byte_index].into();
             let pv: AB::Expr = public_values_snapshot[byte_index].into();
             builder.assert_zero(is_extract_expr.clone() * (pv - address_cell));
+        }
+
+        let mut pv_offset = NUM_SOLANA_ADDRESS_BYTES;
+        for byte_index in 0..NUM_PQ_DESTINATION_BYTES {
+            let pq_cell: AB::Expr = local.pq_destination_address[byte_index].into();
+            let pv: AB::Expr = public_values_snapshot[pv_offset + byte_index].into();
+            builder.assert_zero(is_extract_expr.clone() * (pv - pq_cell));
+        }
+
+        pv_offset += NUM_PQ_DESTINATION_BYTES;
+        for byte_index in 0..NUM_RECENT_BLOCKHASH_BYTES {
+            let blockhash_cell: AB::Expr = local.recent_blockhash[byte_index].into();
+            let pv: AB::Expr = public_values_snapshot[pv_offset + byte_index].into();
+            builder.assert_zero(is_extract_expr.clone() * (pv - blockhash_cell));
         }
     }
 }

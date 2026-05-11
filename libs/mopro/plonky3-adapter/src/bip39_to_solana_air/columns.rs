@@ -7,6 +7,8 @@ use core::mem::size_of;
 /// `y_A` coordinate, 32 bytes). Solana addresses are the base58
 /// encoding of this 32-byte form.
 pub const NUM_SOLANA_ADDRESS_BYTES: usize = 32;
+pub const NUM_PQ_DESTINATION_BYTES: usize = 32;
+pub const NUM_RECENT_BLOCKHASH_BYTES: usize = 32;
 
 /// Trace height: 2 rows (FRI's minimum). Row 0 holds the address
 /// cells; row 1 is padding gated out of any future bus interaction
@@ -18,6 +20,10 @@ pub struct Bip39ToSolanaCols<T> {
     /// 32 cells holding the Solana address bytes
     /// (= Ed25519 `y_A` as 8-bit limbs, byte-flat).
     pub solana_address: [T; NUM_SOLANA_ADDRESS_BYTES],
+    /// 32 cells holding the destination PQ address for binding.
+    pub pq_destination_address: [T; NUM_PQ_DESTINATION_BYTES],
+    /// 32 cells holding the recent Solana blockhash for freshness.
+    pub recent_blockhash: [T; NUM_RECENT_BLOCKHASH_BYTES],
 }
 
 pub const NUM_BIP39_TO_SOLANA_COLS: usize = size_of::<Bip39ToSolanaCols<u8>>();

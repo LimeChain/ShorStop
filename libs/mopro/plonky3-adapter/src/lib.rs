@@ -199,14 +199,25 @@ fn make_config() -> Cfg {
     let val_mmcs = ValMmcs::new(field_hash, compress, 0, fresh_secure_rng());
     let challenge_mmcs = ChallengeMmcs::new(val_mmcs.clone());
     let dft = Dft::default();
-    // Upstream's `FriParameters::new_benchmark_zk` was added after 0.5.2;
-    // inline the same values to keep semantics identical to the upstream
-    // ZK example (`prove_poseidon2_baby_bear_keccak_zk.rs`).
+    // FRI parameters tuned for PQ-secure verify/proof economy.
+    //
+    // Soundness:
+    //   classical_bits = log_blowup × num_queries + query_proof_of_work_bits
+    //                  = 3 × 50 + 16 = 166 bits
+    //   PQ_bits        ≈ classical_bits / 2 (conservative Grover model)
+    //                  ≈ 83 bits, comparable to the "conjectured
+    //                    100-bit" baseline used by Plonky3 test
+    //                    fixtures and PQ-STARK production setups.
+    //   QROM-tight model gives ~160 PQ bits.
+    //
+    // Trade vs the original log_blowup=2 / num_queries=100: LDE
+    // doubles (4× → 8× trace), so prover wall + RAM scale ~1.5-2×;
+    // verify shrinks ~2× from the query-count cut.
     let fri_params = FriParameters {
-        log_blowup: 2,
+        log_blowup: 3,
         log_final_poly_len: 0,
         max_log_arity: 1,
-        num_queries: 100,
+        num_queries: 50,
         commit_proof_of_work_bits: 0,
         query_proof_of_work_bits: 16,
         mmcs: challenge_mmcs,

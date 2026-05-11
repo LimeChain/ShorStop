@@ -256,8 +256,12 @@ const BIP39_TO_SOLANA_BENCH_MNEMONIC: &[u8] =
 #[test]
 #[ignore]
 fn bip39_to_solana_split_prove() {
-    let artifact_bytes = crate::bip39_to_solana::prove(BIP39_TO_SOLANA_BENCH_MNEMONIC)
-        .expect("prove must succeed");
+    let artifact_bytes = crate::bip39_to_solana::prove(
+        BIP39_TO_SOLANA_BENCH_MNEMONIC,
+        &[0u8; 32],
+        &[0u8; 32],
+    )
+    .expect("prove must succeed");
     write_proof_artifact(BIP39_TO_SOLANA_BENCH_NAME, &artifact_bytes);
 }
 
@@ -265,7 +269,7 @@ fn bip39_to_solana_split_prove() {
 #[ignore]
 fn bip39_to_solana_split_verify() {
     let bytes = read_proof_artifact(BIP39_TO_SOLANA_BENCH_NAME);
-    let address =
+    let (address, _pq_dest, _blockhash) =
         crate::bip39_to_solana::verify(&bytes).expect("verify of an honest proof must succeed");
     // Sanity: the verified Solana address is non-zero.
     assert!(

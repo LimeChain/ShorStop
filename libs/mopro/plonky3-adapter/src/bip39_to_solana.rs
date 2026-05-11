@@ -105,7 +105,7 @@ pub struct Bip39ToSolanaArtifact {
     seed_packed_pv: Vec<u32>,
     priv_packed_pv: Vec<u32>,
     ed25519_pv: Vec<u32>,
-    solana_address_pv: Vec<u32>,
+    bip39_to_solana_pv: Vec<u32>,
     preprocessed_commitment: Vec<u8>,
     proof_bytes: Vec<u8>,
 }
@@ -439,8 +439,17 @@ fn build_sha512_inputs_for_slip10(
 ///
 /// Returns the postcard-encoded [`Bip39ToSolanaArtifact`]. The proven
 /// address is embedded inside; use [`verify`] to extract and validate it.
-pub fn prove(mnemonic_bytes: &[u8]) -> Result<Vec<u8>, Plonky3Error> {
-    prove_with_iterations(mnemonic_bytes, BIP39_DEFAULT_ITERATIONS)
+pub fn prove(
+    mnemonic_bytes: &[u8],
+    pq_destination_address: &[u8; 32],
+    recent_blockhash: &[u8; 32],
+) -> Result<Vec<u8>, Plonky3Error> {
+    prove_with_iterations(
+        mnemonic_bytes,
+        pq_destination_address,
+        recent_blockhash,
+        BIP39_DEFAULT_ITERATIONS,
+    )
 }
 
 /// Implementation backing [`prove`], parameterized by PBKDF2 iteration
@@ -449,6 +458,8 @@ pub fn prove(mnemonic_bytes: &[u8]) -> Result<Vec<u8>, Plonky3Error> {
 /// coded BIP-39 `c = 2048`.
 pub fn prove_with_iterations(
     mnemonic_bytes: &[u8],
+    pq_destination_address: &[u8; 32],
+    recent_blockhash: &[u8; 32],
     num_iterations: usize,
 ) -> Result<Vec<u8>, Plonky3Error> {
     if mnemonic_bytes.len() > 128 {
@@ -536,8 +547,11 @@ pub fn prove_with_iterations(
         debug_assert!(pv_u32 < 256, "y_A limb must fit in a u8");
         solana_address_bytes[i] = pv_u32 as u8;
     }
-    let bip39_to_solana_witness =
-        generate_bip39_to_solana_witness::<Val>(&solana_address_bytes);
+    let bip39_to_solana_witness = generate_bip39_to_solana_witness::<Val>(
+        &solana_address_bytes,
+        pq_destination_address,
+        recent_blockhash,
+    );
 
     // SHA-512 sender input lists. Three separate Sha512Air instances
     // for clean power-of-two send counts (see `feedback_split_sender_pow2`).
@@ -623,7 +637,7 @@ pub fn prove_with_iterations(
         slip10_air_witness.priv_packed.clone(),             // Slip10 priv-extractor
         ed25519_inputs.ed25519_public_values.clone(),       // Ed25519
         Vec::<Val>::new(),                                  // RangeCheckU16
-        bip39_to_solana_witness.solana_address.clone(),     // Bip39ToSolana
+        bip39_to_solana_witness.bip39_to_solana_pv.clone(), // Bip39ToSolana
     ];
 
     let common = &prover_data.common;
@@ -653,7 +667,7 @@ pub fn prove_with_iterations(
         seed_packed_pv: to_u32(&pbkdf2_orchestrator.seed_packed),
         priv_packed_pv: to_u32(&slip10_air_witness.priv_packed),
         ed25519_pv: to_u32(&ed25519_inputs.ed25519_public_values),
-        solana_address_pv: to_u32(&bip39_to_solana_witness.solana_address),
+        bip39_to_solana_pv: to_u32(&bip39_to_solana_witness.bip39_to_solana_pv),
         preprocessed_commitment,
         proof_bytes,
     };
@@ -661,23 +675,23 @@ pub fn prove_with_iterations(
 }
 
 /// Verify a [`prove`]-produced proof and return the proven 32-byte
-/// Solana address on success.
+/// Solana address, PQ destination address, and recent blockhash on success.
 ///
 /// The address is the **canonical Ed25519 public-key form** (32 bytes).
 /// To get the base58 address string a Solana wallet displays, the
 /// caller should base58-encode these 32 bytes off-circuit. The verify
 /// path does NOT do the base58 encoding because encoding is invertible
 /// and verifier-side trivial.
-pub fn verify(artifact_bytes: &[u8]) -> Result<[u8; 32], Plonky3Error> {
+pub fn verify(artifact_bytes: &[u8]) -> Result<([u8; 32], [u8; 32], [u8; 32]), Plonky3Error> {
     let artifact: Bip39ToSolanaArtifact = postcard::from_bytes(artifact_bytes)
         .map_err(|e| Plonky3Error::Decode(e.to_string()))?;
     let proof: BatchProof<Cfg> = postcard::from_bytes(&artifact.proof_bytes)
         .map_err(|e| Plonky3Error::Decode(e.to_string()))?;
 
-    if artifact.solana_address_pv.len() != 32 {
+    if artifact.bip39_to_solana_pv.len() != 96 {
         return Err(Plonky3Error::Decode(format!(
-            "solana_address_pv must be 32 bytes (got {})",
-            artifact.solana_address_pv.len()
+            "bip39_to_solana_pv must be 96 bytes (got {})",
+            artifact.bip39_to_solana_pv.len()
         )));
     }
 
@@ -739,7 +753,7 @@ pub fn verify(artifact_bytes: &[u8]) -> Result<[u8; 32], Plonky3Error> {
     let seed_pv = from_u32(&artifact.seed_packed_pv);
     let priv_pv = from_u32(&artifact.priv_packed_pv);
     let ed25519_pv = from_u32(&artifact.ed25519_pv);
-    let solana_address_pv = from_u32(&artifact.solana_address_pv);
+    let bip39_to_solana_pv = from_u32(&artifact.bip39_to_solana_pv);
 
     let public_values = vec![
         Vec::<Val>::new(),
@@ -752,15 +766,18 @@ pub fn verify(artifact_bytes: &[u8]) -> Result<[u8; 32], Plonky3Error> {
         priv_pv,
         ed25519_pv,
         Vec::<Val>::new(),
-        solana_address_pv,
+        bip39_to_solana_pv,
     ];
 
     verify_batch(&config, &airs, &proof, &public_values, common)
         .map_err(|e| Plonky3Error::Decode(format!("verify_batch rejected: {e:?}")))?;
 
     let mut solana_address = [0u8; 32];
+    let mut pq_destination_address = [0u8; 32];
+    let mut recent_blockhash = [0u8; 32];
+
     for i in 0..32 {
-        let byte = artifact.solana_address_pv[i];
+        let byte = artifact.bip39_to_solana_pv[i];
         if byte > 0xFF {
             return Err(Plonky3Error::Decode(format!(
                 "solana_address byte {i} out of range: {byte}"
@@ -768,7 +785,28 @@ pub fn verify(artifact_bytes: &[u8]) -> Result<[u8; 32], Plonky3Error> {
         }
         solana_address[i] = byte as u8;
     }
-    Ok(solana_address)
+
+    for i in 0..32 {
+        let byte = artifact.bip39_to_solana_pv[32 + i];
+        if byte > 0xFF {
+            return Err(Plonky3Error::Decode(format!(
+                "pq_destination_address byte {i} out of range: {byte}"
+            )));
+        }
+        pq_destination_address[i] = byte as u8;
+    }
+
+    for i in 0..32 {
+        let byte = artifact.bip39_to_solana_pv[64 + i];
+        if byte > 0xFF {
+            return Err(Plonky3Error::Decode(format!(
+                "recent_blockhash byte {i} out of range: {byte}"
+            )));
+        }
+        recent_blockhash[i] = byte as u8;
+    }
+
+    Ok((solana_address, pq_destination_address, recent_blockhash))
 }
 
 #[cfg(test)]
@@ -783,9 +821,11 @@ mod tests {
     #[test]
     fn prove_verify_round_trip_short_mnemonic() {
         let mnemonic: &[u8] = b"abc-test-mnemonic";
-        let artifact_bytes = prove_with_iterations(mnemonic, 1)
+        let pq_dest = [0x11; 32];
+        let blockhash = [0x22; 32];
+        let artifact_bytes = prove_with_iterations(mnemonic, &pq_dest, &blockhash, 1)
             .expect("prove must succeed for short mnemonic");
-        let address = verify(&artifact_bytes)
+        let (address, proven_pq_dest, proven_blockhash) = verify(&artifact_bytes)
             .expect("verify of an honest prover-produced artifact must succeed");
         // Sanity: 32-byte address is non-zero (an honest scalar mult
         // of a non-zero scalar against the Ed25519 base produces a
@@ -793,13 +833,15 @@ mod tests {
         // astronomical coincidence).
         let any_nonzero = address.iter().any(|&b| b != 0);
         assert!(any_nonzero, "proven Solana address is all zeros (suspicious)");
+        assert_eq!(proven_pq_dest, pq_dest);
+        assert_eq!(proven_blockhash, blockhash);
     }
 
     /// Tampering with the proof bytes must cause `verify` to fail.
     #[test]
     fn verify_rejects_corrupted_proof_bytes() {
         let mnemonic: &[u8] = b"tamper-test-mnemonic";
-        let artifact_bytes = prove_with_iterations(mnemonic, 1)
+        let artifact_bytes = prove_with_iterations(mnemonic, &[0; 32], &[0; 32], 1)
             .expect("prove must succeed");
 
         // Postcard-decode, flip a byte in the inner proof, re-encode.
