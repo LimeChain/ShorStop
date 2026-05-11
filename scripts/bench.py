@@ -34,18 +34,24 @@ BEGIN_MARK = "<!-- BENCHMARKS_BEGIN -->"
 END_MARK = "<!-- BENCHMARKS_END -->"
 
 CHALLENGES = [
-    ("L0",       "L0 — check_42 (trivial assertion)"),
-    ("L1",       "L1 — SHA-512 (single block, 128 B)"),
-    ("L2",       "L2 — HMAC-SHA512"),
-    ("L3_1",     "L3 — PBKDF2-HMAC-SHA512, c=1"),
-    ("L3_2",     "L3 — PBKDF2-HMAC-SHA512, c=2"),
-    ("L3_4",     "L3 — PBKDF2-HMAC-SHA512, c=4"),
-    ("L3_8",     "L3 — PBKDF2-HMAC-SHA512, c=8"),
-    ("L4",       "L4 — BIP-32 m/44'/60'/0' (Ethereum)"),
-    ("L5L6",     "L5+L6 — secp256k1·G + Keccak → ETH address"),
-    ("Keccak_1", "Keccak n=1 (single permutation)"),
-    ("Keccak_8", "Keccak n=8 (eight permutations)"),
-    ("L7",       "L7 — full BIP-39 → ETH address pipeline"),
+    ("L0",          "L0 — check_42 (trivial assertion)"),
+    ("L1",          "L1 — SHA-512 (single block, 128 B)"),
+    ("L2",          "L2 — HMAC-SHA512"),
+    ("L3_1",        "L3 — PBKDF2-HMAC-SHA512, c=1"),
+    ("L3_2",        "L3 — PBKDF2-HMAC-SHA512, c=2"),
+    ("L3_4",        "L3 — PBKDF2-HMAC-SHA512, c=4"),
+    ("L3_8",        "L3 — PBKDF2-HMAC-SHA512, c=8"),
+    ("L4",          "L4 — BIP-32 m/44'/60'/0' (Ethereum)"),
+    ("L5L6",        "L5+L6 — secp256k1·G + Keccak → ETH address"),
+    ("Keccak_1",    "Keccak n=1 (single permutation)"),
+    ("Keccak_8",    "Keccak n=8 (eight permutations)"),
+    ("Sha512_1",    "SHA-512 compression n=1 (Plonky3 AIR)"),
+    ("Sha512_8",    "SHA-512 compression n=8"),
+    ("Sha512_64",   "SHA-512 compression n=64"),
+    ("Sha512_256",  "SHA-512 compression n=256"),
+    ("Sha512_1024", "SHA-512 compression n=1024"),
+    ("Sha512_4098", "SHA-512 compression n=4098 (BIP-39 PBKDF2 budget)"),
+    ("L7",          "L7 — full BIP-39 → ETH address pipeline"),
 ]
 
 PROVERS = ["Binius", "Jolt", "Plonky3"]
@@ -82,8 +88,14 @@ JOLT_ARGS = {
 }
 
 PLONKY3_TESTS = {
-    "Keccak_1": "keccak_zk_roundtrip_1",
-    "Keccak_8": "keccak_zk_roundtrip_8",
+    "Keccak_1":    "tests::keccak_zk_roundtrip_1",
+    "Keccak_8":    "tests::keccak_zk_roundtrip_8",
+    "Sha512_1":    "tests::sha512_compressions_zk_roundtrip_1",
+    "Sha512_8":    "tests::sha512_compressions_zk_roundtrip_8",
+    "Sha512_64":   "tests::sha512_compressions_zk_roundtrip_64",
+    "Sha512_256":  "tests::sha512_compressions_zk_roundtrip_256",
+    "Sha512_1024": "tests::sha512_compressions_zk_roundtrip_1024",
+    "Sha512_4098": "tests::sha512_compressions_zk_roundtrip_4098",
     # everything else: not implemented for Plonky3 → cell renders as —
 }
 
@@ -122,6 +134,34 @@ def find_binius_test_bin() -> str:
         if exe:
             return exe
     raise SystemExit("could not locate binius-adapter test binary in cargo output")
+
+
+def find_plonky3_test_bin() -> str:
+    proc = subprocess.run(
+        [
+            "cargo", "test", "-p", "plonky3-adapter",
+            "--release", "--lib", "--no-run",
+            "--message-format=json",
+        ],
+        cwd=MOPRO_DIR,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    for line in proc.stdout.splitlines():
+        try:
+            obj = json.loads(line)
+        except Exception:
+            continue
+        if obj.get("reason") != "compiler-artifact":
+            continue
+        target = obj.get("target", {})
+        if target.get("name") != "plonky3_adapter":
+            continue
+        exe = obj.get("executable")
+        if exe:
+            return exe
+    raise SystemExit("could not locate plonky3-adapter test binary in cargo output")
 
 
 _TIME_RE_REAL = re.compile(r"^\s*([0-9.]+)\s+real\b")
@@ -236,7 +276,7 @@ def write_markdown(results: dict) -> None:
 # ── per-prover trial execution ──────────────────────────────────────────────
 
 
-def trial_argv(prover: str, cid: str, *, binius_bin: Optional[str]):
+def trial_argv(prover: str, cid: str, *, binius_bin: Optional[str], plonky3_bin: Optional[str] = None):
     """Returns (argv, env, cwd) tuple, or None if not implemented."""
     if prover == "Binius":
         test = BINIUS_TESTS.get(cid)
@@ -257,8 +297,14 @@ def trial_argv(prover: str, cid: str, *, binius_bin: Optional[str]):
             str(JOLT_DIR),
         )
     if prover == "Plonky3":
-        # Resolved lazily once we add Plonky3 to the run scope.
-        return None
+        test = PLONKY3_TESTS.get(cid)
+        if plonky3_bin is None or test is None:
+            return None
+        return (
+            [plonky3_bin, "--include-ignored", "--exact", "--nocapture", test],
+            None,
+            None,
+        )
     return None
 
 
@@ -299,6 +345,12 @@ def main() -> int:
         binius_bin = find_binius_test_bin()
         print(f"    {binius_bin}", flush=True)
 
+    plonky3_bin = None
+    if "Plonky3" in selected_provers:
+        print("==> resolving plonky3-adapter test binary", flush=True)
+        plonky3_bin = find_plonky3_test_bin()
+        print(f"    {plonky3_bin}", flush=True)
+
     if "Jolt" in selected_provers:
         print("==> Jolt selected — caller must `cargo build --release` "
               "inside libs/mopro/jolt-adapter beforehand", flush=True)
@@ -308,7 +360,7 @@ def main() -> int:
         for cid, _ in CHALLENGES:
             if cid not in selected_challenges:
                 continue
-            spec = trial_argv(prover, cid, binius_bin=binius_bin)
+            spec = trial_argv(prover, cid, binius_bin=binius_bin, plonky3_bin=plonky3_bin)
             if spec is None:
                 continue
             trials.append((prover, cid, spec))
