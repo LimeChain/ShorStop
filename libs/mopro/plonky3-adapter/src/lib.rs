@@ -199,25 +199,27 @@ fn make_config() -> Cfg {
     let val_mmcs = ValMmcs::new(field_hash, compress, 0, fresh_secure_rng());
     let challenge_mmcs = ChallengeMmcs::new(val_mmcs.clone());
     let dft = Dft::default();
-    // FRI parameters tuned for PQ-secure verify/proof economy.
+    // FRI parameters tuned for ShorStop's batched-pipeline reality:
+    // pipeline verify is dominated by per-AIR constraint evaluation
+    // (11 instances), not FRI query work, so the standard query-
+    // reduction trick (raise log_blowup, lower num_queries) hurts
+    // prove a lot for only marginal pipeline-verify gain. Measured
+    // log_blowup=3 / num_queries=50: +64% prove wall, +81% prove RAM,
+    // -6% pipeline verify, -48% proof size. The proof-size win is
+    // real but doesn't change deployment shape on Solana (both ~20 MB
+    // and ~40 MB need chunked submission), so we keep the prove-
+    // friendly defaults.
     //
-    // Soundness:
+    // Soundness with current values:
     //   classical_bits = log_blowup × num_queries + query_proof_of_work_bits
-    //                  = 3 × 50 + 16 = 166 bits
+    //                  = 2 × 100 + 16 = 216 bits
     //   PQ_bits        ≈ classical_bits / 2 (conservative Grover model)
-    //                  ≈ 83 bits, comparable to the "conjectured
-    //                    100-bit" baseline used by Plonky3 test
-    //                    fixtures and PQ-STARK production setups.
-    //   QROM-tight model gives ~160 PQ bits.
-    //
-    // Trade vs the original log_blowup=2 / num_queries=100: LDE
-    // doubles (4× → 8× trace), so prover wall + RAM scale ~1.5-2×;
-    // verify shrinks ~2× from the query-count cut.
+    //                  ≈ 108 bits — above the de facto STARK PQ floor.
     let fri_params = FriParameters {
-        log_blowup: 3,
+        log_blowup: 2,
         log_final_poly_len: 0,
         max_log_arity: 1,
-        num_queries: 50,
+        num_queries: 100,
         commit_proof_of_work_bits: 0,
         query_proof_of_work_bits: 16,
         mmcs: challenge_mmcs,
