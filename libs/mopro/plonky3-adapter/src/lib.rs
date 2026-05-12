@@ -199,29 +199,39 @@ fn make_config() -> Cfg {
     let val_mmcs = ValMmcs::new(field_hash, compress, 0, fresh_secure_rng());
     let challenge_mmcs = ChallengeMmcs::new(val_mmcs.clone());
     let dft = Dft::default();
-    // FRI parameters tuned for ShorStop's batched-pipeline reality:
-    // pipeline verify is dominated by per-AIR constraint evaluation
-    // (11 instances), not FRI query work, so the standard query-
-    // reduction trick (raise log_blowup, lower num_queries) hurts
-    // prove a lot for only marginal pipeline-verify gain. Measured
-    // log_blowup=3 / num_queries=50: +64% prove wall, +81% prove RAM,
-    // -6% pipeline verify, -48% proof size. The proof-size win is
-    // real but doesn't change deployment shape on Solana (both ~20 MB
-    // and ~40 MB need chunked submission), so we keep the prove-
-    // friendly defaults.
+    // FRI parameters chosen so the FRI-query soundness term clears
+    // 128-bit post-quantum security under two strong interpretations
+    // simultaneously:
     //
-    // Soundness with current values:
-    //   classical_bits = log_blowup × num_queries + query_proof_of_work_bits
-    //                  = 2 × 100 + 16 = 216 bits
-    //   PQ_bits        ≈ classical_bits / 2 (conservative Grover model)
-    //                  ≈ 108 bits — above the de facto STARK PQ floor.
+    //   1. Conjectured FRI (BCIKS list-decoding to capacity) +
+    //      full-Grover-halving model: λ_pq = (lb·nq + pow)/2 capped
+    //      by digest/2. (3·78 + 24)/2 = 129 → capped at 128 by the
+    //      256-bit Keccak digest's Grover-preimage bound.
+    //
+    //   2. Johnson-bound FRI (provable, no proximity-gap conjecture) +
+    //      refined-Grover (only search components halve):
+    //      λ_pq = (lb/2)·nq + pow/2 = 117 + 12 = 129 → also 128-capped.
+    //
+    // Scope of the 128-PQ claim: it covers the FRI query-soundness
+    // term, the PoW grinding term, and the Keccak Merkle digest under
+    // Grover preimage attack. The full per-regime, per-cap arithmetic
+    // is auditable via `scripts/fri_pq_security.py`.
+    //
+    // Known weaker term at these parameters: the BCIKS proximity-gap
+    // term `|BAD|/|F^k|` (with |BAD| ≤ d ≈ 2^20 and ext degree 4,
+    // |F^k| ≈ 2^124) gives a Grover sqrt-search PQ cap of ~52. Whether
+    // that cap is a binding constraint for ShorStop's adversary model
+    // is a separate question; tightening it to a strict 128 PQ would
+    // require raising the extension degree or moving to a larger base
+    // field, both of which are field-migration-scale changes rather
+    // than parameter tweaks.
     let fri_params = FriParameters {
-        log_blowup: 2,
+        log_blowup: 3,
         log_final_poly_len: 0,
         max_log_arity: 1,
-        num_queries: 100,
+        num_queries: 78,
         commit_proof_of_work_bits: 0,
-        query_proof_of_work_bits: 16,
+        query_proof_of_work_bits: 24,
         mmcs: challenge_mmcs,
     };
     let pcs = Pcs::new(dft, val_mmcs, fri_params, 4, fresh_secure_rng());

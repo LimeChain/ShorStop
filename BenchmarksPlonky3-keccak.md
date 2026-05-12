@@ -10,102 +10,102 @@ Host: see `uname -a` / `sysctl hw.memsize` at run time. Run via `scripts/bench_p
 
 ### SHA-512 compression n=1
 
-Proof size: **10 MB**
+Proof size: **8 MB**
 
 | Phase | Time (cold) | Time (hot ×3) | RSS | Peak | User | Sys | Instructions |
 |---|---|---|---|---|---|---|---|
-| Prove | 480 ms | 70 ms / 50 ms / 60 ms | 69 MB | 50 MB | 70 ms | 10 ms | 965.30M |
-| Verify | 90 ms | 90 ms / 90 ms / 90 ms | 24 MB | 23 MB | 80 ms | 0 ms | 996.00M |
+| Prove | 4.02 s | 1.35 s / 4.26 s / 1.80 s | 69 MB | 49 MB | 3.50 s | 60 ms | 66.10G |
+| Verify | 70 ms | 70 ms / 70 ms / 70 ms | 20 MB | 19 MB | 70 ms | 0 ms | 794.26M |
 
 ### SHA-512 compression n=2
 
-Proof size: **10 MB**
+Proof size: **8 MB**
 
 | Phase | Time (cold) | Time (hot ×3) | RSS | Peak | User | Sys | Instructions |
 |---|---|---|---|---|---|---|---|
-| Prove | 100 ms | 60 ms / 70 ms / 60 ms | 70 MB | 51 MB | 90 ms | 0 ms | 1.78G |
-| Verify | 90 ms | 100 ms / 90 ms / 90 ms | 24 MB | 23 MB | 80 ms | 0 ms | 999.06M |
+| Prove | 1.34 s | 5.07 s / 19.63 s / 5.52 s | 68 MB | 49 MB | 1.25 s | 40 ms | 24.27G |
+| Verify | 70 ms | 70 ms / 70 ms / 70 ms | 20 MB | 19 MB | 60 ms | 0 ms | 798.52M |
 
 ### SHA-512 compression n=4
 
-Proof size: **10 MB**
+Proof size: **8 MB**
 
 | Phase | Time (cold) | Time (hot ×3) | RSS | Peak | User | Sys | Instructions |
 |---|---|---|---|---|---|---|---|
-| Prove | 90 ms | 60 ms / 70 ms / 70 ms | 72 MB | 53 MB | 80 ms | 0 ms | 1.55G |
-| Verify | 90 ms | 90 ms / 90 ms / 90 ms | 24 MB | 23 MB | 80 ms | 0 ms | 1.00G |
+| Prove | 10.50 s | 3.74 s / 2.67 s / 11.08 s | 66 MB | 51 MB | 10.32 s | 140 ms | 192.75G |
+| Verify | 70 ms | 70 ms / 70 ms / 70 ms | 20 MB | 19 MB | 60 ms | 0 ms | 802.56M |
 
 ### SHA-512 compression n=8
 
-Proof size: **10 MB**
+Proof size: **8 MB**
 
 | Phase | Time (cold) | Time (hot ×3) | RSS | Peak | User | Sys | Instructions |
 |---|---|---|---|---|---|---|---|
-| Prove | 80 ms | 80 ms / 90 ms / 80 ms | 72 MB | 53 MB | 60 ms | 0 ms | 1.23G |
-| Verify | 90 ms | 90 ms / 90 ms / 90 ms | 24 MB | 23 MB | 80 ms | 0 ms | 1.01G |
+| Prove | 4.69 s | 670 ms / 350 ms / 15.75 s | 75 MB | 56 MB | 4.59 s | 80 ms | 85.93G |
+| Verify | 70 ms | 70 ms / 70 ms / 70 ms | 20 MB | 19 MB | 70 ms | 0 ms | 806.43M |
 
 ### SHA-512 compression n=16
 
-Proof size: **10 MB**
+Proof size: **8 MB**
 
 | Phase | Time (cold) | Time (hot ×3) | RSS | Peak | User | Sys | Instructions |
 |---|---|---|---|---|---|---|---|
-| Prove | 100 ms | 110 ms / 130 ms / 110 ms | 79 MB | 60 MB | 90 ms | 10 ms | 1.70G |
-| Verify | 90 ms | 90 ms / 90 ms / 90 ms | 24 MB | 23 MB | 80 ms | 0 ms | 1.01G |
+| Prove | 1.44 s | 4.05 s / 4.14 s / 1.77 s | 86 MB | 66 MB | 1.35 s | 30 ms | 25.11G |
+| Verify | 70 ms | 70 ms / 70 ms / 70 ms | 20 MB | 19 MB | 60 ms | 0 ms | 811.26M |
 
 ### SHA-512 compression n=256
 
-Proof size: **11 MB**
+Proof size: **9 MB**
 
 | Phase | Time (cold) | Time (hot ×3) | RSS | Peak | User | Sys | Instructions |
 |---|---|---|---|---|---|---|---|
-| Prove | 600 ms | 590 ms / 610 ms / 580 ms | 230 MB | 226 MB | 550 ms | 30 ms | 9.69G |
-| Verify | 90 ms | 90 ms / 90 ms / 90 ms | 25 MB | 23 MB | 90 ms | 0 ms | 1.04G |
+| Prove | 5.32 s | 1.29 s / 6.13 s / 9.27 s | 389 MB | 387 MB | 5.15 s | 120 ms | 96.03G |
+| Verify | 70 ms | 70 ms / 70 ms / 70 ms | 21 MB | 19 MB | 70 ms | 0 ms | 832.03M |
 
 ### SHA-512 compression n=1024
 
-Proof size: **11 MB**
+Proof size: **9 MB**
 
 | Phase | Time (cold) | Time (hot ×3) | RSS | Peak | User | Sys | Instructions |
 |---|---|---|---|---|---|---|---|
-| Prove | 2.17 s | 2.18 s / 2.22 s / 2.21 s | 768 MB | 768 MB | 2.06 s | 90 ms | 36.35G |
-| Verify | 100 ms | 90 ms / 90 ms / 90 ms | 25 MB | 24 MB | 90 ms | 0 ms | 1.06G |
+| Prove | 6.91 s | 14.73 s / 20.37 s / 5.60 s | 1.38 GB | 1.38 GB | 6.65 s | 230 ms | 121.08G |
+| Verify | 70 ms | 70 ms / 70 ms / 70 ms | 21 MB | 19 MB | 70 ms | 0 ms | 847.39M |
 
 ### SHA-512 compression n=2048
 
-Proof size: **11 MB**
+Proof size: **9 MB**
 
 | Phase | Time (cold) | Time (hot ×3) | RSS | Peak | User | Sys | Instructions |
 |---|---|---|---|---|---|---|---|
-| Prove | 4.51 s | 4.36 s / 4.42 s / 4.41 s | 1.77 GB | 1.77 GB | 4.19 s | 280 ms | 73.80G |
-| Verify | 90 ms | 90 ms / 90 ms / 90 ms | 25 MB | 24 MB | 90 ms | 0 ms | 1.07G |
+| Prove | 8.53 s | 25.17 s / 14.10 s / 9.82 s | 2.60 GB | 2.70 GB | 7.70 s | 740 ms | 138.59G |
+| Verify | 70 ms | 70 ms / 70 ms / 70 ms | 21 MB | 20 MB | 70 ms | 0 ms | 851.85M |
 
 ### SHA-512 compression n=4096
 
-Proof size: **11 MB**
+Proof size: **9 MB**
 
 | Phase | Time (cold) | Time (hot ×3) | RSS | Peak | User | Sys | Instructions |
 |---|---|---|---|---|---|---|---|
-| Prove | 8.97 s | 8.83 s / 8.79 s / 8.91 s | 2.86 GB | 2.86 GB | 8.40 s | 520 ms | 147.54G |
-| Verify | 90 ms | 90 ms / 90 ms / 90 ms | 25 MB | 24 MB | 90 ms | 0 ms | 1.07G |
+| Prove | 43.21 s | 13.78 s / 16.64 s / 15.87 s | 5.10 GB | 5.99 GB | 39.55 s | 2.82 s | 732.38G |
+| Verify | 70 ms | 70 ms / 70 ms / 80 ms | 21 MB | 20 MB | 70 ms | 0 ms | 863.16M |
 
 ### Ed25519 fixed-base scalar mult n=1
 
-Proof size: **5 MB**
+Proof size: **4 MB**
 
 | Phase | Time (cold) | Time (hot ×3) | RSS | Peak | User | Sys | Instructions |
 |---|---|---|---|---|---|---|---|
-| Prove | 2.40 s | 2.40 s / 2.38 s / 2.37 s | 601 MB | 600 MB | 2.30 s | 80 ms | 40.35G |
-| Verify | 180 ms | 180 ms / 180 ms / 180 ms | 65 MB | 64 MB | 170 ms | 0 ms | 2.84G |
+| Prove | 7.15 s | 10.76 s / 9.17 s / 5.62 s | 1.14 GB | 1.14 GB | 6.92 s | 200 ms | 124.35G |
+| Verify | 310 ms | 310 ms / 310 ms / 310 ms | 108 MB | 106 MB | 300 ms | 10 ms | 4.87G |
 
 ### Full BIP-39 → Solana pipeline (mnemonic → PBKDF2 c=2048 → SLIP-0010 m/44'/501'/0'/0' → Ed25519 → Solana address)
 
-Proof size: **40 MB**
+Proof size: **32 MB**
 
 | Phase | Time (cold) | Time (hot ×3) | RSS | Peak | User | Sys | Instructions |
 |---|---|---|---|---|---|---|---|
-| Prove | 14.08 s | 13.08 s / 13.13 s / 13.38 s | 3.94 GB | 4.32 GB | 12.42 s | 1.36 s | 216.21G |
-| Verify | 520 ms | 530 ms / 520 ms / 520 ms | 179 MB | 178 MB | 500 ms | 20 ms | 6.86G |
+| Prove | 32.99 s | 32.53 s / 23.09 s / 27.67 s | 6.68 GB | 7.12 GB | 27.64 s | 4.08 s | 500.15G |
+| Verify | 290 ms | 290 ms / 290 ms / 300 ms | 107 MB | 106 MB | 280 ms | 10 ms | 3.45G |
 
 
 <!-- BENCHMARKS_END -->
