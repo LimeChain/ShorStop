@@ -21,13 +21,15 @@
 //! parameters (see `BenchmarksPlonky3.md`).
 
 use p3_air::{Air, AirBuilder, BaseAir};
+use p3_batch_stark::common::{GlobalPreprocessed, PreprocessedInstanceMeta};
 use p3_batch_stark::{
-    prove_batch, verify_batch, BatchProof, Commitment, ProverData, StarkInstance,
+    prove_batch, verify_batch, BatchProof, Commitment, CommonData, ProverData, StarkInstance,
 };
 use p3_field::{Field, PrimeCharacteristicRing, PrimeField32};
 use p3_lookup::lookup_traits::Lookup;
 use p3_lookup::LookupAir;
 use p3_matrix::dense::RowMajorMatrix;
+use p3_matrix::Matrix;
 use serde::{Deserialize, Serialize};
 
 use crate::bip39_to_solana_air::air::Bip39ToSolanaAir;
@@ -674,6 +676,54 @@ pub fn prove_with_iterations(
     postcard::to_allocvec(&artifact).map_err(|e| Plonky3Error::Encode(e.to_string()))
 }
 
+/// Build the verifier-side [`CommonData`] without re-running
+/// `pcs.commit_preprocessing`. The preprocessed-trace LDE + Merkle
+/// commit on the verifier is wasted work — the prover's salted
+/// commitment is already in `pp_commit`, and lookups are deterministic
+/// from each AIR. This mirrors what `ProverData::from_airs_and_degrees`
+/// does (see `p3_batch_stark::common`) minus the expensive PCS commit.
+fn build_verify_common_data(
+    airs: &mut [ChainAir],
+    ext_log_heights: &[usize],
+    pp_commit: Commitment<Cfg>,
+) -> CommonData<Cfg> {
+    let mut instances_meta: Vec<Option<PreprocessedInstanceMeta>> = Vec::with_capacity(airs.len());
+    let mut matrix_to_instance: Vec<usize> = Vec::new();
+    let mut next_matrix_index: usize = 0;
+    for (i, (air, &ext_db)) in airs.iter().zip(ext_log_heights.iter()).enumerate() {
+        let preprocessed: Option<RowMajorMatrix<Val>> =
+            <ChainAir as BaseAir<Val>>::preprocessed_trace(air);
+        let Some(preprocessed) = preprocessed else {
+            instances_meta.push(None);
+            continue;
+        };
+        let width = preprocessed.width();
+        if width == 0 {
+            instances_meta.push(None);
+            continue;
+        }
+        instances_meta.push(Some(PreprocessedInstanceMeta {
+            matrix_index: next_matrix_index,
+            width,
+            degree_bits: ext_db,
+        }));
+        matrix_to_instance.push(i);
+        next_matrix_index += 1;
+    }
+
+    let lookups: Vec<Vec<Lookup<Val>>> =
+        airs.iter_mut().map(|air| air.get_lookups()).collect();
+
+    CommonData::new(
+        Some(GlobalPreprocessed {
+            commitment: pp_commit,
+            instances: instances_meta,
+            matrix_to_instance,
+        }),
+        lookups,
+    )
+}
+
 /// Verify a [`prove`]-produced proof and return the proven 32-byte
 /// Solana address, PQ destination address, and recent blockhash on success.
 ///
@@ -733,17 +783,9 @@ pub fn verify(artifact_bytes: &[u8]) -> Result<([u8; 32], [u8; 32], [u8; 32]), P
     ];
 
     let config = make_config();
-    let mut prover_data =
-        ProverData::from_airs_and_degrees(&config, &mut airs, &ext_log_heights);
     let pp_commit: Commitment<Cfg> = postcard::from_bytes(&artifact.preprocessed_commitment)
         .map_err(|e| Plonky3Error::Decode(e.to_string()))?;
-    prover_data
-        .common
-        .preprocessed
-        .as_mut()
-        .expect("batch must have preprocessed commitment")
-        .commitment = pp_commit;
-    let common = &prover_data.common;
+    let common = build_verify_common_data(&mut airs, &ext_log_heights, pp_commit);
 
     let from_u32 = |xs: &[u32]| -> Vec<Val> {
         xs.iter().map(|&u| Val::from_u32(u)).collect()
@@ -769,7 +811,7 @@ pub fn verify(artifact_bytes: &[u8]) -> Result<([u8; 32], [u8; 32], [u8; 32]), P
         bip39_to_solana_pv,
     ];
 
-    verify_batch(&config, &airs, &proof, &public_values, common)
+    verify_batch(&config, &airs, &proof, &public_values, &common)
         .map_err(|e| Plonky3Error::Decode(format!("verify_batch rejected: {e:?}")))?;
 
     let mut solana_address = [0u8; 32];
