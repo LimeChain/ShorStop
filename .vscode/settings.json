@@ -1,0 +1,4 @@
+{
+  "rust-analyzer.linkedProjects": ["libs/mopro/Cargo.toml"],
+  "cSpell.words": ["Binius", "mopro", "Plonky", "uniffi"]
+}

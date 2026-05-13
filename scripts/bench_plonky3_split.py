@@ -61,11 +61,11 @@ CHALLENGES: list[tuple[str, str, str, str, str]] = [
         "ed25519_n1",
     ),
     (
-        "pipeline_bip39_solana",
-        "Full BIP-39 → Solana pipeline (PBKDF2 c=2048 + SLIP-0010 m/44'/501'/0'/0' + Ed25519)",
-        "bench_split::pbkdf2_split_prove_2048",
-        "bench_split::pbkdf2_split_verify_2048",
-        "pbkdf2_bip39_c2048",
+        "bip39_to_solana",
+        "Full BIP-39 → Solana pipeline (mnemonic → PBKDF2 c=2048 → SLIP-0010 m/44'/501'/0'/0' → Ed25519 → Solana address)",
+        "bench_split::bip39_to_solana_split_prove",
+        "bench_split::bip39_to_solana_split_verify",
+        "bip39_to_solana",
     ),
 ]
 
