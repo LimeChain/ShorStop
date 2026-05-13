@@ -168,31 +168,15 @@ impl<F: PrimeCharacteristicRing + Clone + Send + Sync> BaseAir<F> for ChainAir {
             Self::Bip39ToSolana(x) => <Bip39ToSolanaAir as BaseAir<F>>::preprocessed_trace(x),
         }
     }
-    fn preprocessed_next_row_columns(&self) -> Vec<usize> {
-        match self {
-            Self::Sha512(x) => {
-                <Sha512Air as BaseAir<F>>::preprocessed_next_row_columns(x)
-            }
-            Self::HmacKeysched(x) => {
-                <HmacKeyschedAir as BaseAir<F>>::preprocessed_next_row_columns(x)
-            }
-            Self::Pbkdf2Hmac(x) => {
-                <Pbkdf2HmacAir as BaseAir<F>>::preprocessed_next_row_columns(x)
-            }
-            Self::Pbkdf2(x) => <Pbkdf2Air as BaseAir<F>>::preprocessed_next_row_columns(x),
-            Self::Slip10Hmac(x) => {
-                <Slip10HmacAir as BaseAir<F>>::preprocessed_next_row_columns(x)
-            }
-            Self::Slip10(x) => <Slip10Air as BaseAir<F>>::preprocessed_next_row_columns(x),
-            Self::Ed25519(x) => <Ed25519Air as BaseAir<F>>::preprocessed_next_row_columns(x),
-            Self::RangeCheckU16(x) => {
-                <RangeCheckU16Air as BaseAir<F>>::preprocessed_next_row_columns(x)
-            }
-            Self::Bip39ToSolana(x) => {
-                <Bip39ToSolanaAir as BaseAir<F>>::preprocessed_next_row_columns(x)
-            }
-        }
-    }
+    // `preprocessed_next_row_columns` override deliberately omitted so
+    // the default impl returns every preprocessed column. The Plonky3-
+    // recursion verifier (`recursion/src/verifier/batch_stark.rs:448`)
+    // rejects the asymmetric `preprocessed_local.is_some() &&
+    // preprocessed_next.is_none()` shape that the inner AIRs' overrides
+    // produce; opening prep at both ζ and gζ adds ~2 KB to the proof
+    // (Ed25519 dominates at 133 prep cols × 4 ext-elems ≈ 2 KB) for
+    // verifier-shape compatibility.
+
     fn num_public_values(&self) -> usize {
         match self {
             Self::Sha512(x) => <Sha512Air as BaseAir<F>>::num_public_values(x),
@@ -849,6 +833,237 @@ pub fn verify(artifact_bytes: &[u8]) -> Result<([u8; 32], [u8; 32], [u8; 32]), P
     }
 
     Ok((solana_address, pq_destination_address, recent_blockhash))
+}
+
+#[cfg(test)]
+pub(crate) struct VerifyProfile {
+    pub artifact_decode_ms: f64,
+    pub proof_decode_ms: f64,
+    pub common_data_ms: f64,
+    pub verify_batch_ms: f64,
+    pub total_ms: f64,
+
+    pub artifact_bytes: usize,
+    pub proof_bytes: usize,
+    pub commitments_bytes: usize,
+    pub opened_values_bytes: usize,
+    pub opening_proof_bytes: usize,
+    pub fri_random_openings_bytes: usize,
+    pub fri_commit_phase_commits_bytes: usize,
+    pub fri_query_proofs_bytes: usize,
+    pub fri_final_poly_bytes: usize,
+    pub fri_pow_witnesses_bytes: usize,
+    pub global_lookup_data_bytes: usize,
+    pub degree_bits_bytes: usize,
+
+    pub air_names: Vec<&'static str>,
+    pub per_air_opened_bytes: Vec<usize>,
+
+    pub artifact_preprocessed_commitment_bytes: usize,
+}
+
+#[cfg(test)]
+fn ser_len<T: serde::Serialize>(value: &T) -> usize {
+    postcard::to_allocvec(value).expect("postcard re-serialize").len()
+}
+
+/// Decode a `Bip39ToSolanaArtifact` and reconstruct everything the
+/// verifier needs (proof, AIRs, common data, per-AIR public-values).
+/// Shared between `profile_verify` and the recursion spike.
+#[cfg(test)]
+pub(crate) fn decode_artifact_for_verification(
+    artifact_bytes: &[u8],
+) -> (
+    BatchProof<Cfg>,
+    [ChainAir; 11],
+    CommonData<Cfg>,
+    Vec<Vec<Val>>,
+) {
+    let artifact: Bip39ToSolanaArtifact =
+        postcard::from_bytes(artifact_bytes).expect("artifact decode");
+    let proof: BatchProof<Cfg> =
+        postcard::from_bytes(&artifact.proof_bytes).expect("proof decode");
+
+    let num_iterations = artifact.num_iterations as usize;
+    let pbkdf2_sha_compressions = 2 * num_iterations;
+
+    let mut airs = [
+        ChainAir::Sha512(Sha512Air::new(pbkdf2_sha_compressions)),
+        ChainAir::Sha512(Sha512Air::new(KEYSCHED_SHA_COMPRESSIONS)),
+        ChainAir::Sha512(Sha512Air::new(SLIP10_SHA_COMPRESSIONS)),
+        ChainAir::HmacKeysched(HmacKeyschedAir::default()),
+        ChainAir::Pbkdf2Hmac(Pbkdf2HmacAir::new(num_iterations)),
+        ChainAir::Pbkdf2(Pbkdf2Air::new(num_iterations)),
+        ChainAir::Slip10Hmac(Slip10HmacAir::default()),
+        ChainAir::Slip10(Slip10Air::default()),
+        ChainAir::Ed25519(Ed25519Air::default()),
+        ChainAir::RangeCheckU16(RangeCheckU16Air::default()),
+        ChainAir::Bip39ToSolana(Bip39ToSolanaAir),
+    ];
+    let pbkdf2_height = 2 * num_iterations;
+    let ext_log_heights = [
+        ext_log_for(pbkdf2_sha_compressions.next_power_of_two()),
+        ext_log_for(KEYSCHED_SHA_COMPRESSIONS.next_power_of_two()),
+        ext_log_for(SLIP10_SHA_COMPRESSIONS.next_power_of_two()),
+        ext_log_for(KEYSCHED_TRACE_HEIGHT),
+        ext_log_for(pbkdf2_height),
+        ext_log_for(num_iterations),
+        ext_log_for(SLIP10_TRACE_HEIGHT),
+        ext_log_for(2),
+        ext_log_for(NUM_ROWS_PER_SCALAR_MUL),
+        ext_log_for(TABLE_HEIGHT),
+        ext_log_for(2),
+    ];
+    let pp_commit: Commitment<Cfg> = postcard::from_bytes(&artifact.preprocessed_commitment)
+        .expect("preprocessed commitment decode");
+    let common = build_verify_common_data(&mut airs, &ext_log_heights, pp_commit);
+
+    let from_u32 = |xs: &[u32]| -> Vec<Val> { xs.iter().map(|&u| Val::from_u32(u)).collect() };
+    let public_values = vec![
+        Vec::<Val>::new(),
+        Vec::<Val>::new(),
+        Vec::<Val>::new(),
+        from_u32(&artifact.keysched_pv),
+        from_u32(&artifact.pbkdf2_pv),
+        from_u32(&artifact.seed_packed_pv),
+        from_u32(&artifact.seed_packed_pv),
+        from_u32(&artifact.priv_packed_pv),
+        from_u32(&artifact.ed25519_pv),
+        Vec::<Val>::new(),
+        from_u32(&artifact.bip39_to_solana_pv),
+    ];
+
+    (proof, airs, common, public_values)
+}
+
+#[cfg(test)]
+pub(crate) fn profile_verify(artifact_bytes: &[u8]) -> VerifyProfile {
+    use std::time::Instant;
+
+    let t_start = Instant::now();
+
+    let t0 = Instant::now();
+    let artifact: Bip39ToSolanaArtifact =
+        postcard::from_bytes(artifact_bytes).expect("artifact decode");
+    let artifact_decode_ms = t0.elapsed().as_secs_f64() * 1000.0;
+
+    let t1 = Instant::now();
+    let proof: BatchProof<Cfg> =
+        postcard::from_bytes(&artifact.proof_bytes).expect("proof decode");
+    let proof_decode_ms = t1.elapsed().as_secs_f64() * 1000.0;
+
+    let num_iterations = artifact.num_iterations as usize;
+    let pbkdf2_sha_compressions = 2 * num_iterations;
+
+    let t2 = Instant::now();
+    let mut airs = [
+        ChainAir::Sha512(Sha512Air::new(pbkdf2_sha_compressions)),
+        ChainAir::Sha512(Sha512Air::new(KEYSCHED_SHA_COMPRESSIONS)),
+        ChainAir::Sha512(Sha512Air::new(SLIP10_SHA_COMPRESSIONS)),
+        ChainAir::HmacKeysched(HmacKeyschedAir::default()),
+        ChainAir::Pbkdf2Hmac(Pbkdf2HmacAir::new(num_iterations)),
+        ChainAir::Pbkdf2(Pbkdf2Air::new(num_iterations)),
+        ChainAir::Slip10Hmac(Slip10HmacAir::default()),
+        ChainAir::Slip10(Slip10Air::default()),
+        ChainAir::Ed25519(Ed25519Air::default()),
+        ChainAir::RangeCheckU16(RangeCheckU16Air::default()),
+        ChainAir::Bip39ToSolana(Bip39ToSolanaAir),
+    ];
+    let pbkdf2_height = 2 * num_iterations;
+    let ext_log_heights = [
+        ext_log_for(pbkdf2_sha_compressions.next_power_of_two()),
+        ext_log_for(KEYSCHED_SHA_COMPRESSIONS.next_power_of_two()),
+        ext_log_for(SLIP10_SHA_COMPRESSIONS.next_power_of_two()),
+        ext_log_for(KEYSCHED_TRACE_HEIGHT),
+        ext_log_for(pbkdf2_height),
+        ext_log_for(num_iterations),
+        ext_log_for(SLIP10_TRACE_HEIGHT),
+        ext_log_for(2),
+        ext_log_for(NUM_ROWS_PER_SCALAR_MUL),
+        ext_log_for(TABLE_HEIGHT),
+        ext_log_for(2),
+    ];
+    let config = make_config();
+    let pp_commit: Commitment<Cfg> = postcard::from_bytes(&artifact.preprocessed_commitment)
+        .expect("preprocessed commitment decode");
+    let common = build_verify_common_data(&mut airs, &ext_log_heights, pp_commit);
+    let from_u32 = |xs: &[u32]| -> Vec<Val> { xs.iter().map(|&u| Val::from_u32(u)).collect() };
+    let public_values = vec![
+        Vec::<Val>::new(),
+        Vec::<Val>::new(),
+        Vec::<Val>::new(),
+        from_u32(&artifact.keysched_pv),
+        from_u32(&artifact.pbkdf2_pv),
+        from_u32(&artifact.seed_packed_pv),
+        from_u32(&artifact.seed_packed_pv),
+        from_u32(&artifact.priv_packed_pv),
+        from_u32(&artifact.ed25519_pv),
+        Vec::<Val>::new(),
+        from_u32(&artifact.bip39_to_solana_pv),
+    ];
+    let common_data_ms = t2.elapsed().as_secs_f64() * 1000.0;
+
+    let t3 = Instant::now();
+    verify_batch(&config, &airs, &proof, &public_values, &common).expect("verify_batch");
+    let verify_batch_ms = t3.elapsed().as_secs_f64() * 1000.0;
+
+    let total_ms = t_start.elapsed().as_secs_f64() * 1000.0;
+
+    let commitments_bytes = ser_len(&proof.commitments);
+    let opened_values_bytes = ser_len(&proof.opened_values);
+    let opening_proof_bytes = ser_len(&proof.opening_proof);
+    let global_lookup_data_bytes = ser_len(&proof.global_lookup_data);
+    let degree_bits_bytes = ser_len(&proof.degree_bits);
+
+    let fri_random_openings_bytes = ser_len(&proof.opening_proof.0);
+    let fri_commit_phase_commits_bytes =
+        ser_len(&proof.opening_proof.1.commit_phase_commits);
+    let fri_query_proofs_bytes = ser_len(&proof.opening_proof.1.query_proofs);
+    let fri_final_poly_bytes = ser_len(&proof.opening_proof.1.final_poly);
+    let fri_pow_witnesses_bytes = ser_len(&proof.opening_proof.1.commit_pow_witnesses)
+        + ser_len(&proof.opening_proof.1.query_pow_witness);
+
+    let per_air_opened_bytes: Vec<usize> = proof
+        .opened_values
+        .instances
+        .iter()
+        .map(|inst| ser_len(inst))
+        .collect();
+
+    VerifyProfile {
+        artifact_decode_ms,
+        proof_decode_ms,
+        common_data_ms,
+        verify_batch_ms,
+        total_ms,
+        artifact_bytes: artifact_bytes.len(),
+        proof_bytes: artifact.proof_bytes.len(),
+        commitments_bytes,
+        opened_values_bytes,
+        opening_proof_bytes,
+        fri_random_openings_bytes,
+        fri_commit_phase_commits_bytes,
+        fri_query_proofs_bytes,
+        fri_final_poly_bytes,
+        fri_pow_witnesses_bytes,
+        global_lookup_data_bytes,
+        degree_bits_bytes,
+        air_names: vec![
+            "Sha512(PBKDF2)",
+            "Sha512(Keysched)",
+            "Sha512(SLIP10)",
+            "HmacKeysched",
+            "Pbkdf2Hmac",
+            "Pbkdf2",
+            "Slip10Hmac",
+            "Slip10",
+            "Ed25519",
+            "RangeCheckU16",
+            "Bip39ToSolana",
+        ],
+        per_air_opened_bytes,
+        artifact_preprocessed_commitment_bytes: artifact.preprocessed_commitment.len(),
+    }
 }
 
 #[cfg(test)]

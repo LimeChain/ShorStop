@@ -267,6 +267,67 @@ fn bip39_to_solana_split_prove() {
 
 #[test]
 #[ignore]
+fn bip39_to_solana_verify_profile() {
+    let bytes = read_proof_artifact(BIP39_TO_SOLANA_BENCH_NAME);
+    let p = crate::bip39_to_solana::profile_verify(&bytes);
+
+    let pct = |x: f64, total: f64| 100.0 * x / total;
+    let pct_b = |x: usize, total: usize| 100.0 * x as f64 / total as f64;
+    let kb = |b: usize| b as f64 / 1024.0;
+    let mb = |b: usize| b as f64 / (1024.0 * 1024.0);
+
+    eprintln!("\n=== Pipeline verify profile ===");
+    eprintln!("Total wall: {:.1} ms\n", p.total_ms);
+    eprintln!("Phase                          time (ms)   share");
+    eprintln!("  postcard decode (artifact)   {:>9.2}   {:>5.1}%",
+        p.artifact_decode_ms, pct(p.artifact_decode_ms, p.total_ms));
+    eprintln!("  postcard decode (BatchProof) {:>9.2}   {:>5.1}%",
+        p.proof_decode_ms, pct(p.proof_decode_ms, p.total_ms));
+    eprintln!("  CommonData / preprocessed    {:>9.2}   {:>5.1}%",
+        p.common_data_ms, pct(p.common_data_ms, p.total_ms));
+    eprintln!("  verify_batch (FRI + eval)    {:>9.2}   {:>5.1}%",
+        p.verify_batch_ms, pct(p.verify_batch_ms, p.total_ms));
+
+    eprintln!("\n=== Proof size decomposition ===");
+    eprintln!("Total artifact: {:.2} MB ({} bytes)", mb(p.artifact_bytes), p.artifact_bytes);
+    eprintln!("  inner BatchProof bytes:      {:>10.2} MB", mb(p.proof_bytes));
+    eprintln!("  preprocessed commitment hint:{:>10.2} KB", kb(p.artifact_preprocessed_commitment_bytes));
+    let pv_overhead = p.artifact_bytes.saturating_sub(p.proof_bytes).saturating_sub(p.artifact_preprocessed_commitment_bytes);
+    eprintln!("  PV vectors + envelope:       {:>10.2} KB", kb(pv_overhead));
+
+    eprintln!("\nBatchProof structural breakdown (postcard bytes, share of inner proof):");
+    let pb = p.proof_bytes;
+    eprintln!("  commitments (4 Merkle roots) {:>10.2} KB   {:>5.2}%",
+        kb(p.commitments_bytes), pct_b(p.commitments_bytes, pb));
+    eprintln!("  opened_values (per-AIR @ζ,gζ){:>10.2} KB   {:>5.2}%",
+        kb(p.opened_values_bytes), pct_b(p.opened_values_bytes, pb));
+    eprintln!("  opening_proof (FRI + extras) {:>10.2} MB   {:>5.2}%",
+        mb(p.opening_proof_bytes), pct_b(p.opening_proof_bytes, pb));
+    eprintln!("    FRI random-poly openings   {:>10.2} KB",
+        kb(p.fri_random_openings_bytes));
+    eprintln!("    FRI commit-phase commits   {:>10.2} KB",
+        kb(p.fri_commit_phase_commits_bytes));
+    eprintln!("    FRI query proofs (leaves+M){:>10.2} MB   {:>5.2}%",
+        mb(p.fri_query_proofs_bytes), pct_b(p.fri_query_proofs_bytes, pb));
+    eprintln!("    FRI final poly             {:>10.2} KB",
+        kb(p.fri_final_poly_bytes));
+    eprintln!("    FRI PoW witnesses          {:>10} B",
+        p.fri_pow_witnesses_bytes);
+    eprintln!("  global_lookup_data           {:>10.2} KB   {:>5.2}%",
+        kb(p.global_lookup_data_bytes), pct_b(p.global_lookup_data_bytes, pb));
+    eprintln!("  degree_bits                  {:>10} B",
+        p.degree_bits_bytes);
+
+    eprintln!("\nPer-AIR opened-values share (within opened_values block):");
+    let air_total: usize = p.per_air_opened_bytes.iter().sum();
+    for (name, bytes) in p.air_names.iter().zip(&p.per_air_opened_bytes) {
+        eprintln!("  {:<20} {:>10.2} KB   {:>5.2}%",
+            name, kb(*bytes), pct_b(*bytes, air_total));
+    }
+}
+
+#[test]
+#[ignore]
 fn bip39_to_solana_split_verify() {
     let bytes = read_proof_artifact(BIP39_TO_SOLANA_BENCH_NAME);
     let (address, _pq_dest, _blockhash) =

@@ -25,21 +25,25 @@ pub mod slip10_air;
 #[cfg(test)]
 mod bench_split;
 
+mod recursion_type_check;
+
+#[cfg(test)]
+mod recursion_layer1;
+
 use core::borrow::Borrow;
 
 use p3_air::{Air, AirBuilder, BaseAir, WindowAccess};
-use p3_baby_bear::BabyBear;
-use p3_challenger::{HashChallenger, SerializingChallenger32};
+use p3_baby_bear::{BabyBear, Poseidon2BabyBear, default_babybear_poseidon2_16};
+use p3_challenger::DuplexChallenger;
 use p3_commit::ExtensionMmcs;
 use p3_dft::Radix2DitParallel;
 use p3_field::extension::BinomialExtensionField;
-use p3_field::{PrimeCharacteristicRing, PrimeField32, PrimeField64};
+use p3_field::{Field, PrimeCharacteristicRing, PrimeField32, PrimeField64};
 use p3_fri::{FriParameters, HidingFriPcs};
-use p3_keccak::{Keccak256Hash, KeccakF};
 use p3_keccak_air::{KeccakAir, generate_trace_rows};
 use p3_matrix::dense::RowMajorMatrix;
-use p3_merkle_tree::MerkleTreeHidingMmcs;
-use p3_symmetric::{CompressionFunctionFromHasher, PaddingFreeSponge, SerializingHasher};
+use p3_merkle_tree::MerkleTreeMmcs;
+use p3_symmetric::{PaddingFreeSponge, TruncatedPermutation};
 use p3_uni_stark::{StarkConfig, prove, verify};
 use rand::SeedableRng;
 use rand::rand_core::UnwrapErr;
@@ -67,7 +71,7 @@ type SecureRng = rand_chacha::ChaCha20Rng;
 
 const NUM_FIBONACCI_COLS: usize = 2;
 
-// ── Hiding (ZK) STARK config ─────────────────────────────────────────────
+// ── ZK STARK config ─────────────────────────────────────────────────────
 //
 // The base Plonky3 prover (using `MerkleTreeMmcs` + `TwoAdicFriPcs`) is a
 // sound argument of knowledge but is NOT zero-knowledge — its FRI
@@ -75,43 +79,57 @@ const NUM_FIBONACCI_COLS: usize = 2;
 // enough queries, can reconstruct bits of the secret. For a recovery
 // system whose witness is the secret, that's fatal.
 //
-// The hiding variants (`MerkleTreeHidingMmcs` + `HidingFriPcs`) add salt
-// to Merkle leaves and mask the trace polynomial. Same protocol surface
-// but ZK — see `poseidon2-air/examples/prove_poseidon2_baby_bear_keccak_zk.rs`.
+// ZK is provided by `HidingFriPcs` alone: it interleaves the trace with
+// random rows, appends `num_random_codewords` random columns, and
+// randomizes the quotient polynomial at LDE level (Haböck & Kindi,
+// eprint 2024/1037, §4.2 — Theorem 8 proves perfect HVZK for this
+// construction over non-hiding MMCS). Per-leaf MMCS salt is not part
+// of that formal argument; we use the non-hiding `MerkleTreeMmcs` to
+// stay recursion-crate-compatible (its `Recursive` impl chain expects
+// `MerkleTreeMmcs::Input` and rejects `MerkleTreeHidingMmcs`).
 //
-// We mirror that example's setup (Keccak-based Merkle hashing, since
-// SHA-NI/crypto extensions make Keccak faster on host than Poseidon2).
+// Hashing is Poseidon2 (width 16, rate 8, 8-element digest) over
+// BabyBear — the standard `D4Width16` variant. Required for
+// Plonky3-recursion compatibility: the in-circuit verifier only
+// supports Poseidon2-based MMCS + `DuplexChallenger`; Keccak-based
+// `SerializingChallenger32` cannot be emulated inside the recursive
+// verifier circuit.
 //
-// We use `UnwrapErr<SysRng>` (rand 0.10's OS-entropy RNG, always
-// cryptographically secure) for the masking randomness. The upstream
-// `_zk` example uses `SmallRng` (xoshiro), which is fast and deterministic
-// but NOT CSPRNG-grade — its hiding masks would be predictable and ZK
-// moot. `SysRng` is stateless and reads from `getentropy(2)` on Apple
-// and `getrandom(2)` on Linux/Android; its native trait is `TryRng`
-// (since OS reads can theoretically fail). `UnwrapErr` adapts that to
-// the infallible `Rng` trait by panicking on the basically-impossible
-// failure path — Plonky3's hiding MMCS requires `Rng + Clone`.
-type Val = BabyBear;
-type Challenge = BinomialExtensionField<Val, 4>;
-type ByteHash = Keccak256Hash;
-type U64Hash = PaddingFreeSponge<KeccakF, 25, 17, 4>;
-type FieldHash = SerializingHasher<U64Hash>;
-type MyCompress = CompressionFunctionFromHasher<U64Hash, 2, 4>;
-type ValMmcs = MerkleTreeHidingMmcs<
-    [Val; p3_keccak::VECTOR_LEN],
-    [u64; p3_keccak::VECTOR_LEN],
+// `SecureRng` is used for the PCS masking randomness only (no longer
+// for per-leaf salt). The upstream `_zk` example uses `SmallRng`
+// (xoshiro), which is fast and deterministic but NOT CSPRNG-grade —
+// its hiding masks would be predictable and ZK moot. `SecureRng` is a
+// `ChaCha20Rng` seeded once from OS entropy.
+pub(crate) type Val = BabyBear;
+pub(crate) type Challenge = BinomialExtensionField<Val, 4>;
+/// Poseidon2 over BabyBear, width 16. Round constants come from
+/// `default_babybear_poseidon2_16()` (canonical BabyBear-specific
+/// Grain-LFSR-generated values: `alpha=7, n=31, t=16, R_F=8, R_P=13`).
+/// Width 16 / rate 8 / 8-element output = the `D4Width16` recursion
+/// variant — what the Plonky3-recursion verifier circuit understands
+/// natively.
+pub(crate) type Perm = Poseidon2BabyBear<16>;
+pub(crate) type FieldHash = PaddingFreeSponge<Perm, 16, 8, 8>;
+pub(crate) type MyCompress = TruncatedPermutation<Perm, 2, 8, 16>;
+/// Non-hiding Merkle MMCS over packed BabyBear elements; digest = 8
+/// elements ≈ 248 bits. ZK is carried by `HidingFriPcs` alone; see
+/// the section comment above for the eprint-2024/1037 reference.
+pub(crate) type ValMmcs = MerkleTreeMmcs<
+    <Val as Field>::Packing,
+    <Val as Field>::Packing,
     FieldHash,
     MyCompress,
-    SecureRng,
     2,
-    4,
-    4,
+    8,
 >;
-type ChallengeMmcs = ExtensionMmcs<Val, Challenge, ValMmcs>;
-type Challenger = SerializingChallenger32<Val, HashChallenger<u8, ByteHash, 32>>;
-type Dft = Radix2DitParallel<Val>;
-type Pcs = HidingFriPcs<Val, Dft, ValMmcs, ChallengeMmcs, SecureRng>;
-type Cfg = StarkConfig<Pcs, Challenge, Challenger>;
+pub(crate) type ChallengeMmcs = ExtensionMmcs<Val, Challenge, ValMmcs>;
+/// Pure-field `DuplexChallenger` (no byte-serialization layer) for
+/// Fiat-Shamir. Width 16, rate 8 — same Poseidon2 instance as the
+/// MMCS hashes.
+pub(crate) type Challenger = DuplexChallenger<Val, Perm, 16, 8>;
+pub(crate) type Dft = Radix2DitParallel<Val>;
+pub(crate) type Pcs = HidingFriPcs<Val, Dft, ValMmcs, ChallengeMmcs, SecureRng>;
+pub(crate) type Cfg = StarkConfig<Pcs, Challenge, Challenger>;
 
 /// Width-2 Fibonacci AIR. Public values: `[a_0, a_1, claimed_final]`.
 /// Constraints:
@@ -187,55 +205,69 @@ fn generate_trace<F: PrimeField64>(a: u64, b: u64, n: usize) -> RowMajorMatrix<F
     trace
 }
 
-fn make_config() -> Cfg {
-    let byte_hash = ByteHash {};
-    let u64_hash = U64Hash::new(KeccakF {});
-    let field_hash = FieldHash::new(u64_hash);
-    let compress = MyCompress::new(u64_hash);
+/// FRI folding arity (`fold by 2^MAX_LOG_ARITY` per round).
+/// Independent of PQ security under `scripts/fri_pq_security.py`'s
+/// model (parameterised only by `log_blowup`, `num_queries`,
+/// `query_pow_bits`, `digest_bits`), so we can sweep it without
+/// touching the security envelope. Sweep by editing this constant
+/// and rerunning the bench.
+pub(crate) const MAX_LOG_ARITY: usize = 1;
 
-    // The MMCS RNG salts each Merkle leaf; the PCS RNG masks the trace.
-    // Independent seeds so the two streams don't share state. Each is a
-    // ChaCha-based CSPRNG seeded once from OS entropy (see SecureRng doc).
-    let val_mmcs = ValMmcs::new(field_hash, compress, 0, fresh_secure_rng());
+// FRI parameter constants exposed at module scope so the recursive
+// verifier (`recursion_layer1`) can construct a matching
+// `FriVerifierParams::with_mmcs(...)` without `make_config` reaching
+// into its own internals.
+pub(crate) const LOG_BLOWUP: usize = 3;
+pub(crate) const LOG_FINAL_POLY_LEN: usize = 0;
+pub(crate) const NUM_QUERIES: usize = 78;
+pub(crate) const COMMIT_POW_BITS: usize = 0;
+pub(crate) const QUERY_POW_BITS: usize = 24;
+pub(crate) const NUM_RANDOM_CODEWORDS: usize = 4;
+
+fn make_config() -> Cfg {
+    // One Poseidon2 instance shared across the leaf hasher
+    // (`PaddingFreeSponge`), the Merkle compress
+    // (`TruncatedPermutation`), and the Fiat-Shamir challenger
+    // (`DuplexChallenger`). `default_babybear_poseidon2_16()` is the
+    // single source of truth for the round constants (see `Perm`).
+    let perm = default_babybear_poseidon2_16();
+    let field_hash = FieldHash::new(perm.clone());
+    let compress = MyCompress::new(perm.clone());
+
+    // `MerkleTreeMmcs::new(hash, compress, cap_height)` — non-hiding, no
+    // RNG (ZK is via `HidingFriPcs`'s mask, see section comment above).
+    let val_mmcs = ValMmcs::new(field_hash, compress, 0);
     let challenge_mmcs = ChallengeMmcs::new(val_mmcs.clone());
     let dft = Dft::default();
-    // FRI parameters chosen so the FRI-query soundness term clears
-    // 128-bit post-quantum security under two strong interpretations
-    // simultaneously:
+    // FRI parameters: per `scripts/fri_pq_security.py`, the FRI-query
+    // soundness term gives:
     //
-    //   1. Conjectured FRI (BCIKS list-decoding to capacity) +
-    //      full-Grover-halving model: λ_pq = (lb·nq + pow)/2 capped
-    //      by digest/2. (3·78 + 24)/2 = 129 → capped at 128 by the
-    //      256-bit Keccak digest's Grover-preimage bound.
+    //   1. Conjectured FRI (BCIKS list-decoding) + full-Grover:
+    //      λ_pq = (lb·nq + pow)/2 = (3·78 + 24)/2 = 129
+    //   2. Johnson bound + refined-Grover:
+    //      λ_pq = (lb/2)·nq + pow/2 = 117 + 12 = 129
     //
-    //   2. Johnson-bound FRI (provable, no proximity-gap conjecture) +
-    //      refined-Grover (only search components halve):
-    //      λ_pq = (lb/2)·nq + pow/2 = 117 + 12 = 129 → also 128-capped.
-    //
-    // Scope of the 128-PQ claim: it covers the FRI query-soundness
-    // term, the PoW grinding term, and the Keccak Merkle digest under
-    // Grover preimage attack. The full per-regime, per-cap arithmetic
-    // is auditable via `scripts/fri_pq_security.py`.
-    //
-    // Known weaker term at these parameters: the BCIKS proximity-gap
-    // term `|BAD|/|F^k|` (with |BAD| ≤ d ≈ 2^20 and ext degree 4,
-    // |F^k| ≈ 2^124) gives a Grover sqrt-search PQ cap of ~52. Whether
-    // that cap is a binding constraint for ShorStop's adversary model
-    // is a separate question; tightening it to a strict 128 PQ would
-    // require raising the extension degree or moving to a larger base
-    // field, both of which are field-migration-scale changes rather
-    // than parameter tweaks.
+    // Hash digest cap (Grover-preimage on the Poseidon2 output): the
+    // digest is 8 BabyBear elements ≈ 248 bits, so the cap is 124 PQ.
+    // (Was 128 under the prior 256-bit Keccak MMCS.) This 4-bit
+    // reduction is non-binding because the BCIKS proximity-gap term
+    // `|BAD|/|F^k|` (with |BAD| ≤ d ≈ 2^20, ext degree 4, |F^k| ≈ 2^124)
+    // gives a Grover sqrt-search PQ cap of ~52 — the actual binding
+    // bound at these parameters, unchanged by the hash choice. Moving
+    // off width-16 to `D4Width24` (rate 12, output 12 elements ≈ 372
+    // bits → cap 186) restores the 128 non-binding cap at ~1.5× slower
+    // Poseidon2; not done here because the binding bound stays at ~52.
     let fri_params = FriParameters {
-        log_blowup: 3,
-        log_final_poly_len: 0,
-        max_log_arity: 1,
-        num_queries: 78,
-        commit_proof_of_work_bits: 0,
-        query_proof_of_work_bits: 24,
+        log_blowup: LOG_BLOWUP,
+        log_final_poly_len: LOG_FINAL_POLY_LEN,
+        max_log_arity: MAX_LOG_ARITY,
+        num_queries: NUM_QUERIES,
+        commit_proof_of_work_bits: COMMIT_POW_BITS,
+        query_proof_of_work_bits: QUERY_POW_BITS,
         mmcs: challenge_mmcs,
     };
-    let pcs = Pcs::new(dft, val_mmcs, fri_params, 4, fresh_secure_rng());
-    let challenger = Challenger::from_hasher(vec![], byte_hash);
+    let pcs = Pcs::new(dft, val_mmcs, fri_params, NUM_RANDOM_CODEWORDS, fresh_secure_rng());
+    let challenger = Challenger::new(perm);
     Cfg::new(pcs, challenger)
 }
 

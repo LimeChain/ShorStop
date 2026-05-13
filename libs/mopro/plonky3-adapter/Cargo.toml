@@ -8,18 +8,23 @@ publish.workspace = true
 [lib]
 crate-type = ["lib"]
 
-# Plonky3 publishes every crate we need to crates.io as of v0.5.2 (Apr 2026).
-# Pin to a single version across all p3-* deps to avoid resolver skew.
+# All p3-* crates pinned to the same upstream git rev that
+# `references/plonky3-recursion` uses (recursion's
+# workspace.dependencies in Plonky3-recursion/Cargo.toml). Cargo
+# unifies dependencies only when source matches, so this is the
+# precondition for taking a p3-recursion path dep — both crates must
+# resolve p3-* to the same source. v0.5.2 (2026-03-28) is ~40
+# commits behind this rev (2026-04-03).
 [dependencies]
-p3-air         = "0.5.2"
-p3-baby-bear   = "0.5.2"
+p3-air         = { git = "https://github.com/Plonky3/Plonky3", rev = "58c232649e72bec9bb8e1f9d3069fe3826422490" }
+p3-baby-bear   = { git = "https://github.com/Plonky3/Plonky3", rev = "58c232649e72bec9bb8e1f9d3069fe3826422490" }
 # Multi-AIR batched STARK (used for the cross-AIR range-check via global LogUp).
-p3-batch-stark = "0.5.2"
+p3-batch-stark = { git = "https://github.com/Plonky3/Plonky3", rev = "58c232649e72bec9bb8e1f9d3069fe3826422490" }
 # LogUp lookup-argument gadget. Wires the ed25519 AIR's accumulator limbs
 # into the 16-bit range-check AIR via a global multiset-equality bus.
-p3-lookup      = "0.5.2"
-p3-keccak      = "0.5.2"
-p3-keccak-air  = "0.5.2"
+p3-lookup      = { git = "https://github.com/Plonky3/Plonky3", rev = "58c232649e72bec9bb8e1f9d3069fe3826422490" }
+p3-keccak      = { git = "https://github.com/Plonky3/Plonky3", rev = "58c232649e72bec9bb8e1f9d3069fe3826422490" }
+p3-keccak-air  = { git = "https://github.com/Plonky3/Plonky3", rev = "58c232649e72bec9bb8e1f9d3069fe3826422490" }
 # Match Plonky3's internal rand version (0.10).
 # `sys_rng` enables `OsRng` for one-time seeding from platform entropy.
 # We deliberately do NOT enable `std_rng` because it pulls in `chacha20`
@@ -31,16 +36,30 @@ rand           = { version = "0.10", default-features = false, features = ["sys_
 # `getentropy(2)` syscalls that dominated ~88% of prove wall time when
 # we fed `OsRng` directly into Hiding-FRI.
 rand_chacha    = "0.10"
-p3-challenger  = "0.5.2"
-p3-commit      = "0.5.2"
-p3-dft         = "0.5.2"
-p3-field       = "0.5.2"
-p3-fri         = "0.5.2"
-p3-matrix      = "0.5.2"
-p3-merkle-tree = "0.5.2"
-p3-poseidon2   = "0.5.2"
-p3-symmetric   = "0.5.2"
-p3-uni-stark   = "0.5.2"
+p3-challenger  = { git = "https://github.com/Plonky3/Plonky3", rev = "58c232649e72bec9bb8e1f9d3069fe3826422490" }
+p3-commit      = { git = "https://github.com/Plonky3/Plonky3", rev = "58c232649e72bec9bb8e1f9d3069fe3826422490" }
+p3-dft         = { git = "https://github.com/Plonky3/Plonky3", rev = "58c232649e72bec9bb8e1f9d3069fe3826422490" }
+p3-field       = { git = "https://github.com/Plonky3/Plonky3", rev = "58c232649e72bec9bb8e1f9d3069fe3826422490" }
+p3-fri         = { git = "https://github.com/Plonky3/Plonky3", rev = "58c232649e72bec9bb8e1f9d3069fe3826422490" }
+p3-matrix      = { git = "https://github.com/Plonky3/Plonky3", rev = "58c232649e72bec9bb8e1f9d3069fe3826422490" }
+p3-merkle-tree = { git = "https://github.com/Plonky3/Plonky3", rev = "58c232649e72bec9bb8e1f9d3069fe3826422490" }
+p3-poseidon2   = { git = "https://github.com/Plonky3/Plonky3", rev = "58c232649e72bec9bb8e1f9d3069fe3826422490" }
+p3-symmetric   = { git = "https://github.com/Plonky3/Plonky3", rev = "58c232649e72bec9bb8e1f9d3069fe3826422490" }
+p3-uni-stark   = { git = "https://github.com/Plonky3/Plonky3", rev = "58c232649e72bec9bb8e1f9d3069fe3826422490" }
+# Recursive STARK verification. Path dep to the local clone (not on
+# crates.io — see references/plonky3-recursion). The recursion crate's
+# workspace pins all p3-* deps to the same git rev as above, so cargo
+# unifies the two graphs into one source-of-truth.
+p3-recursion         = { path = "../../../references/plonky3-recursion/recursion" }
+# `CircuitBuilder` lives in p3-circuit. Direct dep so the recursion
+# type-check probe (`recursion_type_check.rs`) can reference it.
+p3-circuit           = { path = "../../../references/plonky3-recursion/circuit" }
+# `BatchStarkProver` lives in p3-circuit-prover. Direct dep so the
+# layer-1 recursion spike (`recursion_layer1.rs`) can prove the
+# verifier circuit built by `p3-recursion`.
+p3-circuit-prover    = { path = "../../../references/plonky3-recursion/circuit-prover" }
+# Poseidon2 chip AIRs used by the recursive verifier circuit.
+p3-poseidon2-circuit-air = { path = "../../../references/plonky3-recursion/poseidon2-circuit-air" }
 
 postcard = { version = "1.0", features = ["alloc"] }
 serde = { version = "1.0", features = ["derive"] }
