@@ -20,6 +20,9 @@
 use std::time::Instant;
 use tracing::info;
 
+#[global_allocator]
+static GLOBAL: tikv_jemallocator::Jemalloc = tikv_jemallocator::Jemalloc;
+
 const TARGET_DIR: &str = "/tmp/jolt-guest-targets";
 const TEST_PASSWORD: &[u8] = b"password";
 

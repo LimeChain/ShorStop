@@ -103,10 +103,13 @@ fn hmac_sha512(key: [u8; 32], key_len: u32, message: [u8; 32]) -> ([u8; 32], [u8
 /// iterations, single 64-byte block (dkLen = 64). Comparable to
 /// `binius_adapter::pbkdf2::prove_pbkdf2`.
 ///
-/// `max_trace_length` is sized for c ≤ 2048: each iteration is ~4 SHA-512
-/// compressions ≈ ~10 k RISC-V instructions; c=2048 → ~80 M cycles. Bumped
-/// further to leave headroom for the longer message-format prefix on iter 1.
-#[jolt::provable(heap_size = 65536, max_trace_length = 134217728)]
+/// Sized for the L3 envelope sweep (c ∈ {1, 2, 4, 8}): each iteration is
+/// ~2 SHA-512 compressions ≈ ~30 k RISC-V cycles in software, so c=8 fits
+/// in well under 2^19. The full c=2048 budget is exercised end-to-end via
+/// `mnemonic_to_address` (L7) which has its own larger trace cap; keeping
+/// this one small means the Dory URS for L3_x rows doesn't get sized for
+/// 2^27 when only 2^19 is needed.
+#[jolt::provable(heap_size = 65536, max_trace_length = 524288)]
 fn pbkdf2(
     password: [u8; 32],
     password_len: u32,

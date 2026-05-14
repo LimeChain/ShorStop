@@ -293,7 +293,10 @@ def trial_argv(prover: str, cid: str, *, binius_bin: Optional[str], plonky3_bin:
             return None
         return (
             ["target/release/jolt-adapter", *args],
-            None,
+            # RUST_MIN_STACK lifts rayon worker thread stacks from the 2 MB
+            # default; without this the Jolt prover overflows on PBKDF2 c≥8 and
+            # the full L7 pipeline.
+            {"RUST_LOG": "info", "RUST_MIN_STACK": "67108864"},
             str(JOLT_DIR),
         )
     if prover == "Plonky3":

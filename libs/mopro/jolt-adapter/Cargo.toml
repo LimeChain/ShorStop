@@ -40,6 +40,11 @@ guest = { path = "./guest" }
 tracing = "0.1"
 tracing-subscriber = "0.3"
 hex = "0.4"
+# jemalloc as the host allocator. The default macOS / glibc allocator retains
+# freed pages in the process address space; for Jolt's commit-heavy stages this
+# inflates peak RSS far above live working set. The upstream book calls this out
+# for client-side proving where memory determines whether you get OOM-killed.
+tikv-jemallocator = "0.6"
 
 # Reference implementations of each BIP-39 stage. Used to print expected
 # outputs alongside Jolt's claimed output for sanity checking; verification
