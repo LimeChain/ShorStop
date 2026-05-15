@@ -1,0 +1,3 @@
+[submodule "apps/mobile/shor-stop/modules/pq-mldsa/cpp/mldsa-native"]
+	path = apps/mobile/shor-stop/modules/pq-mldsa/cpp/mldsa-native
+	url = https://github.com/pq-code-package/mldsa-native.git
