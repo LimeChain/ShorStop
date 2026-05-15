@@ -9,6 +9,11 @@
 //! thread pool via the `run_blocking` helper. This keeps the JS thread
 //! free during long-running prove calls and gives us clean wall-clock
 //! measurements (no contention with React renders or GC).
+//!
+//! Plonky3 is the only adapter currently surfaced to the mobile app.
+//! The binius adapter still lives in the workspace and is exercised by
+//! `cargo test`, but isn't wired into the React Native bindings until
+//! the on-device flow needs it.
 
 use crate::error::MoproError;
 
@@ -19,6 +24,18 @@ use crate::error::MoproError;
 pub struct StarkProveResult {
     pub proof: Vec<u8>,
     pub elapsed_ms: u64,
+}
+
+/// What `plonky3_verify_bip39_to_solana` returns on success: the three
+/// 32-byte values the proof committed to. The caller can compare these
+/// against expected values (e.g. address it expects to migrate from,
+/// blockhash it just fetched).
+#[derive(Debug, Clone)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+pub struct Bip39ToSolanaVerification {
+    pub solana_address: Vec<u8>,
+    pub pq_destination_address: Vec<u8>,
+    pub recent_blockhash: Vec<u8>,
 }
 
 /// Run a blocking closure on tokio's blocking thread pool and await its
@@ -65,168 +82,49 @@ pub async fn plonky3_verify_fibonacci(
     .await
 }
 
+/// Prove the BIP-39 → Solana chain: mnemonic → PBKDF2 seed → SLIP-0010
+/// `m/44'/501'/0'/0'` → Ed25519 pubkey = Solana address. Binds the
+/// PQ destination and a recent blockhash into the public values.
+///
+/// `mnemonic_bytes` is the UTF-8-encoded BIP-39 mnemonic (12 or 24
+/// words separated by single spaces), max 128 bytes for v1.
+/// `pq_destination_address` and `recent_blockhash` are 32 bytes each.
+/// `num_iterations` is the PBKDF2 round count: BIP-39 production is
+/// 2048, tests may pass smaller values (e.g. 1 — the constraint shape
+/// is identical, only PBKDF2 / SHA-512 trace heights shrink).
 #[cfg_attr(feature = "uniffi", uniffi::export(async_runtime = "tokio"))]
-pub async fn binius_prove_check_42(claimed_input: u64) -> Result<StarkProveResult, MoproError> {
-    run_blocking(move || {
-        let start = std::time::Instant::now();
-        let proof = binius_adapter::prove_check_42(claimed_input)
-            .map_err(|e| MoproError::BiniusError(e.to_string()))?;
-        Ok(StarkProveResult {
-            proof,
-            elapsed_ms: start.elapsed().as_millis() as u64,
-        })
-    })
-    .await
-}
-
-#[cfg_attr(feature = "uniffi", uniffi::export(async_runtime = "tokio"))]
-pub async fn binius_verify_check_42(
-    proof: Vec<u8>,
-    claimed_input: u64,
-) -> Result<bool, MoproError> {
-    run_blocking(move || {
-        binius_adapter::verify_check_42(&proof, claimed_input)
-            .map_err(|e| MoproError::BiniusError(e.to_string()))
-    })
-    .await
-}
-
-#[cfg_attr(feature = "uniffi", uniffi::export(async_runtime = "tokio"))]
-pub async fn binius_prove_sha512(message: Vec<u8>) -> Result<StarkProveResult, MoproError> {
-    run_blocking(move || {
-        let start = std::time::Instant::now();
-        let proof = binius_adapter::prove_sha512(&message)
-            .map_err(|e| MoproError::BiniusError(e.to_string()))?;
-        Ok(StarkProveResult {
-            proof,
-            elapsed_ms: start.elapsed().as_millis() as u64,
-        })
-    })
-    .await
-}
-
-/// `digest` must be 64 bytes (SHA-512 output size). The caller passes it
-/// as `Vec<u8>` because UniFFI doesn't have a clean fixed-length-array type.
-#[cfg_attr(feature = "uniffi", uniffi::export(async_runtime = "tokio"))]
-pub async fn binius_verify_sha512(
-    proof: Vec<u8>,
-    message_len: u64,
-    digest: Vec<u8>,
-) -> Result<bool, MoproError> {
-    run_blocking(move || {
-        let digest_arr: [u8; 64] = digest.as_slice().try_into().map_err(|_| {
-            MoproError::BiniusError(format!("digest must be 64 bytes, got {}", digest.len()))
-        })?;
-        binius_adapter::verify_sha512(&proof, message_len, &digest_arr)
-            .map_err(|e| MoproError::BiniusError(e.to_string()))
-    })
-    .await
-}
-
-#[cfg_attr(feature = "uniffi", uniffi::export(async_runtime = "tokio"))]
-pub async fn binius_prove_hmac_sha512(
-    key: Vec<u8>,
-    message: Vec<u8>,
+pub async fn plonky3_prove_bip39_to_solana(
+    mnemonic_bytes: Vec<u8>,
+    pq_destination_address: Vec<u8>,
+    recent_blockhash: Vec<u8>,
+    num_iterations: u32,
 ) -> Result<StarkProveResult, MoproError> {
     run_blocking(move || {
-        let start = std::time::Instant::now();
-        let proof = binius_adapter::prove_hmac_sha512(&key, &message)
-            .map_err(|e| MoproError::BiniusError(e.to_string()))?;
-        Ok(StarkProveResult {
-            proof,
-            elapsed_ms: start.elapsed().as_millis() as u64,
-        })
-    })
-    .await
-}
-
-/// `mac` must be 64 bytes (SHA-512 output size).
-#[cfg_attr(feature = "uniffi", uniffi::export(async_runtime = "tokio"))]
-pub async fn binius_verify_hmac_sha512(
-    proof: Vec<u8>,
-    mac: Vec<u8>,
-) -> Result<bool, MoproError> {
-    run_blocking(move || {
-        let mac_arr: [u8; 64] = mac.as_slice().try_into().map_err(|_| {
-            MoproError::BiniusError(format!("mac must be 64 bytes, got {}", mac.len()))
-        })?;
-        binius_adapter::verify_hmac_sha512(&proof, &mac_arr)
-            .map_err(|e| MoproError::BiniusError(e.to_string()))
-    })
-    .await
-}
-
-// ---------------- Binius secp256k1 + Keccak → ETH address (L5+L6) ----
-
-/// Prove that `secp256k1(privkey) → Keccak256(pubkey) → eth_address`.
-/// `privkey` is 32 bytes big-endian. The `eth_address` is 20 bytes.
-#[cfg_attr(feature = "uniffi", uniffi::export(async_runtime = "tokio"))]
-pub async fn binius_prove_eth_address(
-    privkey: Vec<u8>,
-) -> Result<StarkProveResult, MoproError> {
-    run_blocking(move || {
-        let key: [u8; 32] = privkey.as_slice().try_into().map_err(|_| {
-            MoproError::BiniusError(format!("privkey must be 32 bytes, got {}", privkey.len()))
-        })?;
-        let start = std::time::Instant::now();
-        let proof = binius_adapter::prove_eth_address(&key)
-            .map_err(|e| MoproError::BiniusError(e.to_string()))?;
-        Ok(StarkProveResult {
-            proof,
-            elapsed_ms: start.elapsed().as_millis() as u64,
-        })
-    })
-    .await
-}
-
-/// `expected_address` must be 20 bytes (ETH address without 0x prefix).
-#[cfg_attr(feature = "uniffi", uniffi::export(async_runtime = "tokio"))]
-pub async fn binius_verify_eth_address(
-    proof: Vec<u8>,
-    expected_address: Vec<u8>,
-) -> Result<bool, MoproError> {
-    run_blocking(move || {
-        let addr: [u8; 20] = expected_address.as_slice().try_into().map_err(|_| {
-            MoproError::BiniusError(format!(
-                "expected_address must be 20 bytes, got {}",
-                expected_address.len()
+        let pq_dest: [u8; 32] = pq_destination_address.as_slice().try_into().map_err(|_| {
+            MoproError::Plonky3Error(format!(
+                "pq_destination_address must be 32 bytes, got {}",
+                pq_destination_address.len()
             ))
         })?;
-        binius_adapter::verify_eth_address(&proof, &addr)
-            .map_err(|e| MoproError::BiniusError(e.to_string()))
-    })
-    .await
-}
-
-/// Compute the reference Ethereum address for the given private key.
-/// `privkey` is 32 bytes big-endian.
-#[cfg_attr(feature = "uniffi", uniffi::export(async_runtime = "tokio"))]
-pub async fn binius_eth_address_reference(privkey: Vec<u8>) -> Result<Vec<u8>, MoproError> {
-    run_blocking(move || {
-        let key: [u8; 32] = privkey.as_slice().try_into().map_err(|_| {
-            MoproError::BiniusError(format!("privkey must be 32 bytes, got {}", privkey.len()))
+        let blockhash: [u8; 32] = recent_blockhash.as_slice().try_into().map_err(|_| {
+            MoproError::Plonky3Error(format!(
+                "recent_blockhash must be 32 bytes, got {}",
+                recent_blockhash.len()
+            ))
         })?;
-        Ok(binius_adapter::reference_eth_address(&key).to_vec())
-    })
-    .await
-}
-
-// ---------------- Binius BIP-32 hardened derivation (Layer 4) --------
-
-/// `coin_type` selects the chain: `COIN_TYPE_BITCOIN = 0x80000000` (m/44'/0'/0')
-/// or `COIN_TYPE_ETHEREUM = 0x8000003C` (m/44'/60'/0').
-#[cfg_attr(feature = "uniffi", uniffi::export(async_runtime = "tokio"))]
-pub async fn binius_prove_bip32(
-    seed: Vec<u8>,
-    coin_type: u32,
-) -> Result<StarkProveResult, MoproError> {
-    run_blocking(move || {
-        let seed_arr: [u8; 64] = seed.as_slice().try_into().map_err(|_| {
-            MoproError::BiniusError(format!("seed must be 64 bytes, got {}", seed.len()))
-        })?;
+        if num_iterations == 0 {
+            return Err(MoproError::Plonky3Error(
+                "num_iterations must be >= 1".to_string(),
+            ));
+        }
         let start = std::time::Instant::now();
-        let proof = binius_adapter::prove_bip32(&seed_arr, coin_type)
-            .map_err(|e| MoproError::BiniusError(e.to_string()))?;
+        let proof = plonky3_adapter::bip39_to_solana::prove_with_iterations(
+            &mnemonic_bytes,
+            &pq_dest,
+            &blockhash,
+            num_iterations as usize,
+        )
+        .map_err(|e| MoproError::Plonky3Error(e.to_string()))?;
         Ok(StarkProveResult {
             proof,
             elapsed_ms: start.elapsed().as_millis() as u64,
@@ -235,145 +133,24 @@ pub async fn binius_prove_bip32(
     .await
 }
 
-/// `expected_child_key` must be 32 bytes (big-endian private key).
+/// Verify a [`plonky3_prove_bip39_to_solana`] artifact. Returns the
+/// three 32-byte values bound into the proof's public inputs: the
+/// proven Solana address (the Ed25519 pubkey for `m/44'/501'/0'/0'`),
+/// the PQ destination address the prover committed to, and the
+/// recent blockhash.
 #[cfg_attr(feature = "uniffi", uniffi::export(async_runtime = "tokio"))]
-pub async fn binius_verify_bip32(
-    proof: Vec<u8>,
-    coin_type: u32,
-    expected_child_key: Vec<u8>,
-) -> Result<bool, MoproError> {
+pub async fn plonky3_verify_bip39_to_solana(
+    artifact: Vec<u8>,
+) -> Result<Bip39ToSolanaVerification, MoproError> {
     run_blocking(move || {
-        let key_arr: [u8; 32] = expected_child_key.as_slice().try_into().map_err(|_| {
-            MoproError::BiniusError(format!(
-                "expected_child_key must be 32 bytes, got {}",
-                expected_child_key.len()
-            ))
-        })?;
-        binius_adapter::verify_bip32(&proof, &key_arr, coin_type)
-            .map_err(|e| MoproError::BiniusError(e.to_string()))
-    })
-    .await
-}
-
-/// Reference BIP-32 child key for the given seed and coin type.
-/// Use for the dev screen or testing without re-implementing BIP-32 in JS.
-#[cfg_attr(feature = "uniffi", uniffi::export(async_runtime = "tokio"))]
-pub async fn binius_bip32_reference_child_key(
-    seed: Vec<u8>,
-    coin_type: u32,
-) -> Result<Vec<u8>, MoproError> {
-    run_blocking(move || {
-        let seed_arr: [u8; 64] = seed.as_slice().try_into().map_err(|_| {
-            MoproError::BiniusError(format!("seed must be 64 bytes, got {}", seed.len()))
-        })?;
-        Ok(binius_adapter::reference_child_privkey(&seed_arr, coin_type).to_vec())
-    })
-    .await
-}
-
-// ---------------- Binius PBKDF2-HMAC-SHA512 (Layer 3) ----------------
-
-/// Prove PBKDF2-HMAC-SHA512(password, "mnemonic", iterations) == seed.
-/// Use `iterations = 16` for the smoke test, `iterations = 2048` for BIP-39.
-#[cfg_attr(feature = "uniffi", uniffi::export(async_runtime = "tokio"))]
-pub async fn binius_prove_pbkdf2(
-    password: Vec<u8>,
-    iterations: u32,
-) -> Result<StarkProveResult, MoproError> {
-    run_blocking(move || {
-        let start = std::time::Instant::now();
-        let proof = binius_adapter::prove_pbkdf2(&password, iterations as usize)
-            .map_err(|e| MoproError::BiniusError(e.to_string()))?;
-        Ok(StarkProveResult {
-            proof,
-            elapsed_ms: start.elapsed().as_millis() as u64,
+        let (solana_address, pq_destination_address, recent_blockhash) =
+            plonky3_adapter::bip39_to_solana::verify(&artifact)
+                .map_err(|e| MoproError::Plonky3Error(e.to_string()))?;
+        Ok(Bip39ToSolanaVerification {
+            solana_address: solana_address.to_vec(),
+            pq_destination_address: pq_destination_address.to_vec(),
+            recent_blockhash: recent_blockhash.to_vec(),
         })
-    })
-    .await
-}
-
-/// `expected_seed` must be 64 bytes.
-#[cfg_attr(feature = "uniffi", uniffi::export(async_runtime = "tokio"))]
-pub async fn binius_verify_pbkdf2(
-    proof: Vec<u8>,
-    iterations: u32,
-    expected_seed: Vec<u8>,
-) -> Result<bool, MoproError> {
-    run_blocking(move || {
-        let seed_arr: [u8; 64] = expected_seed.as_slice().try_into().map_err(|_| {
-            MoproError::BiniusError(format!(
-                "expected_seed must be 64 bytes, got {}",
-                expected_seed.len()
-            ))
-        })?;
-        binius_adapter::verify_pbkdf2(&proof, iterations as usize, &seed_arr)
-            .map_err(|e| MoproError::BiniusError(e.to_string()))
-    })
-    .await
-}
-
-/// Returns the PBKDF2-HMAC-SHA512 reference seed for the given password and
-/// iteration count. Use this from the dev screen to get the expected seed
-/// without implementing PBKDF2 in JS.
-#[cfg_attr(feature = "uniffi", uniffi::export(async_runtime = "tokio"))]
-pub async fn binius_pbkdf2_reference_seed(
-    password: Vec<u8>,
-    iterations: u32,
-) -> Result<Vec<u8>, MoproError> {
-    run_blocking(move || {
-        Ok(binius_adapter::reference_pbkdf2(&password, iterations).to_vec())
-    })
-    .await
-}
-
-// ---------------- Binius mnemonic → ETH address (Layer 7) ------------
-
-/// Prove the full BIP-39 chain: PBKDF2 c=2048 → BIP-32 m/44'/60'/0' →
-/// secp256k1 → Keccak → ETH address. Single succinct proof attesting
-/// "I know a password whose Ethereum-derived address is X".
-#[cfg_attr(feature = "uniffi", uniffi::export(async_runtime = "tokio"))]
-pub async fn binius_prove_mnemonic_to_address(
-    password: Vec<u8>,
-) -> Result<StarkProveResult, MoproError> {
-    run_blocking(move || {
-        let start = std::time::Instant::now();
-        let proof = binius_adapter::prove_mnemonic_to_address(&password)
-            .map_err(|e| MoproError::BiniusError(e.to_string()))?;
-        Ok(StarkProveResult {
-            proof,
-            elapsed_ms: start.elapsed().as_millis() as u64,
-        })
-    })
-    .await
-}
-
-/// `expected_address` must be 20 bytes.
-#[cfg_attr(feature = "uniffi", uniffi::export(async_runtime = "tokio"))]
-pub async fn binius_verify_mnemonic_to_address(
-    proof: Vec<u8>,
-    expected_address: Vec<u8>,
-) -> Result<bool, MoproError> {
-    run_blocking(move || {
-        let addr: [u8; 20] = expected_address.as_slice().try_into().map_err(|_| {
-            MoproError::BiniusError(format!(
-                "expected_address must be 20 bytes, got {}",
-                expected_address.len()
-            ))
-        })?;
-        binius_adapter::verify_mnemonic_to_address(&proof, &addr)
-            .map_err(|e| MoproError::BiniusError(e.to_string()))
-    })
-    .await
-}
-
-/// Reference end-to-end address derivation. Use from the dev screen to
-/// compute the expected address without re-implementing the chain in JS.
-#[cfg_attr(feature = "uniffi", uniffi::export(async_runtime = "tokio"))]
-pub async fn binius_mnemonic_to_address_reference(
-    password: Vec<u8>,
-) -> Result<Vec<u8>, MoproError> {
-    run_blocking(move || {
-        Ok(binius_adapter::reference_mnemonic_to_address(&password).to_vec())
     })
     .await
 }

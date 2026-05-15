@@ -312,8 +312,14 @@ rm -rf node_modules package-lock.json
 npm install --omit=dev
 
 echo "==> [9/9] pod install in app"
-cd "$APP_DIR/ios"
-pod install
+if [ -d "$APP_DIR/ios" ]; then
+  cd "$APP_DIR/ios"
+  pod install
+else
+  echo "    Skipping pod install: $APP_DIR/ios does not exist."
+  echo "    Run 'npx expo prebuild' or 'npx expo run:ios' to generate the iOS"
+  echo "    project; pods will be installed automatically on that first run."
+fi
 
 echo
 echo "Bindings regenerated. Next steps:"
