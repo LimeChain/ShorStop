@@ -1,11 +1,11 @@
 import * as Crypto from 'expo-crypto';
 import { router } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StyleSheet } from 'react-native-unistyles';
 
-import { AlgorithmCard } from '@/components/ui/algorithm-card';
+import Auth from '@/components/ui/auth';
 import Button from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { CopyButton } from '@/components/ui/copy-button';
@@ -14,59 +14,107 @@ import { SectionLabel } from '@/components/ui/text';
 import { Spinner } from '@/components/ui/spinner';
 import { useAccounts } from '@/context/accounts-context';
 import { useHistory } from '@/context/history-context';
+import { InvalidPinError, unlockMekWithPinString } from '@/security/unlock-mek';
 import { useGenerate } from './_layout';
 
-type GenerationPhase = 'idle' | 'generating' | 'complete';
+// Screen phases. The user steps through them linearly: idle → unlocking
+// → generating → complete. The `unlocking` phase shows the PIN entry
+// because the MEK must be unwrapped before native keygen runs.
+type Phase =
+  | { kind: 'idle' }
+  | { kind: 'unlocking'; pin: string; error?: string; busy: boolean }
+  | { kind: 'generating' }
+  | { kind: 'complete' };
 
-async function generatePublicKey(): Promise<string> {
-  const bytes = await Crypto.getRandomBytesAsync(32);
-  return (
-    'pqpub1' +
-    Array.from(bytes)
-      .map(b => b.toString(16).padStart(2, '0'))
-      .join('')
-  );
-}
-
-async function generateEventId(): Promise<string> {
-  const bytes = await Crypto.getRandomBytesAsync(8);
-  return Array.from(bytes)
-    .map(b => b.toString(16).padStart(2, '0'))
-    .join('');
-}
+const PIN_LENGTH = 6;
 
 export default function GenerateScreen() {
-  const { algorithm, setAlgorithm, publicKey, setPublicKey, clear } = useGenerate();
-  const { addAccount } = useAccounts();
+  const { publicKey, setPublicKey, clear } = useGenerate();
+  const { createPqAccount } = useAccounts();
   const { addEvent } = useHistory();
   const insets = useSafeAreaInsets();
-  const [phase, setPhase] = useState<GenerationPhase>('idle');
+  const [phase, setPhase] = useState<Phase>({ kind: 'idle' });
 
-  const handleGenerate = useCallback(async () => {
-    setPhase('generating');
-    await new Promise(resolve => setTimeout(resolve, 800));
-    const pk = await generatePublicKey();
-    const eventId = await generateEventId();
-    const now = Date.now();
+  const beginUnlock = useCallback(() => {
+    setPhase({ kind: 'unlocking', pin: '', busy: false });
+  }, []);
 
-    addAccount({ publicKey: pk, algorithm, chain: 'solana', createdAt: now });
-    addEvent({
-      id: eventId,
-      timestamp: now,
-      type: 'account_created',
-      publicKey: pk,
-      algorithm,
-      chain: 'solana',
-    });
+  const onPinChange = useCallback((next: string) => {
+    setPhase(p =>
+      p.kind === 'unlocking' && !p.busy ? { ...p, pin: next, error: undefined } : p,
+    );
+  }, []);
 
-    setPublicKey(pk);
-    setPhase('complete');
-  }, [algorithm, addAccount, addEvent, setPublicKey]);
+  // When the PIN reaches full length, attempt unlock and keygen
+  // sequentially. The MekHandle is cleared as soon as native keygen
+  // returns; it never escapes this scope.
+  useEffect(() => {
+    if (phase.kind !== 'unlocking' || phase.pin.length !== PIN_LENGTH || phase.busy) {
+      return;
+    }
+    let cancelled = false;
+    setPhase(p => (p.kind === 'unlocking' ? { ...p, busy: true } : p));
+    (async () => {
+      try {
+        const mek = await unlockMekWithPinString(phase.pin);
+        if (cancelled) {
+          mek.clear();
+          return;
+        }
+        setPhase({ kind: 'generating' });
+        try {
+          const account = await createPqAccount({ chain: 'solana' }, mek);
+          addEvent({
+            id: Crypto.randomUUID(),
+            timestamp: Date.now(),
+            type: 'account_created',
+            publicKey: account.publicKey,
+            algorithm: account.algorithm,
+            chain: account.chain,
+          });
+          if (cancelled) return;
+          setPublicKey(account.publicKey);
+          setPhase({ kind: 'complete' });
+        } finally {
+          mek.clear();
+        }
+      } catch (err) {
+        if (cancelled) return;
+        if (err instanceof InvalidPinError) {
+          setPhase({ kind: 'unlocking', pin: '', error: 'Incorrect PIN.', busy: false });
+        } else {
+          const message = err instanceof Error ? err.message : 'Key generation failed.';
+          setPhase({ kind: 'unlocking', pin: '', error: message, busy: false });
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [phase, createPqAccount, addEvent, setPublicKey]);
 
   const handleDone = useCallback(() => {
     clear();
     router.replace('/accounts');
   }, [clear]);
+
+  if (phase.kind === 'unlocking') {
+    return (
+      <Auth
+        title="ENTER PIN"
+        pin={phase.pin}
+        onPinChange={onPinChange}
+        pinLength={PIN_LENGTH}
+        message={
+          phase.error ? <Text style={styles.error}>{phase.error}</Text> : (
+            <Text style={styles.unlockHint}>
+              Your PIN unlocks the master key that encrypts this account.
+            </Text>
+          )
+        }
+      />
+    );
+  }
 
   return (
     <ScrollView
@@ -75,52 +123,41 @@ export default function GenerateScreen() {
     >
       <Text style={styles.pageTitle}>Generate Identity</Text>
       <Text style={styles.pageSubtitle}>
-        Initialize a post-quantum cryptographic keypair for node authentication.
+        Initialize a post-quantum cryptographic keypair. The private key is wrapped under
+        your master key and never leaves the device.
       </Text>
 
       <View style={styles.section}>
-        <SectionLabel text="ALGORITHM SELECTION" />
-        <View style={styles.algorithmRow}>
-          <AlgorithmCard
-            title="FN-DSA"
-            subtitle="FALCON Level 5."
-            description="Recommended for general signing."
-            selected={algorithm === 'fn-dsa'}
-            disabled={phase !== 'idle'}
-            onSelect={() => setAlgorithm('fn-dsa')}
-          />
-          <AlgorithmCard
-            title="ML-DSA"
-            subtitle="Dilithium Level 5."
-            description="High security margin."
-            selected={algorithm === 'ml-dsa'}
-            disabled={phase !== 'idle'}
-            onSelect={() => setAlgorithm('ml-dsa')}
-          />
-        </View>
+        <SectionLabel text="ALGORITHM" />
+        <Card style={styles.algorithmRow}>
+          <Icon name="shield-checkmark" size={20} color={styles.algorithmIconColor.color} />
+          <View style={styles.algorithmContent}>
+            <Text style={styles.algorithmTitle}>ML-DSA-65</Text>
+            <Text style={styles.algorithmSubtitle}>Dilithium · FIPS 204 · NIST Level 3</Text>
+          </View>
+        </Card>
       </View>
 
-      {phase === 'idle' && (
+      {phase.kind === 'idle' && (
         <View style={styles.tray}>
           <Button
             label="GENERATE KEY MATERIAL"
             variant="primary"
             size="big"
-            onPress={handleGenerate}
+            onPress={beginUnlock}
             haptic="heavy"
           />
         </View>
       )}
 
-      {phase === 'generating' && <Spinner />}
+      {phase.kind === 'generating' && <Spinner />}
 
-      {phase === 'complete' && publicKey && (
+      {phase.kind === 'complete' && publicKey && (
         <>
           <View style={styles.section}>
-            <SectionLabel text="GENERATED MATERIAL" />
-            <Text style={styles.keyLabel}>Public Key (Distributable)</Text>
+            <SectionLabel text="PUBLIC KEY" />
             <Card style={styles.publicKeyCard}>
-              <Text style={styles.publicKeyText} selectable>
+              <Text style={styles.publicKeyText} selectable numberOfLines={6}>
                 {publicKey}
               </Text>
               <CopyButton value={publicKey} />
@@ -132,7 +169,8 @@ export default function GenerateScreen() {
             <View style={styles.successText}>
               <Text style={styles.successTitle}>Account Created</Text>
               <Text style={styles.successBody}>
-                Your PQ account has been saved. Manage it from the Accounts tab.
+                Your PQ account has been saved. The private key is sealed under your
+                master key in secure storage.
               </Text>
             </View>
           </Card>
@@ -174,7 +212,19 @@ const styles = StyleSheet.create(theme => ({
   section: { gap: theme.spacing.sm },
   algorithmRow: {
     flexDirection: 'row',
-    gap: theme.spacing.sm,
+    alignItems: 'center',
+    gap: theme.spacing.md,
+  },
+  algorithmIconColor: { color: theme.colors.primary },
+  algorithmContent: { flex: 1, gap: 2 },
+  algorithmTitle: {
+    ...theme.fonts.subtitle,
+    fontWeight: '600',
+    color: theme.colors.text,
+  },
+  algorithmSubtitle: {
+    ...theme.fonts.bodySmall,
+    color: theme.colors.textSecondary,
   },
   tray: {
     borderRadius: theme.radius.xl,
@@ -183,10 +233,6 @@ const styles = StyleSheet.create(theme => ({
     backgroundColor: theme.colors.backgroundElevated,
     borderColor: theme.colors.border,
   },
-  keyLabel: {
-    ...theme.fonts.bodySmall,
-    color: theme.colors.textSecondary,
-  },
   publicKeyCard: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -194,7 +240,7 @@ const styles = StyleSheet.create(theme => ({
   },
   publicKeyText: {
     ...theme.fonts.mono,
-    fontSize: 12,
+    fontSize: 11,
     color: theme.colors.text,
     flex: 1,
   },
@@ -204,10 +250,7 @@ const styles = StyleSheet.create(theme => ({
     gap: theme.spacing.md,
   },
   successIconColor: { color: theme.colors.success },
-  successText: {
-    flex: 1,
-    gap: theme.spacing.xs,
-  },
+  successText: { flex: 1, gap: theme.spacing.xs },
   successTitle: {
     ...theme.fonts.subtitle,
     fontWeight: '600',
@@ -216,5 +259,15 @@ const styles = StyleSheet.create(theme => ({
   successBody: {
     ...theme.fonts.bodySmall,
     color: theme.colors.textSecondary,
+  },
+  error: {
+    fontSize: 13,
+    color: theme.colors.error,
+    textAlign: 'center',
+  },
+  unlockHint: {
+    ...theme.fonts.bodySmall,
+    color: theme.colors.textSecondary,
+    textAlign: 'center',
   },
 }));

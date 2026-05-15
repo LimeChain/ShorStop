@@ -8,15 +8,16 @@ import Button from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { FilterBar } from '@/components/ui/filter-bar';
 import { Icon } from '@/components/ui/icon';
-import type { Algorithm } from '@/constants/types';
+import type { Algorithm, SourceAlgorithm } from '@/constants/types';
 import { useAccounts, type Account } from '@/context/accounts-context';
 
-type AccountFilter = 'all' | Algorithm;
+type AccountFilter = 'all' | Algorithm | SourceAlgorithm;
 
 const FILTER_OPTIONS: { value: AccountFilter; label: string }[] = [
   { value: 'all', label: 'All' },
-  { value: 'fn-dsa', label: 'FN-DSA' },
   { value: 'ml-dsa', label: 'ML-DSA' },
+  { value: 'ecdsa', label: 'ECDSA' },
+  { value: 'ed25519', label: 'Ed25519' },
 ];
 
 type TitleItem = { kind: 'title' };
@@ -109,7 +110,7 @@ export default function AccountsScreen() {
   const keyExtractor = useCallback((item: SectionItem) => {
     if (item.kind === 'title') return 'title';
     if (item.kind === 'empty') return 'empty';
-    return item.data.publicKey;
+    return item.data.id;
   }, []);
 
   if (!isLoading && accounts.length === 0) {
@@ -138,6 +139,14 @@ export default function AccountsScreen() {
               onPress={() => router.navigate('/accounts/generate')}
               haptic="medium"
             />
+            <Pressable
+              style={styles.importRow}
+              onPress={() => router.navigate('/accounts/import')}
+              accessibilityRole="button"
+            >
+              <Icon name="qr-code-outline" size={18} color={styles.importIconColor.color} />
+              <Text style={styles.importLabel}>Import legacy accounts</Text>
+            </Pressable>
           </View>
         }
         showsVerticalScrollIndicator={false}
@@ -191,9 +200,13 @@ function NoAccountsView({ bottomInset }: { bottomInset: number }) {
             haptic="medium"
           />
         </View>
-        <Pressable style={styles.importRow} onPress={() => {}} accessibilityRole="button">
+        <Pressable
+          style={styles.importRow}
+          onPress={() => router.navigate('/accounts/import')}
+          accessibilityRole="button"
+        >
           <Icon name="qr-code-outline" size={18} color={styles.importIconColor.color} />
-          <Text style={styles.importLabel}>Import existing PQ Account</Text>
+          <Text style={styles.importLabel}>Import legacy accounts</Text>
         </Pressable>
       </Card>
     </View>

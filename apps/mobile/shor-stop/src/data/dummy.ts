@@ -1,23 +1,5 @@
-import type { Account } from '@/context/accounts-context';
 import type { HistoryEvent } from '@/context/history-context';
 import type { StoredProof } from '@/context/proofs-context';
-
-export const DUMMY_ACCOUNTS: Account[] = [
-  {
-    publicKey: 'pqpub1zq2x9a8f4c9b2e1d7a6f5c4b3a2918076543210fedcba9876543210ab12',
-    label: 'Primary Vault',
-    createdAt: Date.now() - 2 * 24 * 60 * 60 * 1000,
-    algorithm: 'fn-dsa',
-    chain: 'solana',
-  },
-  {
-    publicKey: 'pqpub1ml2x0b7g3d8e1f2a9c4b5d6e7f80918273645500aabbccddeeff001122',
-    label: 'Cold Storage',
-    createdAt: Date.now() - 7 * 24 * 60 * 60 * 1000,
-    algorithm: 'ml-dsa',
-    chain: 'solana',
-  },
-];
 
 export const DUMMY_PROOFS: StoredProof[] = [
   {
@@ -39,7 +21,7 @@ export const DUMMY_PROOFS: StoredProof[] = [
     generatedAt: Date.now() - 15 * 60 * 1000,
     target: 'Solana Mainnet',
     feeEstimate: '0.000005 SOL',
-    algorithm: 'fn-dsa',
+    algorithm: 'ml-dsa',
     chain: 'solana',
     sourceAlgorithm: 'ed25519',
     pqPublicKey: 'pqpub1ml2x0b7g3d8e1f2a9c4b5d6e7f80918273645500aabbccddeeff001122',
@@ -65,7 +47,7 @@ export const DUMMY_PROOFS: StoredProof[] = [
     generatedAt: Date.now() - 3 * 24 * 60 * 60 * 1000,
     target: 'Solana Mainnet',
     feeEstimate: '0.000005 SOL',
-    algorithm: 'fn-dsa',
+    algorithm: 'ml-dsa',
     chain: 'solana',
     sourceAlgorithm: 'ecdsa',
     pqPublicKey: 'pqpub1fn1a2b3c4d5e6f7890a1b2c3d4e5f6789001122334455667788990aabb',
@@ -99,7 +81,7 @@ export const DUMMY_HISTORY: HistoryEvent[] = [
     proofId: 'c749e1b2d3f4a5e6',
     rootHash: '0xC749E1b2d3...91D2f8a1b',
     target: 'Solana Mainnet',
-    algorithm: 'fn-dsa',
+    algorithm: 'ml-dsa',
     chain: 'solana',
   },
   // TODAY — migration executed ~1 hour ago (used the 9920... proof)
@@ -128,7 +110,7 @@ export const DUMMY_HISTORY: HistoryEvent[] = [
     timestamp: daysAgo(2),
     type: 'account_created',
     publicKey: 'pqpub1zq2x9a8f4c9b2e1d7a6f5c4b3a2918076543210fedcba9876543210ab12',
-    algorithm: 'fn-dsa',
+    algorithm: 'ml-dsa',
     chain: 'solana',
   },
   // 3 DAYS AGO — proof generated (now outdated)
@@ -139,7 +121,7 @@ export const DUMMY_HISTORY: HistoryEvent[] = [
     proofId: '1a2b3c4d5e6f7890',
     rootHash: '0x1A2B3C4D5E...6F789000ab',
     target: 'Solana Mainnet',
-    algorithm: 'fn-dsa',
+    algorithm: 'ml-dsa',
     chain: 'solana',
   },
   // 7 DAYS AGO — account created
