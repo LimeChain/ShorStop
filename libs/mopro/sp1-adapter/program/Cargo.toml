@@ -1,0 +1,36 @@
+[package]
+name = "sp1-adapter-program"
+version = "0.1.0"
+edition = "2021"
+
+# Standalone workspace root. Without this, `cargo metadata` (invoked by
+# `sp1-build`) walks up the tree and attaches to libs/mopro's outer
+# workspace, which doesn't list this crate and can't build it anyway
+# (succinct toolchain only). An empty `[workspace]` cuts the search.
+[workspace]
+
+[[bin]]
+name = "sp1-adapter-program"
+path = "src/main.rs"
+
+[dependencies]
+# The zkVM runtime: provides the `entrypoint!` macro, `io::read` /
+# `io::commit` for stdin → public values flow, and the linker script.
+# Pinned to the host's `sp1-sdk` major to keep the proof transcript
+# format compatible between guest ELF and host prover.
+sp1-zkvm = "6.2.0"
+
+# SHA-512 via Succinct's patched `sha2` crate. The patch swaps the
+# compress fn with an SP1 custom-opcode dispatch when compiled to RISC-V,
+# replacing thousands of cycles per block with a single precompile call.
+# Pinned to =0.10.9 so the `[patch.crates-io]` entry below can match
+# exactly (the patch crates only exist for specific upstream versions).
+sha2 = "=0.10.9"
+
+[patch.crates-io]
+# Tag format: `patch-<crate>-<upstream-version>-sp1-<sdk-version>`. The
+# SP1 SDK version we depend on is 6.2.0, so the tag is …-sp1-6.2.0.
+# This is the ONLY way to enable SHA-512 (and SHA-256) acceleration —
+# there is no Cargo feature; the precompile is wired in by replacing
+# the crate.
+sha2 = { git = "https://github.com/sp1-patches/RustCrypto-hashes", package = "sha2", tag = "patch-sha2-0.10.9-sp1-6.2.0" }

@@ -1,0 +1,59 @@
+# Standalone workspace — NOT a member of libs/mopro's workspace. The SP1
+# program (`./program`) is compiled to RISC-V via the `succinct` rust
+# toolchain pinned in `program/rust-toolchain.toml`, which conflicts with
+# the host toolchain. Run cargo from inside this directory.
+[package]
+name = "sp1-adapter"
+version = "0.1.0"
+edition = "2021"
+
+[workspace]
+# The host workspace deliberately excludes `./program`. The program is
+# built out-of-tree by `sp1_build::build_program` (see build.rs), which
+# spawns `cargo prove build` with the succinct toolchain. Listing it as
+# a workspace member would force the host toolchain (stable) to try to
+# resolve sp1-zkvm's RISC-V-only deps, which fails. Excluding it also
+# prevents cargo from auto-discovering it as an implicit member.
+members = []
+exclude = ["program"]
+
+[build-dependencies]
+# `sp1-build` shells out to `cargo prove build` against ./program at
+# host-build time and writes the resulting ELF to OUT_DIR. The host then
+# embeds it via `include_elf!`, so there's no runtime PATH dependency on
+# the SP1 CLI after the host binary is produced.
+sp1-build = "6.2.0"
+
+[dependencies]
+# Reference implementations for sanity-checking guest output against a
+# host-side computation. Same crates the jolt-adapter uses for the same
+# purpose — verification itself relies only on the SP1 prove → verify
+# roundtrip; these are diagnostic.
+sha2 = "0.10"
+hmac = "0.12"
+pbkdf2 = "0.12"
+hex = "0.4"
+
+# `sp1-sdk` provides ProverClient + SP1Stdin. We deliberately do NOT
+# enable the `network` feature — that pulls in alloy/reqwest/tonic and
+# the Succinct prover network client. CPU proving lives in the default
+# feature set; no opt-in needed.
+# `blocking` switches on the synchronous mirror of the SDK
+# (sp1_sdk::blocking::ProverClient + Prover trait). Without it the only
+# entry point is async, which would force a tokio runtime here just to
+# call setup/prove/verify. The blocking implementation wraps the same
+# proving core internally.
+sp1-sdk = { version = "6.2.0", features = ["blocking"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+# Same reasoning as jolt-adapter: SP1's commit-heavy proving stages
+# inflate peak RSS under the default macOS allocator. Jemalloc keeps
+# freed pages out of the resident set so a laptop can finish without
+# OOM.
+tikv-jemallocator = "0.6"
+
+[profile.release]
+debug = 1
+codegen-units = 1
+lto = "thin"
