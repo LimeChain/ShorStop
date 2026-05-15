@@ -3,7 +3,6 @@ import { Pressable, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StyleSheet } from 'react-native-unistyles';
 
-import Button from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { useAccounts } from '@/context/accounts-context';
 import { useHistory } from '@/context/history-context';
@@ -11,20 +10,13 @@ import { useProofs } from '@/context/proofs-context';
 import type React from 'react';
 
 export default function HomeScreen() {
-  const { accounts, isLoading: accountsLoading } = useAccounts();
-  const { proofs, isLoading: proofsLoading } = useProofs();
-  const { events, isLoading: historyLoading } = useHistory();
+  const { accounts } = useAccounts();
+  const { proofs } = useProofs();
+  const { events } = useHistory();
   const insets = useSafeAreaInsets();
-
-  const isLoading = accountsLoading || proofsLoading || historyLoading;
-  const hasIdentity = !isLoading && accounts.length > 0;
 
   const readyProofCount = proofs.filter(p => p.status === 'ready').length;
   const migrationCount = events.filter(e => e.type === 'migration_executed').length;
-
-  if (!isLoading && !hasIdentity) {
-    return <NoIdentityView bottomInset={insets.bottom} />;
-  }
 
   return (
     <SafeAreaView style={[styles.container, { paddingBottom: insets.bottom + 24 }]}>
@@ -87,30 +79,6 @@ function SummaryRow({ icon, title, subtitle, onPress }: SummaryRowProps) {
       </View>
       <Icon name="chevron-forward" size={18} color={styles.chevronColor.color} />
     </Pressable>
-  );
-}
-
-function NoIdentityView({ bottomInset }: { bottomInset: number }) {
-  return (
-    <View style={[styles.emptyContainer, { paddingBottom: bottomInset + 24 }]}>
-      <View style={styles.emptyHero}>
-        <Icon name="shield-outline" size={64} color={styles.emptyIconColor.color} />
-        <Text style={styles.emptyTitle}>NO POST-QUANTUM IDENTITY</Text>
-        <Text style={styles.emptyBody}>
-          No Post-Quantum Identity detected on this device. Generate a new PQ keypair to begin the
-          migration process.
-        </Text>
-      </View>
-      <View style={styles.tray}>
-        <Button
-          label="GENERATE NEW PQ IDENTITY"
-          variant="primary"
-          size="big"
-          onPress={() => router.navigate('/accounts/generate')}
-          haptic="medium"
-        />
-      </View>
-    </View>
   );
 }
 
@@ -179,40 +147,5 @@ const styles = StyleSheet.create(theme => ({
   },
   chevronColor: {
     color: theme.colors.textSecondary,
-  },
-  // Empty state
-  emptyContainer: {
-    flex: 1,
-    backgroundColor: theme.colors.background,
-    paddingHorizontal: theme.spacing.xl,
-    justifyContent: 'space-between',
-  },
-  emptyHero: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: theme.spacing.lg,
-  },
-  emptyIconColor: {
-    color: theme.colors.textSecondary,
-  },
-  emptyTitle: {
-    ...theme.fonts.title,
-    fontSize: 22,
-    color: theme.colors.text,
-    textAlign: 'center',
-  },
-  emptyBody: {
-    ...theme.fonts.body,
-    color: theme.colors.textSecondary,
-    textAlign: 'center',
-  },
-  tray: {
-    borderRadius: theme.radius.xl,
-    padding: theme.spacing.sm,
-    borderWidth: StyleSheet.hairlineWidth,
-    backgroundColor: theme.colors.backgroundElevated,
-    borderColor: theme.colors.border,
-    marginBottom: theme.spacing.lg,
   },
 }));

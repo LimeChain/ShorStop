@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useMemo, type PropsWithChildren } from 'react';
 
 import { STORAGE_KEYS } from '@/constants/storage-keys';
-import type { Algorithm, Chain } from '@/constants/types';
+import type { Algorithm, Chain, SourceAlgorithm } from '@/constants/types';
 import { DUMMY_HISTORY } from '@/data/dummy';
 import { useStorageState } from '@/hooks/use-storage-state';
 
@@ -11,7 +11,8 @@ export type HistoryEvent =
       timestamp: number;
       type: 'account_created';
       publicKey: string;
-      algorithm: Algorithm;
+      // PQ accounts log 'ml-dsa'; legacy imports log the source curve.
+      algorithm: Algorithm | SourceAlgorithm;
       chain: Chain;
     }
   | {

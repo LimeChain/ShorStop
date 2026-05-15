@@ -1,5 +1,5 @@
 import { router, Stack } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StyleSheet } from 'react-native-unistyles';
@@ -7,24 +7,11 @@ import { StyleSheet } from 'react-native-unistyles';
 import Button from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
-import { SegmentedControl } from '@/components/ui/segmented-control';
 import { SectionLabel } from '@/components/ui/text';
-import { chainToSourceAlgorithm, type Chain, type ComputeEngine, type ProofEngine } from '@/constants/types';
-import { useAccounts, type Account } from '@/context/accounts-context';
+import { chainToSourceAlgorithm, type Chain } from '@/constants/types';
+import { isPqAccount, useAccounts, type Account } from '@/context/accounts-context';
 import { useMigration } from '@/context/migration-context';
 import { DUMMY_DERIVED_ACCOUNTS } from '@/data/dummy';
-
-const COMPUTE_OPTIONS: { value: ComputeEngine; label: string; disabled?: boolean }[] = [
-  { value: 'gpu', label: 'GPU' },
-  { value: 'cpu', label: 'CPU' },
-  { value: 'cloud', label: 'Cloud', disabled: true },
-];
-
-const PROOF_ENGINE_OPTIONS: { value: ProofEngine; label: string }[] = [
-  { value: 'jolt', label: 'JOLT' },
-  { value: 'sp1', label: 'SP1' },
-  { value: 'noir', label: 'NOIR' },
-];
 
 const SEED_PHRASE_HINT: Record<Chain, string> = {
   solana: '12 or 24-word recovery phrase…',
@@ -35,7 +22,11 @@ const HEADER_TITLE_THRESHOLD = 64;
 
 export default function MigrateScreen() {
   const insets = useSafeAreaInsets();
-  const { accounts } = useAccounts();
+  const { accounts: allAccounts } = useAccounts();
+  // Destination of a migration is always a post-quantum account —
+  // that's the whole point of the migration. The selector hides
+  // legacy/mnemonic-derived accounts from the destination list.
+  const accounts = useMemo(() => allAccounts.filter(isPqAccount), [allAccounts]);
   const {
     seedPhrase,
     setSeedPhrase,
@@ -43,10 +34,6 @@ export default function MigrateScreen() {
     setSelectedAccountKey,
     derivationIndex,
     setDerivationIndex,
-    computeEngine,
-    setComputeEngine,
-    proofEngine,
-    setProofEngine,
   } = useMigration();
 
   const activeAccount =
@@ -141,23 +128,6 @@ export default function MigrateScreen() {
             </View>
           </View>
 
-          <View style={styles.paramGroup}>
-            <SectionLabel text="COMPUTE ENGINE" />
-            <SegmentedControl
-              options={COMPUTE_OPTIONS}
-              value={computeEngine}
-              onChange={setComputeEngine}
-            />
-          </View>
-
-          <View style={styles.paramGroup}>
-            <SectionLabel text="PROOF ENGINE" />
-            <SegmentedControl
-              options={PROOF_ENGINE_OPTIONS}
-              value={proofEngine}
-              onChange={setProofEngine}
-            />
-          </View>
         </View>
 
         <View style={styles.tray}>
