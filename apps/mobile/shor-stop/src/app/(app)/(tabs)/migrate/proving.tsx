@@ -11,6 +11,7 @@ import { StyleSheet } from 'react-native-unistyles';
 
 import Auth from '@/components/ui/auth';
 import { Icon } from '@/components/ui/icon';
+import { PIN_LENGTH } from '@/constants/pin';
 import {
   isPqAccount,
   useAccounts,
@@ -36,8 +37,6 @@ const BIP39_PBKDF2_ITERATIONS = 2048;
 // Both 32 because that's what `plonky3_prove_bip39_to_solana` accepts —
 // PQ destination addresses and Solana blockhashes are both 32 bytes.
 const ADDRESS_BYTES = 32;
-
-const PIN_LENGTH = 6;
 
 // Phase enumeration for the prove flow. Each step's label is what the
 // user sees in the stepper; `id` is stable across runs for telemetry.
@@ -127,17 +126,19 @@ export default function ProvingScreen() {
   const mnemonicRef = useRef<SecureString | null>(null);
   const cancelled = useRef(false);
   const startedRef = useRef(false);
-  // Mopro init resolves asynchronously after app launch; the prove
-  // sequence below polls this ref so it can `await` readiness without
-  // a stale-closure problem.
+  // Render-time refs so the long-lived prove effect doesn't have to
+  // depend on (and re-fire for) every accounts / selection / mopro
+  // state change. The effect gates on phase substates only.
+  const accountsRef = useRef(accounts);
+  accountsRef.current = accounts;
+  const selectedLegacyIdRef = useRef(selectedLegacyAccountId);
+  selectedLegacyIdRef.current = selectedLegacyAccountId;
+  const selectedPqIdRef = useRef(selectedPqAccountId);
+  selectedPqIdRef.current = selectedPqAccountId;
   const moproReadyRef = useRef(moproReady);
+  moproReadyRef.current = moproReady;
   const moproErrorRef = useRef(moproError);
-  useEffect(() => {
-    moproReadyRef.current = moproReady;
-  }, [moproReady]);
-  useEffect(() => {
-    moproErrorRef.current = moproError;
-  }, [moproError]);
+  moproErrorRef.current = moproError;
 
   const onPinChange = useCallback((next: string) => {
     setPhase(p =>
@@ -164,8 +165,11 @@ export default function ProvingScreen() {
   // PIN → MEK → mnemonic → prove → verify → record. One async block
   // drives the entire post-PIN flow; each phase boundary advances the
   // stepper before the corresponding work starts.
+  const phaseKind = phase.kind;
+  const phasePin = phase.kind === 'unlocking' ? phase.pin : '';
+  const phaseBusy = phase.kind === 'unlocking' ? phase.busy : false;
   useEffect(() => {
-    if (phase.kind !== 'unlocking' || phase.pin.length !== PIN_LENGTH || phase.busy) {
+    if (phaseKind !== 'unlocking' || phasePin.length !== PIN_LENGTH || phaseBusy) {
       return;
     }
     if (startedRef.current) return;
@@ -173,7 +177,7 @@ export default function ProvingScreen() {
     setPhase(p => (p.kind === 'unlocking' ? { ...p, busy: true } : p));
 
     (async () => {
-      const pinForUnlock = phase.pin;
+      const pinForUnlock = phasePin;
       try {
         if (!(await hasStoredMnemonic())) {
           setPhase({
@@ -216,9 +220,15 @@ export default function ProvingScreen() {
         if (cancelled.current) return;
 
         // Resolve inputs from the selections set on the migrate screen.
-        const legacyAccount = accounts.find(
-          (a): a is LegacyAccount => !isPqAccount(a) && a.id === selectedLegacyAccountId,
-        );
+        // Mirror that screen's fallback: when the user never explicitly
+        // picked one, the first account of the kind is the default.
+        const currentAccounts = accountsRef.current;
+        const currentLegacyId = selectedLegacyIdRef.current;
+        const currentPqId = selectedPqIdRef.current;
+        const legacyAccount =
+          currentAccounts.find(
+            (a): a is LegacyAccount => !isPqAccount(a) && a.id === currentLegacyId,
+          ) ?? currentAccounts.find((a): a is LegacyAccount => !isPqAccount(a));
         if (!legacyAccount) {
           setPhase({ kind: 'error', message: 'No source legacy account selected.' });
           return;
@@ -233,9 +243,10 @@ export default function ProvingScreen() {
         }
         const changeIndex = 0;
 
-        const pqAccount = accounts.find(
-          (a): a is PqAccount => isPqAccount(a) && a.id === selectedPqAccountId,
-        ) ?? accounts.find((a): a is PqAccount => isPqAccount(a));
+        const pqAccount =
+          currentAccounts.find(
+            (a): a is PqAccount => isPqAccount(a) && a.id === currentPqId,
+          ) ?? currentAccounts.find((a): a is PqAccount => isPqAccount(a));
         if (!pqAccount) {
           setPhase({ kind: 'error', message: 'No PQ destination account selected.' });
           return;
@@ -354,7 +365,7 @@ export default function ProvingScreen() {
         mnemonicRef.current = null;
       }
     })();
-  }, [phase, accounts, selectedLegacyAccountId, selectedPqAccountId, addProof, addEvent, setProof]);
+  }, [phaseKind, phasePin, phaseBusy, addProof, addEvent, setProof]);
 
   if (phase.kind === 'unlocking') {
     return (
