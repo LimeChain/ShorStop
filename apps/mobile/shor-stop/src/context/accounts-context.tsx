@@ -7,6 +7,7 @@ import {
   useEffect,
   useMemo,
   useReducer,
+  useRef,
   type PropsWithChildren,
 } from 'react';
 
@@ -158,6 +159,12 @@ async function reconcile(accounts: Account[]): Promise<Account[]> {
 export function AccountsProvider({ children }: PropsWithChildren) {
   const [state, dispatch] = useReducer(reducer, { isLoading: true, accounts: [] });
 
+  // Keeps writers reading the latest accounts list without re-binding on
+  // every change. Without it, concurrent writes in the same tick close
+  // over a stale snapshot and clobber each other.
+  const accountsRef = useRef<Account[]>(state.accounts);
+  accountsRef.current = state.accounts;
+
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -199,12 +206,12 @@ export function AccountsProvider({ children }: PropsWithChildren) {
         wrappedSkRef,
       };
 
-      const next = [...state.accounts, account];
+      const next = [...accountsRef.current, account];
       await writeIndex(next);
       dispatch({ type: 'added', account });
       return account;
     },
-    [state.accounts],
+    [],
   );
 
   const addLegacyAccount = useCallback(
@@ -218,29 +225,29 @@ export function AccountsProvider({ children }: PropsWithChildren) {
         chain: input.chain,
         derivationPath: input.derivationPath,
       };
-      const next = [...state.accounts, account];
+      const next = [...accountsRef.current, account];
       await writeIndex(next);
       dispatch({ type: 'added', account });
       return account;
     },
-    [state.accounts],
+    [],
   );
 
   const removeAccount = useCallback(
     async (id: string): Promise<void> => {
-      const target = state.accounts.find(a => a.id === id);
+      const target = accountsRef.current.find(a => a.id === id);
       if (!target) return;
       // Mirror creation order in reverse for PQ accounts: drop
       // metadata first so the account stops appearing in the UI,
       // then delete the now-orphaned blob.
-      const next = state.accounts.filter(a => a.id !== id);
+      const next = accountsRef.current.filter(a => a.id !== id);
       await writeIndex(next);
       if (isPqAccount(target)) {
         await SecureStore.deleteItemAsync(target.wrappedSkRef);
       }
       dispatch({ type: 'removed', id });
     },
-    [state.accounts],
+    [],
   );
 
   const value = useMemo<AccountsContextValue>(

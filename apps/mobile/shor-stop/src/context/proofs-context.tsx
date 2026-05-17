@@ -1,8 +1,7 @@
-import { createContext, useCallback, useContext, useMemo, type PropsWithChildren } from 'react';
+import { createContext, useCallback, useContext, useMemo, useRef, type PropsWithChildren } from 'react';
 
 import { STORAGE_KEYS } from '@/constants/storage-keys';
 import type { Algorithm, Chain, ProofStatus, SourceAlgorithm } from '@/constants/types';
-import { DUMMY_PROOFS } from '@/data/dummy';
 import { useStorageState } from '@/hooks/use-storage-state';
 
 export interface StoredProof {
@@ -34,34 +33,40 @@ export function useProofs() {
   return ctx;
 }
 
+function parseProofs(raw: string | null): StoredProof[] {
+  if (!raw) return [];
+  try {
+    return JSON.parse(raw) as StoredProof[];
+  } catch {
+    return [];
+  }
+}
+
 export function ProofsProvider({ children }: PropsWithChildren) {
   const [[isLoading, raw], setRaw] = useStorageState(STORAGE_KEYS.PROOFS);
 
-  const proofs = useMemo<StoredProof[]>(() => {
-    if (!isLoading && raw === null) return __DEV__ ? DUMMY_PROOFS : [];
-    if (!raw) return [];
-    try {
-      return JSON.parse(raw) as StoredProof[];
-    } catch {
-      return [];
-    }
-  }, [isLoading, raw]);
+  const proofs = useMemo<StoredProof[]>(() => parseProofs(raw), [raw]);
+
+  // Keeps writers reading the latest persisted list without re-binding on
+  // every change. Without it, two writes scheduled in the same tick would
+  // both close over the same stale `raw` and the second would clobber the
+  // first.
+  const proofsRef = useRef<StoredProof[]>(proofs);
+  proofsRef.current = proofs;
 
   const addProof = useCallback(
     (proof: StoredProof) => {
-      const current = raw ? (JSON.parse(raw) as StoredProof[]) : [];
-      setRaw(JSON.stringify([proof, ...current]));
+      setRaw(JSON.stringify([proof, ...proofsRef.current]));
     },
-    [raw, setRaw],
+    [setRaw],
   );
 
   const updateProofStatus = useCallback(
     (id: string, status: ProofStatus) => {
-      const current = raw ? (JSON.parse(raw) as StoredProof[]) : (__DEV__ ? DUMMY_PROOFS : []);
-      const next = current.map(p => (p.id === id ? { ...p, status } : p));
+      const next = proofsRef.current.map(p => (p.id === id ? { ...p, status } : p));
       setRaw(JSON.stringify(next));
     },
-    [raw, setRaw],
+    [setRaw],
   );
 
   const value = useMemo<ProofsContextValue>(
