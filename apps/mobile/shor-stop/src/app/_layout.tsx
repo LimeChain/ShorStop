@@ -1,6 +1,6 @@
 import { Colors, Fonts } from '@/constants/theme';
 import { SessionProvider, useSession } from '@/context/auth-context';
-import { LockProvider } from '@/context/lock-context';
+import { LockProvider, useLock } from '@/context/lock-context';
 import { LockOverlay } from '@/components/lock-overlay';
 import { type Theme, ThemeProvider } from '@react-navigation/native';
 import { Stack } from 'expo-router';
@@ -58,7 +58,14 @@ export default function Root() {
 }
 
 function RootNavigator() {
-  const { session } = useSession();
+  const { session, isLoading: sessionLoading } = useSession();
+  const { isLoading: lockLoading } = useLock();
+
+  // Hold the route tree until both auth and lock state are known so we
+  // never mount the welcome screen (or any wrong-branch screen) during
+  // hydration. Splash stays up alongside this, so the user sees nothing
+  // flicker; both come down together once state is final.
+  if (sessionLoading || lockLoading) return null;
 
   return (
     <Stack

@@ -11,14 +11,24 @@ import { verifyPin } from '@/hooks/use-pin';
 
 export function LockOverlay() {
   const { isLocked, unlock } = useLock();
-  const { session } = useSession();
+  const { session, signIn } = useSession();
   const capability = useBiometricCapability();
 
   const [pin, setPin] = useState('');
   const [error, setError] = useState('');
   const biometricTriggered = useRef(false);
 
-  const visible = isLocked && !!session;
+  // Visibility is purely lock-state. The session being absent does not
+  // disqualify the overlay — quite the opposite, if the PIN is stored
+  // but the session was lost (e.g. an interrupted async write on the
+  // previous launch), we want the user to recover by entering the PIN,
+  // and the success handler re-establishes the session below.
+  const visible = isLocked;
+
+  const handleUnlocked = useCallback(() => {
+    if (!session) signIn();
+    unlock();
+  }, [session, signIn, unlock]);
 
   // Reset state whenever the overlay becomes visible again.
   useEffect(() => {
@@ -36,12 +46,12 @@ export function LockOverlay() {
     biometricTriggered.current = true;
     let cancelled = false;
     authenticateBiometric('Unlock Shor Stop').then(success => {
-      if (!cancelled && success) unlock();
+      if (!cancelled && success) handleUnlocked();
     });
     return () => {
       cancelled = true;
     };
-  }, [visible, capability, unlock]);
+  }, [visible, capability, handleUnlocked]);
 
   // Verify PIN when full length is entered.
   useEffect(() => {
@@ -50,7 +60,7 @@ export function LockOverlay() {
     verifyPin(pin).then(valid => {
       if (cancelled) return;
       if (valid) {
-        unlock();
+        handleUnlocked();
       } else {
         setError('Incorrect PIN.');
         setPin('');
@@ -59,13 +69,13 @@ export function LockOverlay() {
     return () => {
       cancelled = true;
     };
-  }, [pin, unlock]);
+  }, [pin, handleUnlocked]);
 
   const handleBiometric = useCallback(() => {
     authenticateBiometric('Unlock Shor Stop').then(success => {
-      if (success) unlock();
+      if (success) handleUnlocked();
     });
-  }, [unlock]);
+  }, [handleUnlocked]);
 
   const handlePinChange = useCallback((next: string) => {
     setPin(next);
