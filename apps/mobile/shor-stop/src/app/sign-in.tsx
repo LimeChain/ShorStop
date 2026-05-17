@@ -4,12 +4,11 @@ import { Text } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 
 import Auth from '@/components/ui/auth';
+import { PIN_LENGTH } from '@/constants/pin';
 import { useSession } from '@/context/auth-context';
 import { useLock } from '@/context/lock-context';
 import { authenticateBiometric, useBiometricCapability } from '@/hooks/use-biometrics';
 import { verifyPin } from '@/hooks/use-pin';
-
-const PIN_LENGTH = 6;
 
 export default function SignIn() {
   const { signIn } = useSession();
@@ -23,7 +22,7 @@ export default function SignIn() {
   const handleSuccess = useCallback(() => {
     signIn();
     unlock();
-    router.replace('/');
+    router.replace('/home');
   }, [signIn, unlock]);
 
   // Auto-trigger biometric once on mount.
