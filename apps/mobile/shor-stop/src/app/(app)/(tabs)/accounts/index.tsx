@@ -90,18 +90,24 @@ export default function AccountsScreen() {
       const { data: account } = item;
       const masked = account.publicKey.slice(0, 10) + '...' + account.publicKey.slice(-6);
       return (
-        <Card style={styles.accountRow}>
-          <View style={styles.accountIconWrap}>
-            <Icon name="shield-checkmark" size={18} color={styles.accountIconColor.color} />
-          </View>
-          <View style={styles.accountContent}>
-            <Text style={styles.accountTitle}>{account.label ?? masked}</Text>
-            {account.label && <Text style={styles.accountKeyMuted}>{masked}</Text>}
-            <DataRow label="ALGORITHM:" value={account.algorithm.toUpperCase()} />
-            <DataRow label="CHAIN:" value={account.chain.toUpperCase()} />
-          </View>
-          <Icon name="chevron-forward" size={16} color={styles.chevronColor.color} />
-        </Card>
+        <Pressable
+          onPress={() => router.push(`/accounts/${account.id}`)}
+          style={({ pressed }) => pressed && styles.rowPressed}
+          accessibilityRole="button"
+        >
+          <Card style={styles.accountRow}>
+            <View style={styles.accountIconWrap}>
+              <Icon name="shield-checkmark" size={18} color={styles.accountIconColor.color} />
+            </View>
+            <View style={styles.accountContent}>
+              <Text style={styles.accountTitle}>{account.label ?? masked}</Text>
+              {account.label && <Text style={styles.accountKeyMuted}>{masked}</Text>}
+              <DataRow label="ALGORITHM:" value={account.algorithm.toUpperCase()} />
+              <DataRow label="CHAIN:" value={account.chain.toUpperCase()} />
+            </View>
+            <Icon name="chevron-forward" size={16} color={styles.chevronColor.color} />
+          </Card>
+        </Pressable>
       );
     },
     [filter],
@@ -252,6 +258,7 @@ const styles = StyleSheet.create(theme => ({
     alignItems: 'center',
     gap: theme.spacing.md,
   },
+  rowPressed: { opacity: 0.75 },
   accountIconWrap: {
     width: 40,
     height: 40,
