@@ -1,4 +1,5 @@
 import Button from '@/components/ui/button';
+import { Dialog } from '@/components/ui/dialog';
 import { Spacing } from '@/constants/theme';
 import { useSession } from '@/context/auth-context';
 import {
@@ -9,21 +10,26 @@ import {
 import * as LocalAuthentication from 'expo-local-authentication';
 import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { useCallback } from 'react';
-import { Alert, Pressable, Text, View } from 'react-native';
+import { useCallback, useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StyleSheet } from 'react-native-unistyles';
 import { useOnboarding } from './_layout';
+
+type DialogKind = 'none' | 'noHardware' | 'notEnrolled' | 'authFailed';
 
 export default function Biometric() {
   const insets = useSafeAreaInsets();
   const { pin: chosenPin } = useOnboarding();
   const { signIn } = useSession();
+  const [dialog, setDialog] = useState<DialogKind>('none');
 
   const completeOnboarding = useCallback(() => {
     signIn();
-    router.replace('/');
+    router.replace('/home');
   }, [signIn]);
+
+  const closeDialog = useCallback(() => setDialog('none'), []);
 
   const handleProceed = useCallback(async () => {
     // Re-check fresh — user may have just returned from Settings after enrolling.
@@ -33,23 +39,11 @@ export default function Biometric() {
     ]);
 
     if (!hasHardware) {
-      Alert.alert(
-        'Biometrics not available',
-        'This device does not support biometric authentication.',
-        [{ text: 'OK', onPress: completeOnboarding }],
-      );
+      setDialog('noHardware');
       return;
     }
-
     if (!isEnrolled) {
-      Alert.alert(
-        'Biometrics not set up',
-        'Set up Face ID or Touch ID in Settings to enable biometric login.',
-        [
-          { text: 'Skip', style: 'cancel', onPress: completeOnboarding },
-          { text: 'Open Settings', onPress: openSystemSettings },
-        ],
-      );
+      setDialog('notEnrolled');
       return;
     }
 
@@ -58,14 +52,21 @@ export default function Biometric() {
       await enableBiometric(chosenPin);
       completeOnboarding();
     } else {
-      Alert.alert('Authentication failed', 'You can enable biometrics later in app settings.', [
-        { text: 'Skip', style: 'cancel', onPress: completeOnboarding },
-        { text: 'Try again' },
-      ]);
+      setDialog('authFailed');
     }
   }, [chosenPin, completeOnboarding]);
 
   const handleSkip = useCallback(() => {
+    completeOnboarding();
+  }, [completeOnboarding]);
+
+  const handleOpenSettings = useCallback(() => {
+    setDialog('none');
+    openSystemSettings();
+  }, []);
+
+  const handleDialogProceed = useCallback(() => {
+    setDialog('none');
     completeOnboarding();
   }, [completeOnboarding]);
 
@@ -114,6 +115,34 @@ export default function Biometric() {
           <Text style={styles.skip}>Skip for now</Text>
         </Pressable>
       </View>
+
+      <Dialog
+        visible={dialog === 'noHardware'}
+        title="Biometrics not available"
+        message="This device does not support biometric authentication."
+        confirmLabel="OK"
+        onConfirm={handleDialogProceed}
+      />
+
+      <Dialog
+        visible={dialog === 'notEnrolled'}
+        title="Biometrics not set up"
+        message="Set up Face ID or Touch ID in Settings to enable biometric login."
+        confirmLabel="Open Settings"
+        onConfirm={handleOpenSettings}
+        cancelLabel="Skip"
+        onCancel={handleDialogProceed}
+      />
+
+      <Dialog
+        visible={dialog === 'authFailed'}
+        title="Authentication failed"
+        message="You can enable biometrics later in app settings."
+        confirmLabel="Try again"
+        onConfirm={closeDialog}
+        cancelLabel="Skip"
+        onCancel={handleDialogProceed}
+      />
     </View>
   );
 }
