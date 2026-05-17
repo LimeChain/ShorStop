@@ -83,12 +83,18 @@ pub async fn plonky3_verify_fibonacci(
 }
 
 /// Prove the BIP-39 → Solana chain: mnemonic → PBKDF2 seed → SLIP-0010
-/// `m/44'/501'/0'/0'` → Ed25519 pubkey = Solana address. Binds the
-/// PQ destination and a recent blockhash into the public values.
+/// `m/44'/501'/{account_index}'/{change_index}'` → Ed25519 pubkey =
+/// Solana address. Binds the PQ destination and a recent blockhash
+/// into the public values.
 ///
 /// `mnemonic_bytes` is the UTF-8-encoded BIP-39 mnemonic (12 or 24
 /// words separated by single spaces), max 128 bytes for v1.
 /// `pq_destination_address` and `recent_blockhash` are 32 bytes each.
+/// `account_index` and `change_index` are the two variable hardened
+/// segments of the Solana BIP-44 path; pass `0, 0` to reproduce the
+/// classical wallet default at `m/44'/501'/0'/0'`. The adapter applies
+/// SLIP-0010 hardening (`| 0x80000000`) internally — callers pass the
+/// raw index.
 /// `num_iterations` is the PBKDF2 round count: BIP-39 production is
 /// 2048, tests may pass smaller values (e.g. 1 — the constraint shape
 /// is identical, only PBKDF2 / SHA-512 trace heights shrink).
@@ -97,6 +103,8 @@ pub async fn plonky3_prove_bip39_to_solana(
     mnemonic_bytes: Vec<u8>,
     pq_destination_address: Vec<u8>,
     recent_blockhash: Vec<u8>,
+    account_index: u32,
+    change_index: u32,
     num_iterations: u32,
 ) -> Result<StarkProveResult, MoproError> {
     run_blocking(move || {
@@ -122,6 +130,8 @@ pub async fn plonky3_prove_bip39_to_solana(
             &mnemonic_bytes,
             &pq_dest,
             &blockhash,
+            account_index,
+            change_index,
             num_iterations as usize,
         )
         .map_err(|e| MoproError::Plonky3Error(e.to_string()))?;

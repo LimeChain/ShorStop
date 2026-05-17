@@ -151,23 +151,29 @@ export function moproHelloWorld(): string {
     }
 /**
  * Prove the BIP-39 → Solana chain: mnemonic → PBKDF2 seed → SLIP-0010
- * `m/44'/501'/0'/0'` → Ed25519 pubkey = Solana address. Binds the
- * PQ destination and a recent blockhash into the public values.
+ * `m/44'/501'/{account_index}'/{change_index}'` → Ed25519 pubkey =
+ * Solana address. Binds the PQ destination and a recent blockhash
+ * into the public values.
  *
  * `mnemonic_bytes` is the UTF-8-encoded BIP-39 mnemonic (12 or 24
  * words separated by single spaces), max 128 bytes for v1.
  * `pq_destination_address` and `recent_blockhash` are 32 bytes each.
+ * `account_index` and `change_index` are the two variable hardened
+ * segments of the Solana BIP-44 path; pass `0, 0` to reproduce the
+ * classical wallet default at `m/44'/501'/0'/0'`. The adapter applies
+ * SLIP-0010 hardening (`| 0x80000000`) internally — callers pass the
+ * raw index.
  * `num_iterations` is the PBKDF2 round count: BIP-39 production is
  * 2048, tests may pass smaller values (e.g. 1 — the constraint shape
  * is identical, only PBKDF2 / SHA-512 trace heights shrink).
  */
-export async function plonky3ProveBip39ToSolana(mnemonicBytes: ArrayBuffer, pqDestinationAddress: ArrayBuffer, recentBlockhash: ArrayBuffer, numIterations: /*u32*/number, asyncOpts_?: { signal: AbortSignal }): Promise<StarkProveResult> /*throws*/ {
+export async function plonky3ProveBip39ToSolana(mnemonicBytes: ArrayBuffer, pqDestinationAddress: ArrayBuffer, recentBlockhash: ArrayBuffer, accountIndex: /*u32*/number, changeIndex: /*u32*/number, numIterations: /*u32*/number, asyncOpts_?: { signal: AbortSignal }): Promise<StarkProveResult> /*throws*/ {
     const __stack = uniffiIsDebug ? new Error().stack : undefined;
     try {
         return await uniffiRustCallAsync(
             /*rustCaller:*/ uniffiCaller,
             /*rustFutureFunc:*/ () => {
-                return nativeModule().ubrn_uniffi_mopro_bindings_fn_func_plonky3_prove_bip39_to_solana(FfiConverterArrayBuffer.lower(mnemonicBytes),FfiConverterArrayBuffer.lower(pqDestinationAddress),FfiConverterArrayBuffer.lower(recentBlockhash),FfiConverterUInt32.lower(numIterations)
+                return nativeModule().ubrn_uniffi_mopro_bindings_fn_func_plonky3_prove_bip39_to_solana(FfiConverterArrayBuffer.lower(mnemonicBytes),FfiConverterArrayBuffer.lower(pqDestinationAddress),FfiConverterArrayBuffer.lower(recentBlockhash),FfiConverterUInt32.lower(accountIndex),FfiConverterUInt32.lower(changeIndex),FfiConverterUInt32.lower(numIterations)
                 );
             },
             /*pollFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_poll_rust_buffer,
@@ -1395,7 +1401,7 @@ function uniffiEnsureInitialized() {
     if (nativeModule().ubrn_uniffi_mopro_bindings_checksum_func_mopro_hello_world() !== 12216) {
         throw new UniffiInternalError.ApiChecksumMismatch("uniffi_mopro_bindings_checksum_func_mopro_hello_world");
     }
-    if (nativeModule().ubrn_uniffi_mopro_bindings_checksum_func_plonky3_prove_bip39_to_solana() !== 19497) {
+    if (nativeModule().ubrn_uniffi_mopro_bindings_checksum_func_plonky3_prove_bip39_to_solana() !== 32416) {
         throw new UniffiInternalError.ApiChecksumMismatch("uniffi_mopro_bindings_checksum_func_plonky3_prove_bip39_to_solana");
     }
     if (nativeModule().ubrn_uniffi_mopro_bindings_checksum_func_plonky3_prove_fibonacci() !== 56014) {

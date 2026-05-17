@@ -20,7 +20,7 @@ interface NativeModuleInterface {
     ubrn_uniffi_mopro_bindings_fn_func_generate_noir_proof(circuitPath: Uint8Array, srsPath: Uint8Array, inputs: Uint8Array, onChain: number, vk: Uint8Array, lowMemoryMode: number, uniffi_out_err: UniffiRustCallStatus): Uint8Array;
     ubrn_uniffi_mopro_bindings_fn_func_get_noir_verification_key(circuitPath: Uint8Array, srsPath: Uint8Array, onChain: number, lowMemoryMode: number, uniffi_out_err: UniffiRustCallStatus): Uint8Array;
     ubrn_uniffi_mopro_bindings_fn_func_mopro_hello_world(uniffi_out_err: UniffiRustCallStatus): Uint8Array;
-    ubrn_uniffi_mopro_bindings_fn_func_plonky3_prove_bip39_to_solana(mnemonicBytes: Uint8Array, pqDestinationAddress: Uint8Array, recentBlockhash: Uint8Array, numIterations: number): bigint;
+    ubrn_uniffi_mopro_bindings_fn_func_plonky3_prove_bip39_to_solana(mnemonicBytes: Uint8Array, pqDestinationAddress: Uint8Array, recentBlockhash: Uint8Array, accountIndex: number, changeIndex: number, numIterations: number): bigint;
     ubrn_uniffi_mopro_bindings_fn_func_plonky3_prove_fibonacci(numSteps: number): bigint;
     ubrn_uniffi_mopro_bindings_fn_func_plonky3_verify_bip39_to_solana(artifact: Uint8Array): bigint;
     ubrn_uniffi_mopro_bindings_fn_func_plonky3_verify_fibonacci(proof: Uint8Array, claimedFinal: number): bigint;
