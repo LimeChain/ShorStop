@@ -27,11 +27,19 @@ public class PqMldsaModule: Module {
     Name("PqMldsa")
 
     // generateKeypair(mek): generates an ML-DSA-65 keypair, returns the
-    // public key (1952 B) and the AES-GCM-wrapped secret key (12 B nonce
-    // || ciphertext || 16 B tag = 4060 B). JS persists the wrapped blob
-    // via expo-secure-store; the plaintext secret key never crosses this
-    // boundary.
-    AsyncFunction("generateKeypair") { (mek: Data) -> [String: Data] in
+    // public key concatenated with the AES-GCM-wrapped secret key as a
+    // single Data buffer. The JS facade splits at PUBLIC_KEY_BYTES.
+    //
+    // Wire format: pk(1952) || nonce(12) || ciphertext(4032) || tag(16).
+    // Total: 6012 bytes.
+    //
+    // We return a single Data instead of a [String: Data] dict because
+    // Expo Modules SDK's dictionary marshaling for Data values appears
+    // to hang silently for Data-typed dict values. Stock Expo modules
+    // (expo-secure-store, etc.) only ever return primitives or `Record` structs;
+    // the path through ConvertibleResult is presumably unexercised. Single
+    // Data is the simplest cross-platform shape.
+    AsyncFunction("generateKeypair") { (mek: Data) -> Data in
       try Self.requireMek(mek)
       var pk = Data(count: Int(MldsaPublicKeyBytes))
       var sk = Data(count: Int(MldsaSecretKeyBytes))
@@ -48,7 +56,10 @@ public class PqMldsaModule: Module {
 
       let wrapped = try Self.wrap(plaintext: sk, mek: mek)
       Self.zero(&sk)
-      return ["publicKey": pk, "wrappedPrivateKey": wrapped]
+      var combined = Data(capacity: pk.count + wrapped.count)
+      combined.append(pk)
+      combined.append(wrapped)
+      return combined
     }
 
     // sign(wrappedPrivateKey, message, mek): unwraps the secret key,
@@ -105,8 +116,6 @@ public class PqMldsaModule: Module {
       return rc == 0
     }
   }
-
-  // MARK: - Helpers
 
   private static func requireMek(_ mek: Data) throws {
     if mek.count != aesKeyBytes { throw PqError.invalidMekLength }

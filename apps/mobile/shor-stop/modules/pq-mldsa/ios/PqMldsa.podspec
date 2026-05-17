@@ -20,17 +20,20 @@ Pod::Spec.new do |s|
   s.frameworks = 'Security', 'Foundation'
 
   # Vendored C library + iOS-specific entropy source + Obj-C facade + Swift module.
-  # The two SCU aggregator files (mldsa_native.c and mldsa_native_asm.S)
-  # pull in the rest of the library via #include based on MLD_CONFIG_*
-  # flags; we only feed those two TUs to the compiler.
+  # CocoaPods drops `..`-traversal paths from `source_files`, so the
+  # C sources are pulled in via small shim TUs in this directory:
+  #   _mldsa_native.c     → SCU aggregator
+  #   _mldsa_native_asm.S → AArch64 ASM aggregator
+  #   _randombytes_ios.c  → SecRandomCopyBytes-based randombytes
+  # Each shim is one `#include` of the real source under `../cpp/...`,
+  # resolved by the preprocessor at compile time relative to the
+  # shim's actual filesystem location.
   s.source_files = [
     'MldsaNative.{h,m}',
     'PqMldsaModule.swift',
-    '../cpp/randombytes_ios.c',
-    '../cpp/mldsa-native/mldsa/mldsa_native.c',
-    '../cpp/mldsa-native/mldsa/mldsa_native_asm.S',
-    '../cpp/mldsa-native/mldsa/mldsa_native.h',
-    '../cpp/mldsa-native/mldsa/mldsa_native_config.h'
+    '_mldsa_native.c',
+    '_mldsa_native_asm.S',
+    '_randombytes_ios.c'
   ]
 
   # The aggregator files reference all sources under mldsa-native/mldsa/

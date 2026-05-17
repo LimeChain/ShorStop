@@ -1,13 +1,12 @@
 // ML-DSA-65 keypair generation, AES-256-GCM-wrapped storage, and detached
 // signing. Wraps pq-code-package/mldsa-native via a thin Expo Module.
 //
-// Threat model + design:
+// Threat model:
 //   - The plaintext PQ secret key never crosses the JSI boundary. Native
 //     code (Swift on iOS, Kotlin on Android) generates it, wraps it under
 //     the MEK using AES-256-GCM, and returns the wrapped blob.
 //   - JS owns persistence: the wrapped blob is stored via expo-secure-store
-//     under whatever alias the caller chooses, mirroring the existing
-//     mnemonic vault.
+//     under whatever alias the caller chooses.
 //   - The MEK (32 bytes) does cross the boundary on every call, but only
 //     for the duration of the native call. It already lives in JS heap as
 //     a MekHandle.borrow(), so this is no new exposure.
@@ -19,6 +18,9 @@
 import { requireNativeModule } from 'expo-modules-core';
 
 const native = requireNativeModule('PqMldsa');
+
+// ML-DSA-65 sizes (FIPS 204), mirrored from the native side.
+const PUBLIC_KEY_BYTES = 1952;
 
 export interface PqKeypair {
   // 1952-byte ML-DSA-65 public key.
@@ -32,11 +34,17 @@ export interface PqKeypair {
 // Generate a new ML-DSA-65 keypair. The secret key is wrapped under the
 // MEK before crossing back to JS; caller persists the wrapped blob via
 // expo-secure-store.
+//
+// The native side returns a single concatenated buffer
+// (pk || wrapped_sk) rather than a dict, because the Expo Modules SDK's
+// path for marshaling [String: Data] dictionaries appears to hang
+// silently. Single Data is the simplest known-working shape.
 export async function generateKeypair(mek: Uint8Array): Promise<PqKeypair> {
-  const result = await native.generateKeypair(toData(mek));
+  const combined = await native.generateKeypair(toData(mek));
+  const bytes = new Uint8Array(combined);
   return {
-    publicKey: new Uint8Array(result.publicKey),
-    wrappedPrivateKey: new Uint8Array(result.wrappedPrivateKey),
+    publicKey: bytes.slice(0, PUBLIC_KEY_BYTES),
+    wrappedPrivateKey: bytes.slice(PUBLIC_KEY_BYTES),
   };
 }
 
@@ -54,11 +62,7 @@ export async function sign(
 
 // Verify a signature. No secret material involved; safe to call from
 // anywhere.
-export function verify(
-  publicKey: Uint8Array,
-  message: Uint8Array,
-  signature: Uint8Array,
-): boolean {
+export function verify(publicKey: Uint8Array, message: Uint8Array, signature: Uint8Array): boolean {
   return native.verify(toData(publicKey), toData(message), toData(signature));
 }
 
