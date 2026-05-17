@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type PropsWithChildren } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type PropsWithChildren } from 'react';
 import { AppState } from 'react-native';
 
 import { hasStoredPin } from '@/hooks/use-pin';
@@ -8,18 +8,25 @@ interface LockContextValue {
   unlock: () => void;
 }
 
-const LockContext = createContext<LockContextValue>({ isLocked: false, unlock: () => {} });
+const LockContext = createContext<LockContextValue | null>(null);
 
 export function useLock() {
-  return useContext(LockContext);
+  const ctx = useContext(LockContext);
+  if (!ctx) throw new Error('useLock must be used inside <LockProvider />');
+  return ctx;
 }
 
 export function LockProvider({ children }: PropsWithChildren) {
   const [isLocked, setIsLocked] = useState(false);
-  const appStateRef = useRef(AppState.currentState);
 
   useEffect(() => {
-    hasStoredPin().then(has => { if (has) setIsLocked(true); });
+    let cancelled = false;
+    hasStoredPin().then(has => {
+      if (!cancelled && has) setIsLocked(true);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
@@ -27,16 +34,13 @@ export function LockProvider({ children }: PropsWithChildren) {
       if (next === 'background') {
         hasStoredPin().then(has => { if (has) setIsLocked(true); });
       }
-      appStateRef.current = next;
     });
     return () => sub.remove();
   }, []);
 
   const unlock = useCallback(() => setIsLocked(false), []);
 
-  return (
-    <LockContext.Provider value={{ isLocked, unlock }}>
-      {children}
-    </LockContext.Provider>
-  );
+  const value = useMemo<LockContextValue>(() => ({ isLocked, unlock }), [isLocked, unlock]);
+
+  return <LockContext.Provider value={value}>{children}</LockContext.Provider>;
 }

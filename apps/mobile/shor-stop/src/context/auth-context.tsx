@@ -1,47 +1,41 @@
 import * as Crypto from 'expo-crypto';
-import { createContext, use, type PropsWithChildren } from 'react';
+import { createContext, use, useCallback, useMemo, type PropsWithChildren } from 'react';
 
 import { STORAGE_KEYS } from '@/constants/storage-keys';
 import { useStorageState } from '@/hooks/use-storage-state';
 
-const AuthContext = createContext<{
+interface AuthContextValue {
   signIn: () => void;
   signOut: () => void;
-  session?: string | null;
+  session: string | null;
   isLoading: boolean;
-}>({
-  signIn: () => null,
-  signOut: () => null,
-  session: null,
-  isLoading: false,
-});
+}
+
+const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function useSession() {
   const value = use(AuthContext);
   if (!value) {
     throw new Error('useSession must be wrapped in a <SessionProvider />');
   }
-
   return value;
 }
 
 export function SessionProvider({ children }: PropsWithChildren) {
   const [[isLoading, session], setSession] = useStorageState(STORAGE_KEYS.SESSION);
 
-  return (
-    <AuthContext.Provider
-      value={{
-        signIn: () => {
-          setSession(Crypto.randomUUID());
-        },
-        signOut: () => {
-          setSession(null);
-        },
-        session,
-        isLoading,
-      }}
-    >
-      {children}
-    </AuthContext.Provider>
+  const signIn = useCallback(() => {
+    setSession(Crypto.randomUUID());
+  }, [setSession]);
+
+  const signOut = useCallback(() => {
+    setSession(null);
+  }, [setSession]);
+
+  const value = useMemo<AuthContextValue>(
+    () => ({ signIn, signOut, session, isLoading }),
+    [signIn, signOut, session, isLoading],
   );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
