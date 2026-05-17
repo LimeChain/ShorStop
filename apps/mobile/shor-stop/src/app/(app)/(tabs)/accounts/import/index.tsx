@@ -9,7 +9,6 @@ import { StyleSheet } from 'react-native-unistyles';
 
 import Auth from '@/components/ui/auth';
 import Button from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { SectionLabel } from '@/components/ui/text';
@@ -49,8 +48,7 @@ type AddressEntry = {
 type Phase =
   | { kind: 'editing' }
   | { kind: 'unlocking'; pin: string; error?: string; busy: boolean }
-  | { kind: 'importing' }
-  | { kind: 'complete'; entries: AddressEntry[]; importedCount: number };
+  | { kind: 'importing' };
 
 function newEntry(initial = ''): AddressEntry {
   return { id: Crypto.randomUUID(), input: initial, status: 'pending' };
@@ -103,15 +101,19 @@ export default function ImportLegacyScreen() {
     if (phase.kind !== 'unlocking' || phase.pin.length !== PIN_LENGTH || phase.busy) {
       return;
     }
-    let cancelled = false;
+    // Flip the busy flag synchronously via the same setPhase call we
+    // commit to running with. We can't use the previous pattern of
+    // setPhase here + cancellation cleanup, because the busy-flip
+    // itself triggers a phase change which fires the effect's cleanup
+    // — which would set `cancelled = true` and kill the async work
+    // mid-await. The async block now runs to completion; if the
+    // component unmounts mid-flight, the trailing setPhase calls are
+    // no-ops (React swallows them) and the MEK is still cleared in
+    // the `finally` below.
     setPhase(p => (p.kind === 'unlocking' ? { ...p, busy: true } : p));
     (async () => {
       try {
         const mek = await unlockMekWithPinString(phase.pin);
-        if (cancelled) {
-          mek.clear();
-          return;
-        }
         setPhase({ kind: 'importing' });
         try {
           // Persist the mnemonic encrypted under the MEK first. The
@@ -163,14 +165,27 @@ export default function ImportLegacyScreen() {
             scanned.push({ ...entry, status: 'matched', matchedIndex: index });
             importedCount += 1;
           }
-          if (cancelled) return;
-          setPhase({ kind: 'complete', entries: scanned, importedCount });
           setMnemonic('');
+          // Auto-navigate as soon as the import finishes — no
+          // intermediate "Done" tap. The user sees their new accounts
+          // appear in the accounts list. Unmatched/invalid addresses
+          // (if any) are silently dropped; we log them to the console
+          // for now so the user can re-paste any address that didn't
+          // resolve.
+          if (importedCount < scanned.length) {
+            // eslint-disable-next-line no-console
+            console.warn(
+              '[import] unresolved address inputs:',
+              scanned
+                .filter(e => e.status !== 'matched')
+                .map(e => ({ input: e.input.trim(), status: e.status })),
+            );
+          }
+          router.replace('/accounts');
         } finally {
           mek.clear();
         }
       } catch (err) {
-        if (cancelled) return;
         if (err instanceof InvalidPinError) {
           setPhase({ kind: 'unlocking', pin: '', error: 'Incorrect PIN.', busy: false });
         } else {
@@ -179,14 +194,7 @@ export default function ImportLegacyScreen() {
         }
       }
     })();
-    return () => {
-      cancelled = true;
-    };
   }, [phase, addresses, cleanedMnemonic, chain, addLegacyAccount, addEvent]);
-
-  const handleDone = useCallback(() => {
-    router.replace('/accounts');
-  }, []);
 
   if (phase.kind === 'unlocking') {
     return (
@@ -262,10 +270,6 @@ export default function ImportLegacyScreen() {
         {addresses.map((entry, idx) => {
           const trimmed = entry.input.trim();
           const localValid = trimmed.length === 0 || isWellFormedSolanaAddress(trimmed);
-          const completeEntry =
-            phase.kind === 'complete'
-              ? phase.entries.find(e => e.id === entry.id)
-              : undefined;
           return (
             <AddressRow
               key={entry.id}
@@ -274,7 +278,6 @@ export default function ImportLegacyScreen() {
               onChange={text => updateAddress(entry.id, text)}
               onRemove={addresses.length > 1 ? () => removeAddressRow(entry.id) : undefined}
               invalid={!localValid}
-              result={completeEntry}
               editable={phase.kind === 'editing'}
             />
           );
@@ -301,38 +304,6 @@ export default function ImportLegacyScreen() {
       )}
 
       {phase.kind === 'importing' && <Spinner />}
-
-      {phase.kind === 'complete' && (
-        <>
-          <Card style={styles.successCard}>
-            <Icon
-              name="checkmark-circle"
-              size={24}
-              color={styles.successIconColor.color}
-            />
-            <View style={styles.successText}>
-              <Text style={styles.successTitle}>
-                {phase.importedCount} account{phase.importedCount === 1 ? '' : 's'} imported
-              </Text>
-              <Text style={styles.successBody}>
-                Mnemonic stored encrypted under your master key. Unmatched addresses (if any) were
-                not found in indices 0–{MAX_DERIVATION_SCAN_INDEX}; double-check spelling or rerun
-                with a wider scan range.
-              </Text>
-            </View>
-          </Card>
-
-          <View style={styles.tray}>
-            <Button
-              label="DONE"
-              variant="primary"
-              size="big"
-              onPress={handleDone}
-              haptic="medium"
-            />
-          </View>
-        </>
-      )}
     </ScrollView>
   );
 }
@@ -343,7 +314,6 @@ interface AddressRowProps {
   onChange: (text: string) => void;
   onRemove?: () => void;
   invalid: boolean;
-  result?: AddressEntry;
   editable: boolean;
 }
 
@@ -353,44 +323,31 @@ function AddressRow({
   onChange,
   onRemove,
   invalid,
-  result,
   editable,
 }: AddressRowProps) {
-  const statusBadge =
-    result?.status === 'matched' ? (
-      <Text style={styles.badgeOk}>idx {result.matchedIndex}</Text>
-    ) : result?.status === 'unmatched' ? (
-      <Text style={styles.badgeWarn}>not found</Text>
-    ) : result?.status === 'invalid' ? (
-      <Text style={styles.badgeWarn}>invalid</Text>
-    ) : null;
-
   return (
-    <View>
-      <View style={[styles.addressRow, invalid && styles.addressRowInvalid]}>
-        <TextInput
-          style={styles.addressInput}
-          value={value}
-          onChangeText={onChange}
-          placeholder={placeholder}
-          placeholderTextColor={styles.placeholder.color}
-          autoCorrect={false}
-          autoCapitalize="none"
-          spellCheck={false}
-          editable={editable}
-        />
-        {statusBadge}
-        {onRemove && editable && (
-          <Pressable
-            onPress={onRemove}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel="Remove address"
-          >
-            <Icon name="close-circle" size={20} color={styles.removeIconColor.color} />
-          </Pressable>
-        )}
-      </View>
+    <View style={[styles.addressRow, invalid && styles.addressRowInvalid]}>
+      <TextInput
+        style={styles.addressInput}
+        value={value}
+        onChangeText={onChange}
+        placeholder={placeholder}
+        placeholderTextColor={styles.placeholder.color}
+        autoCorrect={false}
+        autoCapitalize="none"
+        spellCheck={false}
+        editable={editable}
+      />
+      {onRemove && editable && (
+        <Pressable
+          onPress={onRemove}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel="Remove address"
+        >
+          <Icon name="close-circle" size={20} color={styles.removeIconColor.color} />
+        </Pressable>
+      )}
     </View>
   );
 }
@@ -482,23 +439,7 @@ const styles = StyleSheet.create(theme => ({
     backgroundColor: theme.colors.backgroundElevated,
     borderColor: theme.colors.border,
   },
-  successCard: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: theme.spacing.md,
-  },
-  successIconColor: { color: theme.colors.success },
-  successText: { flex: 1, gap: theme.spacing.xs },
-  successTitle: {
-    ...theme.fonts.subtitle,
-    fontWeight: '600',
-    color: theme.colors.text,
-  },
-  successBody: {
-    ...theme.fonts.bodySmall,
-    color: theme.colors.textSecondary,
-  },
-  error: {
+error: {
     fontSize: 13,
     color: theme.colors.error,
     textAlign: 'center',

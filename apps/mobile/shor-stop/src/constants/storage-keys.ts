@@ -24,9 +24,12 @@ export const STORAGE_KEYS = {
 // AccountsContext owns a key `${PQ_WRAPPED_SK_PREFIX}${account.id}`
 // in SecureStore, holding the AES-256-GCM ciphertext of the secret
 // key under the MEK. The metadata index lives at STORAGE_KEYS.ACCOUNTS;
-// the blobs live under this prefix. Reconciliation on app start scans
-// both sides to drop orphan blobs and surface missing-blob accounts.
-export const PQ_WRAPPED_SK_PREFIX = 'pq:wrapped-sk:';
+// the blobs live under this prefix.
+//
+// SecureStore's key validator only accepts [A-Za-z0-9._-]; we use `_`
+// as the namespace separator rather than `:` for that reason. Account
+// IDs are UUIDs (which contain `-`, also allowed).
+export const PQ_WRAPPED_SK_PREFIX = 'pq_wrapped_sk_';
 
 // Upper bound of the derivation-index scan when importing legacy
 // accounts. The user types an address, the app derives at indices

@@ -52,15 +52,17 @@ export default function GenerateScreen() {
     if (phase.kind !== 'unlocking' || phase.pin.length !== PIN_LENGTH || phase.busy) {
       return;
     }
-    let cancelled = false;
+    // Flip the busy flag and run to completion. The previous pattern
+    // used a cleanup-driven cancellation flag, but the busy-flip itself
+    // changes `phase`, which fires the effect cleanup and tripped the
+    // cancellation — killing the async work mid-await on every call.
+    // The MEK is still cleared in `finally` if the component unmounts
+    // mid-flight; trailing setPhase calls on an unmounted component
+    // are no-ops in React 18+.
     setPhase(p => (p.kind === 'unlocking' ? { ...p, busy: true } : p));
     (async () => {
       try {
         const mek = await unlockMekWithPinString(phase.pin);
-        if (cancelled) {
-          mek.clear();
-          return;
-        }
         setPhase({ kind: 'generating' });
         try {
           const account = await createPqAccount({ chain: 'solana' }, mek);
@@ -72,14 +74,12 @@ export default function GenerateScreen() {
             algorithm: account.algorithm,
             chain: account.chain,
           });
-          if (cancelled) return;
           setPublicKey(account.publicKey);
           setPhase({ kind: 'complete' });
         } finally {
           mek.clear();
         }
       } catch (err) {
-        if (cancelled) return;
         if (err instanceof InvalidPinError) {
           setPhase({ kind: 'unlocking', pin: '', error: 'Incorrect PIN.', busy: false });
         } else {
@@ -88,9 +88,6 @@ export default function GenerateScreen() {
         }
       }
     })();
-    return () => {
-      cancelled = true;
-    };
   }, [phase, createPqAccount, addEvent, setPublicKey]);
 
   const handleDone = useCallback(() => {

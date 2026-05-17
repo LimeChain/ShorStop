@@ -27,6 +27,26 @@ export function solanaDerivationPath(index: number): string {
   return `m/44'/501'/${index}'/0'`;
 }
 
+// The Plonky3 BIP-39 → Solana AIR bakes the derivation path indices
+// into its preprocessed columns (see SOLANA_PATH_INDICES in
+// libs/mopro/plonky3-adapter/src/hmac_air/slip10_hmac.rs). The
+// account-index segment is pinned to 0; a different value would
+// produce a different preprocessed commitment and fail verification.
+// Until the circuit is refactored to take the index as a public/witness
+// input, the migrate flow can only prove accounts at this index.
+export const PROVABLE_SOLANA_DERIVATION_INDEX = 0;
+
+// Inverse of `solanaDerivationPath`. Returns null for any path that
+// doesn't match the standard Solana shape — including non-Solana
+// chains or paths with unhardened/missing segments.
+const SOLANA_PATH_PATTERN = /^m\/44'\/501'\/(\d+)'\/0'$/;
+export function parseSolanaDerivationIndex(path: string): number | null {
+  const match = SOLANA_PATH_PATTERN.exec(path);
+  if (!match) return null;
+  const index = Number.parseInt(match[1]!, 10);
+  return Number.isFinite(index) && index >= 0 ? index : null;
+}
+
 interface Slip10Node {
   key: Uint8Array;
   chainCode: Uint8Array;
