@@ -1,5 +1,5 @@
 import { router, Stack } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StyleSheet } from 'react-native-unistyles';
@@ -43,26 +43,14 @@ export default function MigrateScreen() {
     [accounts],
   );
 
+  // Effective selection: explicit choice if it still exists, otherwise
+  // the first account of that kind. The downstream proving screen runs
+  // the same fallback so an untouched default round-trips correctly
+  // without us writing it back into context here.
   const activeLegacy =
     legacyAccounts.find(a => a.id === selectedLegacyAccountId) ?? legacyAccounts[0] ?? null;
   const activePq =
     pqAccounts.find(a => a.id === selectedPqAccountId) ?? pqAccounts[0] ?? null;
-
-  // Mirror the displayed defaults into context so the downstream
-  // proving screen sees the same selection without the user having
-  // to actively tap the dropdown. We only write when the context is
-  // null OR points at an id that no longer exists (e.g. the account
-  // was deleted) — never overwrite an explicit user choice.
-  useEffect(() => {
-    if (activeLegacy && selectedLegacyAccountId !== activeLegacy.id) {
-      setSelectedLegacyAccountId(activeLegacy.id);
-    }
-  }, [activeLegacy, selectedLegacyAccountId, setSelectedLegacyAccountId]);
-  useEffect(() => {
-    if (activePq && selectedPqAccountId !== activePq.id) {
-      setSelectedPqAccountId(activePq.id);
-    }
-  }, [activePq, selectedPqAccountId, setSelectedPqAccountId]);
 
   const sourceAlgorithm = activeLegacy
     ? activeLegacy.algorithm
