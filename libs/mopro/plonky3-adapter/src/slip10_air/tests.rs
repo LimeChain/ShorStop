@@ -14,7 +14,8 @@ use p3_lookup::LookupAir;
 use p3_matrix::dense::RowMajorMatrix;
 
 use crate::hmac_air::slip10_hmac::{
-    generate_slip10_hmac_trace, Slip10CompressionInput, Slip10HmacAir, NUM_REAL_SLIP10_ROWS,
+    generate_slip10_hmac_trace, public_values_for_instance as slip10_hmac_pv,
+    Slip10CompressionInput, Slip10HmacAir, NUM_PATH_INDEX_BE_BYTES, NUM_REAL_SLIP10_ROWS,
     SLIP10_TRACE_HEIGHT,
 };
 use crate::sha512_air::air::Sha512Air;
@@ -317,9 +318,23 @@ fn slip10_air_emits_correct_priv_for_solana_path() {
     let prover_data =
         ProverData::from_airs_and_degrees(&config, &mut airs, &ext_log_heights);
     let traces = [&sha_trace, &slip10_hmac_trace, &slip10_air_witness.trace];
+
+    let path_index_to_be_byte_pv = |index: u32| -> [Val; NUM_PATH_INDEX_BE_BYTES] {
+        let be_bytes = index.to_be_bytes();
+        let mut out = [Val::ZERO; NUM_PATH_INDEX_BE_BYTES];
+        for (slot, byte) in out.iter_mut().zip(be_bytes.iter()) {
+            *slot = Val::from_u32(*byte as u32);
+        }
+        out
+    };
+    let purpose_be_pv = path_index_to_be_byte_pv(SOLANA_PATH_INDICES[0]);
+    let coin_type_be_pv = path_index_to_be_byte_pv(SOLANA_PATH_INDICES[1]);
+    let slip10_hmac_public_values =
+        slip10_hmac_pv(&seed_packed, &purpose_be_pv, &coin_type_be_pv);
+
     let public_values_per_instance = [
         Vec::<Val>::new(),
-        seed_packed.clone(),
+        slip10_hmac_public_values.clone(),
         slip10_air_witness.priv_packed.clone(),
     ];
 
@@ -328,8 +343,11 @@ fn slip10_air_emits_correct_priv_for_solana_path() {
         StarkInstance::new_multiple(&airs, &traces, &public_values_per_instance, common);
     let proof = prove_batch(&config, &instances, &prover_data);
 
-    let public_values_for_verify =
-        vec![Vec::<Val>::new(), seed_packed, slip10_air_witness.priv_packed];
+    let public_values_for_verify = vec![
+        Vec::<Val>::new(),
+        slip10_hmac_public_values,
+        slip10_air_witness.priv_packed,
+    ];
     verify_batch(&config, &airs, &proof, &public_values_for_verify, common)
         .expect("honest SLIP-0010 + priv-extractor chain must pass batched verify");
 }

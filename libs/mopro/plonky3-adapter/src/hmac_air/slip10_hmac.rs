@@ -94,8 +94,8 @@ use crate::hmac_air::helpers::{
     compression_tuple, BLOCK_BIT_COUNT_BYTE_FLAT, H_IN_LIMB_COUNT, H_OUT_BIT_COUNT,
 };
 use crate::sha512_air::constants::{
-    BITS_PER_LIMB, BLOCK_WORDS, SHA512_COMPRESSIONS_BUS_NAME, SHA512_IV, STATE_WORDS,
-    U64_LIMBS, WORD_BITS,
+    BITS_PER_LIMB, BLOCK_WORDS, SHA512_COMPRESSIONS_BUS_NAME, SHA512_IV, STATE_WORDS, U64_LIMBS,
+    WORD_BITS,
 };
 
 // ── Domain constants ──────────────────────────────────────────────────
@@ -130,10 +130,19 @@ pub const NUM_INNER_H_OUT_CARRIER_BITS: usize = STATE_WORDS * WORD_BITS;
 /// = 256 bits, **word-flat** layout.
 pub const NUM_PREV_PRIV_CARRIER_BITS: usize = NUM_PRIV_BITS;
 
-/// Public-value count: `seed_packed` (32 × 16-bit limbs) is the PV
-/// input from the PBKDF2 orchestrator. Used inside the master-step
-/// inner-block construction (§11).
-pub const NUM_PUBLIC_VALUES: usize = STATE_WORDS * U64_LIMBS;
+/// PV vector layout:
+/// - 16-bit limbs of the PBKDF2 seed (32 cells)
+/// - BE byte representation of the BIP-44 `purpose'` index (4 cells)
+/// - BE bytes of `coin_type'` (4 cells)
+///
+/// Steps 3 and 4 (account', change') of the account derivation stay private
+/// and are bound to committed witness columns.
+pub const NUM_SEED_PACKED_PV_CELLS: usize = STATE_WORDS * U64_LIMBS;
+pub const SEED_PACKED_PV_OFFSET: usize = 0;
+pub const NUM_PATH_INDEX_BE_BYTES: usize = 4;
+pub const PURPOSE_BE_PV_OFFSET: usize = NUM_SEED_PACKED_PV_CELLS;
+pub const COIN_TYPE_BE_PV_OFFSET: usize = PURPOSE_BE_PV_OFFSET + NUM_PATH_INDEX_BE_BYTES;
+pub const NUM_PUBLIC_VALUES: usize = NUM_SEED_PACKED_PV_CELLS + 2 * NUM_PATH_INDEX_BE_BYTES;
 
 /// Length of master step's HMAC msg = seed = 64 bytes.
 pub const MASTER_MSG_BYTE_LEN: usize = 64;
@@ -151,14 +160,6 @@ pub const OUTER_LENGTH_BITS: u128 = ((128 + 64) * 8) as u128;
 /// Master HMAC key: ASCII `"ed25519 seed"`, 12 bytes. Zero-padded to
 /// 128 bytes for K'.
 pub const MASTER_KEY_BYTES: &[u8; 12] = b"ed25519 seed";
-
-/// Solana BIP-44 path indices, hardened. `m/44'/501'/0'/0'`.
-pub const SOLANA_PATH_INDICES: [u32; 4] = [
-    0x80000000 + 44,
-    0x80000000 + 501,
-    0x80000000,
-    0x80000000,
-];
 
 // ── Main-trace columns ────────────────────────────────────────────────
 
@@ -191,6 +192,8 @@ pub struct Slip10HmacCols<T> {
     /// next step's inner row. Word-flat layout (4 SHA-512 state words
     /// × 64 bits).
     pub prev_step_priv_carrier_bits: [T; NUM_PREV_PRIV_CARRIER_BITS],
+
+    pub account_change_byte_be: [T; NUM_PATH_INDEX_BE_BYTES],
 }
 
 pub const NUM_SLIP10_HMAC_COLS: usize = size_of::<Slip10HmacCols<u8>>();
@@ -236,23 +239,26 @@ pub struct Slip10HmacPreprocessedCols<T> {
     pub is_master_step: T,
     /// 1 only on row 0. Gates the master-key anchor constraint.
     pub is_first_real_row: T,
-    /// 4 path-index bytes for the current step's non-master inner
-    /// row's HMAC msg (per `SOLANA_PATH_INDICES`). Zero on master
-    /// step / non-inner rows.
-    pub path_index_byte_be0: T,
-    pub path_index_byte_be1: T,
-    pub path_index_byte_be2: T,
-    pub path_index_byte_be3: T,
+    /// 1 only on the inner row of SLIP-0010 step 1 (row 5). Gates the
+    /// public-value binding for `purpose'`.
+    pub is_step_1_inner: T,
+    /// 1 only on the inner row of SLIP-0010 step 2 (row 9). Gates the
+    /// public-value binding for `coin_type'`.
+    pub is_step_2_inner: T,
+    /// 1 only on the inner row of SLIP-0010 step 3 (row 13). Gates
+    /// the committed-witness binding for `account'`.
+    pub is_step_3_inner: T,
+    /// 1 only on the inner row of SLIP-0010 step 4 (row 17). Gates
+    /// the committed-witness binding for `change'`.
+    pub is_step_4_inner: T,
 }
 
-pub const NUM_SLIP10_HMAC_PREPROCESSED_COLS: usize =
-    size_of::<Slip10HmacPreprocessedCols<u8>>();
+pub const NUM_SLIP10_HMAC_PREPROCESSED_COLS: usize = size_of::<Slip10HmacPreprocessedCols<u8>>();
 
 impl<T> Borrow<Slip10HmacPreprocessedCols<T>> for [T] {
     fn borrow(&self) -> &Slip10HmacPreprocessedCols<T> {
         debug_assert_eq!(self.len(), NUM_SLIP10_HMAC_PREPROCESSED_COLS);
-        let (prefix, shorts, suffix) =
-            unsafe { self.align_to::<Slip10HmacPreprocessedCols<T>>() };
+        let (prefix, shorts, suffix) = unsafe { self.align_to::<Slip10HmacPreprocessedCols<T>>() };
         debug_assert!(prefix.is_empty(), "alignment mismatch");
         debug_assert!(suffix.is_empty(), "alignment mismatch");
         debug_assert_eq!(shorts.len(), 1);
@@ -351,8 +357,7 @@ impl<F: PrimeCharacteristicRing + Clone + Send + Sync> BaseAir<F> for Slip10Hmac
     }
 
     fn preprocessed_trace(&self) -> Option<RowMajorMatrix<F>> {
-        let mut values =
-            vec![F::ZERO; SLIP10_TRACE_HEIGHT * NUM_SLIP10_HMAC_PREPROCESSED_COLS];
+        let mut values = vec![F::ZERO; SLIP10_TRACE_HEIGHT * NUM_SLIP10_HMAC_PREPROCESSED_COLS];
 
         for row_index in 0..SLIP10_TRACE_HEIGHT {
             let base = row_index * NUM_SLIP10_HMAC_PREPROCESSED_COLS;
@@ -378,18 +383,13 @@ impl<F: PrimeCharacteristicRing + Clone + Send + Sync> BaseAir<F> for Slip10Hmac
             let step = row_step_index(row_index);
             cols.is_master_step = if step == Some(0) { F::ONE } else { F::ZERO };
 
-            // Path index bytes are only meaningful on non-master inner
-            // rows. Non-master step k ∈ {1, 2, 3, 4} → row 4k+1 (inner).
-            // We populate the index on ALL rows of step k for simplicity
-            // (the gating selector decides when to use them); callers
-            // that read these on non-inner rows would just ignore them.
-            if let Some(step_value) = step {
-                if step_value >= 1 && step_value <= 4 {
-                    let index_be = SOLANA_PATH_INDICES[step_value - 1].to_be_bytes();
-                    cols.path_index_byte_be0 = F::from_u32(index_be[0] as u32);
-                    cols.path_index_byte_be1 = F::from_u32(index_be[1] as u32);
-                    cols.path_index_byte_be2 = F::from_u32(index_be[2] as u32);
-                    cols.path_index_byte_be3 = F::from_u32(index_be[3] as u32);
+            if role == Some(1) {
+                match step {
+                    Some(1) => cols.is_step_1_inner = F::ONE,
+                    Some(2) => cols.is_step_2_inner = F::ONE,
+                    Some(3) => cols.is_step_3_inner = F::ONE,
+                    Some(4) => cols.is_step_4_inner = F::ONE,
+                    _ => {}
                 }
             }
         }
@@ -408,7 +408,7 @@ impl<F: PrimeCharacteristicRing + Clone + Send + Sync> BaseAir<F> for Slip10Hmac
         // Layout offsets within Slip10HmacPreprocessedCols:
         //   0: is_real_row, 1: is_last_real_outer, 2: is_ipad_pre,
         //   3: is_inner, 4: is_opad_pre, 5: is_outer, 6: is_master_step,
-        //   7: is_first_real_row, 8..12: path_index_byte_be0..3.
+        //   7: is_first_real_row, 8..12: is_step_{1,2,3,4}_inner.
         // We only need is_ipad_pre, is_inner, is_opad_pre, is_outer for
         // transitions.
         vec![2, 3, 4, 5]
@@ -466,15 +466,16 @@ where
         let is_master_step: AB::Expr = preprocessed_local.is_master_step.into();
         let is_first_real_row: AB::Expr = preprocessed_local.is_first_real_row.into();
         let is_real_row: AB::Expr = preprocessed_local.is_real_row.into();
+        let is_step_1_inner: AB::Expr = preprocessed_local.is_step_1_inner.into();
+        let is_step_2_inner: AB::Expr = preprocessed_local.is_step_2_inner.into();
+        let is_step_3_inner: AB::Expr = preprocessed_local.is_step_3_inner.into();
+        let is_step_4_inner: AB::Expr = preprocessed_local.is_step_4_inner.into();
         let next_is_inner: AB::Expr = preprocessed_next.is_inner.into();
         let next_is_opad_pre: AB::Expr = preprocessed_next.is_opad_pre.into();
         let next_is_outer: AB::Expr = preprocessed_next.is_outer.into();
         let next_is_ipad_pre: AB::Expr = preprocessed_next.is_ipad_pre.into();
 
-        let path_index_byte_be0: AB::Expr = preprocessed_local.path_index_byte_be0.into();
-        let path_index_byte_be1: AB::Expr = preprocessed_local.path_index_byte_be1.into();
-        let path_index_byte_be2: AB::Expr = preprocessed_local.path_index_byte_be2.into();
-        let path_index_byte_be3: AB::Expr = preprocessed_local.path_index_byte_be3.into();
+        let account_change_byte_be = local.account_change_byte_be;
 
         // Bool checks.
         for &bit in key_bits_local.iter() {
@@ -502,9 +503,8 @@ where
             for limb_index in 0..U64_LIMBS {
                 let iv_limb = (iv_word >> (limb_index * BITS_PER_LIMB)) & 0xFFFF;
                 let cell: AB::Expr = h_in_packed_local[word_index][limb_index].into();
-                builder.assert_zero(
-                    keysched_selector.clone() * (cell - AB::Expr::from_u64(iv_limb)),
-                );
+                builder
+                    .assert_zero(keysched_selector.clone() * (cell - AB::Expr::from_u64(iv_limb)));
             }
         }
 
@@ -533,9 +533,8 @@ where
             for bit_in_byte in 0..8 {
                 let expected: u32 = ((byte_value >> bit_in_byte) & 1) as u32;
                 let cell: AB::Expr = key_bits_local[byte_idx * 8 + bit_in_byte].into();
-                builder.assert_zero(
-                    is_first_real_row.clone() * (cell - AB::Expr::from_u32(expected)),
-                );
+                builder
+                    .assert_zero(is_first_real_row.clone() * (cell - AB::Expr::from_u32(expected)));
             }
         }
 
@@ -546,28 +545,22 @@ where
                 let block_bit: AB::Expr = block_bits_local[block_bit_idx].into();
                 if byte_idx < 64 {
                     let word_flat_idx = byte_flat_to_word_flat(block_bit_idx);
-                    let carrier_bit: AB::Expr =
-                        inner_h_out_carrier_local[word_flat_idx].into();
-                    builder.assert_zero(
-                        is_outer.clone() * (block_bit.clone() - carrier_bit),
-                    );
+                    let carrier_bit: AB::Expr = inner_h_out_carrier_local[word_flat_idx].into();
+                    builder.assert_zero(is_outer.clone() * (block_bit.clone() - carrier_bit));
                 } else if byte_idx == 64 {
                     let expected = if bit_in_byte == 7 { 1u32 } else { 0u32 };
                     builder.assert_zero(
-                        is_outer.clone()
-                            * (block_bit.clone() - AB::Expr::from_u32(expected)),
+                        is_outer.clone() * (block_bit.clone() - AB::Expr::from_u32(expected)),
                     );
                 } else if byte_idx < 112 {
                     builder.assert_zero(is_outer.clone() * block_bit.clone());
                 } else {
                     let length_byte_offset = byte_idx - 112;
                     let shift_bits = 8 * (15 - length_byte_offset);
-                    let length_byte_value =
-                        ((OUTER_LENGTH_BITS >> shift_bits) & 0xFF) as u32;
+                    let length_byte_value = ((OUTER_LENGTH_BITS >> shift_bits) & 0xFF) as u32;
                     let expected_bit = (length_byte_value >> bit_in_byte) & 1;
                     builder.assert_zero(
-                        is_outer.clone()
-                            * (block_bit - AB::Expr::from_u32(expected_bit)),
+                        is_outer.clone() * (block_bit - AB::Expr::from_u32(expected_bit)),
                     );
                 }
             }
@@ -607,8 +600,8 @@ where
                     // express block_bits as a packed limb and equate to
                     // pv. We do that AFTER this byte loop instead.
                     let _ = (limb_index, bit_in_limb, pv_index); // see below
-                    // For now, just constrain that block_bit * 1 = block_bit
-                    // (no-op). Real binding happens in the limb loop below.
+                                                                 // For now, just constrain that block_bit * 1 = block_bit
+                                                                 // (no-op). Real binding happens in the limb loop below.
                     let _ = block_bit;
                 } else if byte_idx == MASTER_MSG_BYTE_LEN {
                     // 0x80 separator
@@ -657,8 +650,7 @@ where
         // bytes 33..37 = path_index (preprocessed BE bytes),
         // byte 37 = 0x80, bytes 38..112 = 0,
         // bytes 112..128 = NONMASTER_INNER_LENGTH_BITS BE.
-        let nonmaster_inner_selector =
-            (AB::Expr::ONE - is_master_step.clone()) * is_inner.clone();
+        let nonmaster_inner_selector = (AB::Expr::ONE - is_master_step.clone()) * is_inner.clone();
         for byte_idx in 0..NUM_BLOCK_BITS / 8 {
             for bit_in_byte in 0..8 {
                 let block_bit_idx = byte_idx * 8 + bit_in_byte;
@@ -666,9 +658,7 @@ where
 
                 if byte_idx == 0 {
                     // 0x00 prefix: all bits zero.
-                    builder.assert_zero(
-                        nonmaster_inner_selector.clone() * block_bit.clone(),
-                    );
+                    builder.assert_zero(nonmaster_inner_selector.clone() * block_bit.clone());
                 } else if byte_idx >= 1 && byte_idx < 1 + NUM_PRIV_BYTES {
                     // prev_priv byte. byte_idx in [1, 33). prev_priv
                     // byte k (k in 0..32) lives at byte-flat block byte
@@ -681,32 +671,14 @@ where
                     let carrier_byte_idx = byte_idx - 1;
                     let carrier_byte_flat = carrier_byte_idx * 8 + bit_in_byte;
                     let carrier_word_flat = byte_flat_to_word_flat(carrier_byte_flat);
-                    let carrier_bit: AB::Expr =
-                        prev_priv_carrier_local[carrier_word_flat].into();
-                    builder.assert_zero(
-                        nonmaster_inner_selector.clone() * (block_bit - carrier_bit),
-                    );
+                    let carrier_bit: AB::Expr = prev_priv_carrier_local[carrier_word_flat].into();
+                    builder
+                        .assert_zero(nonmaster_inner_selector.clone() * (block_bit - carrier_bit));
                 } else if byte_idx >= 33 && byte_idx < 37 {
-                    // path_index BE bytes. byte_idx in [33, 37) maps to
-                    // path_index_byte_be[0..3].
-                    let path_byte_offset = byte_idx - 33;
-                    let path_byte_expr = match path_byte_offset {
-                        0 => path_index_byte_be0.clone(),
-                        1 => path_index_byte_be1.clone(),
-                        2 => path_index_byte_be2.clone(),
-                        3 => path_index_byte_be3.clone(),
-                        _ => unreachable!(),
-                    };
-                    // path_byte_expr is the field-encoded byte; we want
-                    // its bit_in_byte position. That requires comparing
-                    // bit-by-bit, which is awkward when path_byte_expr
-                    // is a single field cell. Better: bind block_bits
-                    // for byte byte_idx to be a *bit decomposition* of
-                    // path_byte_expr — specifically, sum (2^j ·
-                    // bit_j) over the byte's 8 bits should equal the
-                    // path_byte field cell. We'll assert this as a
-                    // single per-byte equation outside the bit loop.
-                    let _ = path_byte_expr;
+                    // Path-index BE bytes are bound to the path-byte
+                    // sources (PVs for steps 1, 2; committed cells for
+                    // steps 3, 4) by single per-byte equations asserted
+                    // outside this bit loop.
                     let _ = block_bit;
                 } else if byte_idx == 37 {
                     let expected = if bit_in_byte == 7 { 1u32 } else { 0u32 };
@@ -715,9 +687,7 @@ where
                             * (block_bit - AB::Expr::from_u32(expected)),
                     );
                 } else if byte_idx < 112 {
-                    builder.assert_zero(
-                        nonmaster_inner_selector.clone() * block_bit.clone(),
-                    );
+                    builder.assert_zero(nonmaster_inner_selector.clone() * block_bit.clone());
                 } else {
                     let length_byte_offset = byte_idx - 112;
                     let shift_bits = 8 * (15 - length_byte_offset);
@@ -731,30 +701,53 @@ where
                 }
             }
         }
-        // Non-master inner path-index byte equality: for each of the 4
-        // index bytes, sum block_bits * 2^j = path_index_byte. Single
-        // equation per byte (degree 1 in block_bits cells × deg-0
-        // preprocessed selector).
-        for path_byte_offset in 0..4 {
-            let block_byte_idx = 33 + path_byte_offset;
+        // Non-master inner path-index byte equality. The 4 BE bytes at
+        // block offsets 33..37 must equal the path index for the
+        // current step. Steps 1 and 2 (`purpose'`, `coin_type'`)
+        // source their bytes from public values, gated by
+        // `is_step_{1,2}_inner`; steps 3 and 4 (`account'`, `change'`)
+        // source from the committed `account_change_byte_be` cells,
+        // gated by `is_step_{3,4}_inner`. Selectors are degree 1, so
+        // each constraint stays at degree 2.
+        let path_byte_block_offset = NONMASTER_MSG_BYTE_LEN - NUM_PATH_INDEX_BE_BYTES;
+        for path_byte_offset in 0..NUM_PATH_INDEX_BE_BYTES {
+            let block_byte_idx = path_byte_block_offset + path_byte_offset;
             let mut packed_byte: AB::Expr = AB::Expr::ZERO;
             for bit_in_byte in 0..8 {
                 let pow = AB::Expr::from_u32(1u32 << bit_in_byte);
-                let bit: AB::Expr =
-                    block_bits_local[block_byte_idx * 8 + bit_in_byte].into();
+                let bit: AB::Expr = block_bits_local[block_byte_idx * 8 + bit_in_byte].into();
                 packed_byte = packed_byte + pow * bit;
             }
-            let path_byte_expr = match path_byte_offset {
-                0 => path_index_byte_be0.clone(),
-                1 => path_index_byte_be1.clone(),
-                2 => path_index_byte_be2.clone(),
-                3 => path_index_byte_be3.clone(),
-                _ => unreachable!(),
-            };
+
+            let purpose_pv_byte: AB::Expr =
+                public_values_snapshot[PURPOSE_BE_PV_OFFSET + path_byte_offset].into();
+            builder.assert_zero(is_step_1_inner.clone() * (purpose_pv_byte - packed_byte.clone()));
+
+            let coin_type_pv_byte: AB::Expr =
+                public_values_snapshot[COIN_TYPE_BE_PV_OFFSET + path_byte_offset].into();
+            builder
+                .assert_zero(is_step_2_inner.clone() * (coin_type_pv_byte - packed_byte.clone()));
+
+            let committed_path_byte: AB::Expr = account_change_byte_be[path_byte_offset].into();
             builder.assert_zero(
-                nonmaster_inner_selector.clone() * (path_byte_expr - packed_byte),
+                is_step_3_inner.clone() * (committed_path_byte.clone() - packed_byte.clone()),
             );
+            builder.assert_zero(is_step_4_inner.clone() * (committed_path_byte - packed_byte));
         }
+
+        // Hardening on chain-const path indices (`purpose'`,
+        // `coin_type'`): SLIP-0010 for Ed25519 is hardened-only, so
+        // BE-byte 0 of those indices must have its high bit set. The
+        // top bit of the byte at block offset 33 is bit 7 of that byte
+        // in the LSB-first-within-byte block layout. Steps 3 and 4
+        // (`account'`, `change'`) are left unconstrained on hardening
+        // — the prover supplies whatever bytes are needed to reach
+        // the target address, which is itself bound via the trailing
+        // pipeline AIRs.
+        let hardening_bit_idx = path_byte_block_offset * 8 + 7;
+        let hardening_bit: AB::Expr = block_bits_local[hardening_bit_idx].into();
+        builder.assert_zero(is_step_1_inner.clone() * (hardening_bit.clone() - AB::Expr::ONE));
+        builder.assert_zero(is_step_2_inner.clone() * (hardening_bit - AB::Expr::ONE));
 
         // Transition constraints (key chain, h_in chain, carriers).
         // Scoped so when_trans's borrow on builder ends before the
@@ -766,42 +759,32 @@ where
             // (and is real), next.key_bits = local.key_bits.
             // (6) cross-step key chain: at outer→ipad_pre, next.key_bits
             // bytes [0,32) = local.h_out chain bytes; bytes [32,128) = 0.
-            let within_step_key_selector =
-                is_real_row.clone() * (AB::Expr::ONE - is_outer.clone());
-            let cross_step_key_selector =
-                is_outer.clone() * next_is_ipad_pre.clone();
+            let within_step_key_selector = is_real_row.clone() * (AB::Expr::ONE - is_outer.clone());
+            let cross_step_key_selector = is_outer.clone() * next_is_ipad_pre.clone();
             for bit_index in 0..NUM_KEY_BITS {
                 let local_bit: AB::Expr = key_bits_local[bit_index].into();
                 let next_bit: AB::Expr = key_bits_next[bit_index].into();
-                when_trans.assert_zero(
-                    within_step_key_selector.clone() * (next_bit.clone() - local_bit),
-                );
+                when_trans
+                    .assert_zero(within_step_key_selector.clone() * (next_bit.clone() - local_bit));
                 if bit_index < NUM_PRIV_BITS {
                     let chain_byte_idx = bit_index / 8 + NUM_PRIV_BYTES;
                     let bit_in_byte = bit_index % 8;
-                    let word_flat_pos =
-                        byte_flat_to_word_flat(chain_byte_idx * 8 + bit_in_byte);
+                    let word_flat_pos = byte_flat_to_word_flat(chain_byte_idx * 8 + bit_in_byte);
                     let word_idx = word_flat_pos / WORD_BITS;
                     let bit_in_word = word_flat_pos % WORD_BITS;
-                    let local_h_out_bit: AB::Expr =
-                        h_out_bits_local[word_idx][bit_in_word].into();
+                    let local_h_out_bit: AB::Expr = h_out_bits_local[word_idx][bit_in_word].into();
                     when_trans.assert_zero(
-                        cross_step_key_selector.clone()
-                            * (next_bit - local_h_out_bit),
+                        cross_step_key_selector.clone() * (next_bit - local_h_out_bit),
                     );
                 } else {
-                    when_trans.assert_zero(
-                        cross_step_key_selector.clone() * next_bit,
-                    );
+                    when_trans.assert_zero(cross_step_key_selector.clone() * next_bit);
                 }
             }
 
             // (7) within-step h_in chains: ipad_pre→inner and
             // opad_pre→outer pull next.h_in_packed = pack(local.h_out).
-            let chain_to_inner_selector =
-                is_ipad_pre.clone() * next_is_inner.clone();
-            let chain_to_outer_selector =
-                is_opad_pre.clone() * next_is_outer.clone();
+            let chain_to_inner_selector = is_ipad_pre.clone() * next_is_inner.clone();
+            let chain_to_outer_selector = is_opad_pre.clone() * next_is_outer.clone();
             for word_index in 0..STATE_WORDS {
                 for limb_index in 0..U64_LIMBS {
                     let mut packed: AB::Expr = AB::Expr::ZERO;
@@ -812,15 +795,11 @@ where
                             .into();
                         packed = packed + pow * bit;
                     }
-                    let next_h_in: AB::Expr =
-                        h_in_packed_next[word_index][limb_index].into();
+                    let next_h_in: AB::Expr = h_in_packed_next[word_index][limb_index].into();
                     when_trans.assert_zero(
-                        chain_to_inner_selector.clone()
-                            * (next_h_in.clone() - packed.clone()),
+                        chain_to_inner_selector.clone() * (next_h_in.clone() - packed.clone()),
                     );
-                    when_trans.assert_zero(
-                        chain_to_outer_selector.clone() * (next_h_in - packed),
-                    );
+                    when_trans.assert_zero(chain_to_outer_selector.clone() * (next_h_in - packed));
                 }
             }
 
@@ -831,42 +810,33 @@ where
             for word_index in 0..STATE_WORDS {
                 for bit_in_word in 0..WORD_BITS {
                     let word_flat_idx = word_index * WORD_BITS + bit_in_word;
-                    let local_h_out: AB::Expr =
-                        h_out_bits_local[word_index][bit_in_word].into();
-                    let local_carrier: AB::Expr =
-                        inner_h_out_carrier_local[word_flat_idx].into();
-                    let next_carrier: AB::Expr =
-                        inner_h_out_carrier_next[word_flat_idx].into();
+                    let local_h_out: AB::Expr = h_out_bits_local[word_index][bit_in_word].into();
+                    let local_carrier: AB::Expr = inner_h_out_carrier_local[word_flat_idx].into();
+                    let next_carrier: AB::Expr = inner_h_out_carrier_next[word_flat_idx].into();
                     when_trans.assert_zero(
                         snapshot_selector.clone() * (next_carrier.clone() - local_h_out),
                     );
-                    when_trans.assert_zero(
-                        forward_selector.clone() * (next_carrier - local_carrier),
-                    );
+                    when_trans
+                        .assert_zero(forward_selector.clone() * (next_carrier - local_carrier));
                 }
             }
 
             // (10) prev_priv_carrier: snapshot at outer→ipad_pre (= priv
             // bytes from local h_out's first 4 words), forward at
             // ipad_pre→inner.
-            let priv_snapshot_selector =
-                is_outer.clone() * next_is_ipad_pre.clone();
-            let priv_forward_selector =
-                is_ipad_pre.clone() * next_is_inner.clone();
+            let priv_snapshot_selector = is_outer.clone() * next_is_ipad_pre.clone();
+            let priv_forward_selector = is_ipad_pre.clone() * next_is_inner.clone();
             for bit_index in 0..NUM_PREV_PRIV_CARRIER_BITS {
                 let word_idx = bit_index / WORD_BITS;
                 let bit_in_word = bit_index % WORD_BITS;
-                let local_h_out_bit: AB::Expr =
-                    h_out_bits_local[word_idx][bit_in_word].into();
+                let local_h_out_bit: AB::Expr = h_out_bits_local[word_idx][bit_in_word].into();
                 let local_carrier: AB::Expr = prev_priv_carrier_local[bit_index].into();
                 let next_carrier: AB::Expr = prev_priv_carrier_next[bit_index].into();
                 when_trans.assert_zero(
-                    priv_snapshot_selector.clone()
-                        * (next_carrier.clone() - local_h_out_bit),
+                    priv_snapshot_selector.clone() * (next_carrier.clone() - local_h_out_bit),
                 );
-                when_trans.assert_zero(
-                    priv_forward_selector.clone() * (next_carrier - local_carrier),
-                );
+                when_trans
+                    .assert_zero(priv_forward_selector.clone() * (next_carrier - local_carrier));
             }
         }
     }
@@ -909,12 +879,10 @@ impl<F: Field> LookupAir<F> for Slip10HmacAir {
                 let byte_in_word = 7 - bit_in_word / 8;
                 let byte_idx = word_index * 8 + byte_in_word;
                 let bit_in_byte = bit_in_word % 8;
-                block_bits_word_flat
-                    .push(main_local.block_bits[byte_idx * 8 + bit_in_byte].into());
+                block_bits_word_flat.push(main_local.block_bits[byte_idx * 8 + bit_in_byte].into());
             }
         }
-        let mut h_out_bits_exprs: Vec<SymbolicExpression<F>> =
-            Vec::with_capacity(H_OUT_BIT_COUNT);
+        let mut h_out_bits_exprs: Vec<SymbolicExpression<F>> = Vec::with_capacity(H_OUT_BIT_COUNT);
         for word_index in 0..STATE_WORDS {
             for bit_in_word in 0..WORD_BITS {
                 h_out_bits_exprs.push(main_local.h_out_bits[word_index][bit_in_word].into());
@@ -933,16 +901,13 @@ impl<F: Field> LookupAir<F> for Slip10HmacAir {
         ));
 
         // (14) slip10_priv_outputs Send on the last real outer row only.
-        let mut priv_bits_tuple: Vec<SymbolicExpression<F>> =
-            Vec::with_capacity(NUM_PRIV_BITS);
+        let mut priv_bits_tuple: Vec<SymbolicExpression<F>> = Vec::with_capacity(NUM_PRIV_BITS);
         for word_index in 0..(NUM_PRIV_BITS / WORD_BITS) {
             for bit_in_word in 0..WORD_BITS {
-                priv_bits_tuple
-                    .push(main_local.h_out_bits[word_index][bit_in_word].into());
+                priv_bits_tuple.push(main_local.h_out_bits[word_index][bit_in_word].into());
             }
         }
-        let priv_mult: SymbolicExpression<F> =
-            preprocessed_local.is_last_real_outer.into();
+        let priv_mult: SymbolicExpression<F> = preprocessed_local.is_last_real_outer.into();
         let priv_inputs = [(priv_bits_tuple, priv_mult, Direction::Send)];
         lookups.push(LookupAir::register_lookup(
             self,
@@ -990,8 +955,8 @@ pub fn generate_slip10_hmac_trace<F: PrimeField64>(
         let key_padded = &step_keys[step_idx];
         let input = &inputs[row_index];
 
-        let row_slice = &mut values[row_index * NUM_SLIP10_HMAC_COLS
-            ..(row_index + 1) * NUM_SLIP10_HMAC_COLS];
+        let row_slice =
+            &mut values[row_index * NUM_SLIP10_HMAC_COLS..(row_index + 1) * NUM_SLIP10_HMAC_COLS];
         let cols: &mut Slip10HmacCols<F> = row_slice.borrow_mut();
 
         // key_bits: byte-flat from key_padded.
@@ -1023,9 +988,7 @@ pub fn generate_slip10_hmac_trace<F: PrimeField64>(
         // h_out_bits: word-flat (matches Sha512Cols::h_out).
         for word_index in 0..STATE_WORDS {
             let mut word_bytes = [0u8; 8];
-            word_bytes.copy_from_slice(
-                &input.h_out_bytes[word_index * 8..(word_index + 1) * 8],
-            );
+            word_bytes.copy_from_slice(&input.h_out_bytes[word_index * 8..(word_index + 1) * 8]);
             let word_value = u64::from_be_bytes(word_bytes);
             for bit_in_word in 0..WORD_BITS {
                 let bit_value = ((word_value >> bit_in_word) & 1) as u64;
@@ -1039,9 +1002,8 @@ pub fn generate_slip10_hmac_trace<F: PrimeField64>(
             // inner row: snapshot h_out_bits (word-flat)
             for word_index in 0..STATE_WORDS {
                 let mut word_bytes = [0u8; 8];
-                word_bytes.copy_from_slice(
-                    &input.h_out_bytes[word_index * 8..(word_index + 1) * 8],
-                );
+                word_bytes
+                    .copy_from_slice(&input.h_out_bytes[word_index * 8..(word_index + 1) * 8]);
                 let word_value = u64::from_be_bytes(word_bytes);
                 for bit_in_word in 0..WORD_BITS {
                     inner_h_out_carrier_bits[word_index * WORD_BITS + bit_in_word] =
@@ -1055,6 +1017,18 @@ pub fn generate_slip10_hmac_trace<F: PrimeField64>(
         for bit_idx in 0..NUM_INNER_H_OUT_CARRIER_BITS {
             cols.inner_h_out_carrier_bits[bit_idx] =
                 F::from_u64(inner_h_out_carrier_bits[bit_idx] as u64);
+        }
+
+        // account_change_byte_be: only meaningful on step 3 and step 4
+        // inner rows, where the constraint binds these committed cells
+        // to the block's path-index BE bytes. Source from the
+        // already-constructed msg block at offsets 33..37.
+        let path_byte_block_offset = NONMASTER_MSG_BYTE_LEN - NUM_PATH_INDEX_BE_BYTES;
+        if role == 1 && (step_idx == 3 || step_idx == 4) {
+            for byte_offset in 0..NUM_PATH_INDEX_BE_BYTES {
+                cols.account_change_byte_be[byte_offset] =
+                    F::from_u32(input.block_bytes[path_byte_block_offset + byte_offset] as u32);
+            }
         }
 
         // prev_step_priv_carrier_bits: snapshot at outer→ipad_pre
@@ -1072,9 +1046,8 @@ pub fn generate_slip10_hmac_trace<F: PrimeField64>(
             // prev_priv_carrier for the NEXT step's rows.
             for word_index in 0..(NUM_PREV_PRIV_CARRIER_BITS / WORD_BITS) {
                 let mut word_bytes = [0u8; 8];
-                word_bytes.copy_from_slice(
-                    &input.h_out_bytes[word_index * 8..(word_index + 1) * 8],
-                );
+                word_bytes
+                    .copy_from_slice(&input.h_out_bytes[word_index * 8..(word_index + 1) * 8]);
                 let word_value = u64::from_be_bytes(word_bytes);
                 for bit_in_word in 0..WORD_BITS {
                     prev_priv_carrier_bits[word_index * WORD_BITS + bit_in_word] =
@@ -1095,11 +1068,21 @@ pub fn generate_slip10_hmac_trace<F: PrimeField64>(
     RowMajorMatrix::new(values, NUM_SLIP10_HMAC_COLS)
 }
 
-/// Build the public-value vector that callers must pass to
-/// `verify_batch` for this AIR's instance: 32 cells of `seed_packed`
-/// (16-bit limbs low-first per word), the cross-AIR PV input from
-/// `Pbkdf2Air`.
-pub fn public_values_from_seed_packed<F: PrimeField64>(seed_packed: &[F]) -> Vec<F> {
-    assert_eq!(seed_packed.len(), NUM_PUBLIC_VALUES);
-    seed_packed.to_vec()
+/// Build the public-value vector callers must pass to `verify_batch`
+/// for this AIR's instance: `seed_packed` (16-bit limbs, low-first
+/// per word) cross-AIR PV from `Pbkdf2Air`, followed by `purpose'`
+/// and `coin_type'` each as 4 big-endian byte cells. The seed slot
+/// feeds the master-step inner-block construction; the path-index
+/// slots bind steps 1 and 2's HMAC msg path-index bytes.
+pub fn public_values_for_instance<F: PrimeField64>(
+    seed_packed: &[F],
+    purpose_be_bytes: &[F; NUM_PATH_INDEX_BE_BYTES],
+    coin_type_be_bytes: &[F; NUM_PATH_INDEX_BE_BYTES],
+) -> Vec<F> {
+    assert_eq!(seed_packed.len(), NUM_SEED_PACKED_PV_CELLS);
+    let mut pv = Vec::with_capacity(NUM_PUBLIC_VALUES);
+    pv.extend_from_slice(seed_packed);
+    pv.extend_from_slice(purpose_be_bytes);
+    pv.extend_from_slice(coin_type_be_bytes);
+    pv
 }
