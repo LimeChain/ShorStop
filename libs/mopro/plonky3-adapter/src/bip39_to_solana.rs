@@ -46,8 +46,9 @@ use crate::hmac_air::pbkdf2_hmac::{
     BIP39_DEFAULT_ITERATIONS,
 };
 use crate::hmac_air::slip10_hmac::{
-    generate_slip10_hmac_trace, Slip10CompressionInput, Slip10HmacAir, NUM_REAL_SLIP10_ROWS,
-    SLIP10_TRACE_HEIGHT,
+    generate_slip10_hmac_trace, public_values_for_instance as slip10_hmac_pv,
+    Slip10CompressionInput, Slip10HmacAir, NONMASTER_MSG_BYTE_LEN, NUM_PATH_INDEX_BE_BYTES,
+    NUM_REAL_SLIP10_ROWS, SLIP10_TRACE_HEIGHT,
 };
 use crate::pbkdf2_air::air::Pbkdf2Air;
 use crate::pbkdf2_air::generation::generate_pbkdf2_air_witness;
@@ -67,12 +68,42 @@ const KEYSCHED_SHA_COMPRESSIONS: usize = 2;
 const SLIP10_SHA_COMPRESSIONS: usize = NUM_REAL_SLIP10_ROWS;
 
 const ED25519_SEED_KEY: &[u8] = b"ed25519 seed";
-const SOLANA_PATH_INDICES: [u32; 4] = [
-    0x80000000 + 44,
-    0x80000000 + 501,
-    0x80000000,
-    0x80000000,
-];
+
+/// SLIP-0010 hardening bit (`| 0x80000000`). Every BIP-44 / SLIP-0010
+/// path index for Ed25519 must have this bit set.
+const HARDENED_BIT: u32 = 0x8000_0000;
+
+/// BIP-44 `purpose'` index, the leading SLIP-0010 derivation step.
+const BIP44_PURPOSE: u32 = HARDENED_BIT | 44;
+
+/// BIP-44 `coin_type'` index for Solana. This wrapper is Solana-
+/// specific; a sibling wrapper for another chain would pick a
+/// different value (e.g. `60` for Ethereum) and a different curve.
+const SOLANA_COIN_TYPE: u32 = HARDENED_BIT | 501;
+
+/// Assemble the 4-step path indices for a Solana derivation. The
+/// caller supplies the unhardened account / change numbers; this
+/// function applies the SLIP-0010 hardening bit.
+const fn solana_path_indices(account_index: u32, change_index: u32) -> [u32; 4] {
+    [
+        BIP44_PURPOSE,
+        SOLANA_COIN_TYPE,
+        HARDENED_BIT | account_index,
+        HARDENED_BIT | change_index,
+    ]
+}
+
+/// Encode a 32-bit path index as 4 big-endian byte cells in the
+/// configured field. Used to build Slip10HmacAir's public-value slots
+/// for `purpose'` and `coin_type'`.
+fn path_index_to_be_byte_pv(index: u32) -> [Val; NUM_PATH_INDEX_BE_BYTES] {
+    let be_bytes = index.to_be_bytes();
+    let mut out = [Val::ZERO; NUM_PATH_INDEX_BE_BYTES];
+    for (slot, byte) in out.iter_mut().zip(be_bytes.iter()) {
+        *slot = Val::from_u32(*byte as u32);
+    }
+    out
+}
 
 const fn ext_log_for(real_height: usize) -> usize {
     let mut log = 0;
@@ -387,6 +418,7 @@ fn slip10_build_step(key: &[u8], msg: &[u8]) -> [Slip10CompressionInput; 4] {
 
 fn build_slip10_chain(
     seed: &[u8; 64],
+    path_indices: [u32; 4],
 ) -> ([Slip10CompressionInput; NUM_REAL_SLIP10_ROWS], [[u8; 128]; 5]) {
     let mut step_keys: [[u8; 128]; 5] = [[0u8; 128]; 5];
     step_keys[0][..ED25519_SEED_KEY.len()].copy_from_slice(ED25519_SEED_KEY);
@@ -395,11 +427,11 @@ fn build_slip10_chain(
     let mut all: Vec<Slip10CompressionInput> = master.to_vec();
     let mut current_output = master[3].h_out_bytes;
 
-    for (path_step_idx, &index_be_value) in SOLANA_PATH_INDICES.iter().enumerate() {
+    for (path_step_idx, &index_be_value) in path_indices.iter().enumerate() {
         let prev_chain: [u8; 32] = current_output[32..64].try_into().unwrap();
         let prev_priv: [u8; 32] = current_output[0..32].try_into().unwrap();
         step_keys[path_step_idx + 1][..32].copy_from_slice(&prev_chain);
-        let mut step_msg = Vec::with_capacity(37);
+        let mut step_msg = Vec::with_capacity(NONMASTER_MSG_BYTE_LEN);
         step_msg.push(0x00);
         step_msg.extend_from_slice(&prev_priv);
         step_msg.extend_from_slice(&index_be_value.to_be_bytes());
@@ -445,11 +477,15 @@ pub fn prove(
     mnemonic_bytes: &[u8],
     pq_destination_address: &[u8; 32],
     recent_blockhash: &[u8; 32],
+    account_index: u32,
+    change_index: u32,
 ) -> Result<Vec<u8>, Plonky3Error> {
     prove_with_iterations(
         mnemonic_bytes,
         pq_destination_address,
         recent_blockhash,
+        account_index,
+        change_index,
         BIP39_DEFAULT_ITERATIONS,
     )
 }
@@ -458,10 +494,17 @@ pub fn prove(
 /// count so tests can run the full chain at a small `c` (e.g. 1) in
 /// ~1 s. **Production callers must use [`prove`]** with the hard-
 /// coded BIP-39 `c = 2048`.
+///
+/// `account_index` and `change_index` are raw u32s; this wrapper
+/// applies SLIP-0010 hardening (`| 0x80000000`) internally before
+/// feeding them into the derivation. Pass `0, 0` to recover the
+/// default Solana wallet account at `m/44'/501'/0'/0'`.
 pub fn prove_with_iterations(
     mnemonic_bytes: &[u8],
     pq_destination_address: &[u8; 32],
     recent_blockhash: &[u8; 32],
+    account_index: u32,
+    change_index: u32,
     num_iterations: usize,
 ) -> Result<Vec<u8>, Plonky3Error> {
     if mnemonic_bytes.len() > 128 {
@@ -522,8 +565,8 @@ pub fn prove_with_iterations(
         seed_bytes[word_index * 8..(word_index + 1) * 8].copy_from_slice(&bytes);
     }
 
-    // SLIP-0010 chain along m/44'/501'/0'/0'.
-    let (slip10_chain, slip10_step_keys) = build_slip10_chain(&seed_bytes);
+    let path_indices = solana_path_indices(account_index, change_index);
+    let (slip10_chain, slip10_step_keys) = build_slip10_chain(&seed_bytes, path_indices);
     let slip10_trace = generate_slip10_hmac_trace::<Val>(slip10_chain, slip10_step_keys);
 
     let last_priv: [u8; 32] = slip10_chain[NUM_REAL_SLIP10_ROWS - 1].h_out_bytes[0..32]
@@ -628,6 +671,18 @@ pub fn prove_with_iterations(
     //     scalar_packed slot (offset 64..96).
     //   `solana_address` (= Ed25519 y_A) is consumed by Ed25519Air (as
     //     part of its PV) AND Bip39ToSolanaAir (full PV).
+    //   Slip10Hmac also receives `purpose'` and `coin_type'` as
+    //   2 × 4 BE byte cells appended after `seed_packed`; the AIR
+    //   binds steps 1 and 2's path-index bytes to those PV cells
+    //   (replacing the previously hardcoded preprocessed constants).
+    let purpose_be_pv = path_index_to_be_byte_pv(path_indices[0]);
+    let coin_type_be_pv = path_index_to_be_byte_pv(path_indices[1]);
+    let slip10_hmac_public_values = slip10_hmac_pv(
+        &pbkdf2_orchestrator.seed_packed,
+        &purpose_be_pv,
+        &coin_type_be_pv,
+    );
+
     let public_values_per_instance = [
         Vec::<Val>::new(),                                  // SHA-512 PBKDF2 sender
         Vec::<Val>::new(),                                  // SHA-512 keysched sender
@@ -635,7 +690,7 @@ pub fn prove_with_iterations(
         keysched_pv.clone(),                                // HmacKeysched
         pbkdf2.public_values.clone(),                       // Pbkdf2Hmac
         pbkdf2_orchestrator.seed_packed.clone(),            // Pbkdf2 orchestrator
-        pbkdf2_orchestrator.seed_packed.clone(),            // Slip10Hmac (seed input)
+        slip10_hmac_public_values,                          // Slip10Hmac (seed + purpose')
         slip10_air_witness.priv_packed.clone(),             // Slip10 priv-extractor
         ed25519_inputs.ed25519_public_values.clone(),       // Ed25519
         Vec::<Val>::new(),                                  // RangeCheckU16
@@ -797,14 +852,19 @@ pub fn verify(artifact_bytes: &[u8]) -> Result<([u8; 32], [u8; 32], [u8; 32]), P
     let ed25519_pv = from_u32(&artifact.ed25519_pv);
     let bip39_to_solana_pv = from_u32(&artifact.bip39_to_solana_pv);
 
+    let purpose_be_pv = path_index_to_be_byte_pv(BIP44_PURPOSE);
+    let coin_type_be_pv = path_index_to_be_byte_pv(SOLANA_COIN_TYPE);
+    let slip10_hmac_public_values =
+        slip10_hmac_pv(&seed_pv, &purpose_be_pv, &coin_type_be_pv);
+
     let public_values = vec![
         Vec::<Val>::new(),
         Vec::<Val>::new(),
         Vec::<Val>::new(),
         keysched_pv,
         pbkdf2_pv,
-        seed_pv.clone(),
         seed_pv,
+        slip10_hmac_public_values,
         priv_pv,
         ed25519_pv,
         Vec::<Val>::new(),
@@ -859,13 +919,14 @@ mod tests {
     /// seconds). The constraint shape is identical to the production
     /// `c = 2048` instance; only the trace heights for PBKDF2 +
     /// SHA-512 PBKDF2 sender shrink. Validates that the canonical
-    /// `prove` / `verify` API works end-to-end.
+    /// `prove` / `verify` API works end-to-end for the default
+    /// `m/44'/501'/0'/0'` account.
     #[test]
     fn prove_verify_round_trip_short_mnemonic() {
         let mnemonic: &[u8] = b"abc-test-mnemonic";
         let pq_dest = [0x11; 32];
         let blockhash = [0x22; 32];
-        let artifact_bytes = prove_with_iterations(mnemonic, &pq_dest, &blockhash, 1)
+        let artifact_bytes = prove_with_iterations(mnemonic, &pq_dest, &blockhash, 0, 0, 1)
             .expect("prove must succeed for short mnemonic");
         let (address, proven_pq_dest, proven_blockhash) = verify(&artifact_bytes)
             .expect("verify of an honest prover-produced artifact must succeed");
@@ -879,11 +940,42 @@ mod tests {
         assert_eq!(proven_blockhash, blockhash);
     }
 
+    /// Same round-trip as `prove_verify_round_trip_short_mnemonic`, but
+    /// derives a non-default account / change pair (`m/44'/501'/5'/2'`).
+    /// Confirms the path-index plumbing actually varies the proven
+    /// address and that committed `account'` / `change'` bytes reach
+    /// the verifier intact.
+    #[test]
+    fn prove_verify_round_trip_non_default_account_change() {
+        let mnemonic: &[u8] = b"abc-test-mnemonic";
+        let pq_dest = [0x11; 32];
+        let blockhash = [0x22; 32];
+
+        let default_artifact =
+            prove_with_iterations(mnemonic, &pq_dest, &blockhash, 0, 0, 1)
+                .expect("prove must succeed for default account");
+        let (default_address, _, _) = verify(&default_artifact)
+            .expect("verify default-account artifact must succeed");
+
+        let varied_artifact =
+            prove_with_iterations(mnemonic, &pq_dest, &blockhash, 5, 2, 1)
+                .expect("prove must succeed for account=5 change=2");
+        let (varied_address, proven_pq_dest, proven_blockhash) = verify(&varied_artifact)
+            .expect("verify non-default-account artifact must succeed");
+
+        assert_eq!(proven_pq_dest, pq_dest);
+        assert_eq!(proven_blockhash, blockhash);
+        assert_ne!(
+            default_address, varied_address,
+            "different (account', change') must derive a different address"
+        );
+    }
+
     /// Tampering with the proof bytes must cause `verify` to fail.
     #[test]
     fn verify_rejects_corrupted_proof_bytes() {
         let mnemonic: &[u8] = b"tamper-test-mnemonic";
-        let artifact_bytes = prove_with_iterations(mnemonic, &[0; 32], &[0; 32], 1)
+        let artifact_bytes = prove_with_iterations(mnemonic, &[0; 32], &[0; 32], 0, 0, 1)
             .expect("prove must succeed");
 
         // Postcard-decode, flip a byte in the inner proof, re-encode.

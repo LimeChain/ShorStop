@@ -260,6 +260,8 @@ fn bip39_to_solana_split_prove() {
         BIP39_TO_SOLANA_BENCH_MNEMONIC,
         &[0u8; 32],
         &[0u8; 32],
+        0,
+        0,
     )
     .expect("prove must succeed");
     write_proof_artifact(BIP39_TO_SOLANA_BENCH_NAME, &artifact_bytes);
