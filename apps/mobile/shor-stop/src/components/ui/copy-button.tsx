@@ -1,9 +1,11 @@
 import * as Clipboard from 'expo-clipboard';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 
 import { Icon } from './icon';
+
+const COPIED_FEEDBACK_MS = 1500;
 
 interface CopyButtonProps {
   value: string;
@@ -12,11 +14,19 @@ interface CopyButtonProps {
 
 export function CopyButton({ value, size = 18 }: CopyButtonProps) {
   const [copied, setCopied] = useState(false);
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timeoutRef.current !== null) clearTimeout(timeoutRef.current);
+    };
+  }, []);
 
   const handleCopy = useCallback(async () => {
     await Clipboard.setStringAsync(value);
     setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
+    if (timeoutRef.current !== null) clearTimeout(timeoutRef.current);
+    timeoutRef.current = setTimeout(() => setCopied(false), COPIED_FEEDBACK_MS);
   }, [value]);
 
   return (
