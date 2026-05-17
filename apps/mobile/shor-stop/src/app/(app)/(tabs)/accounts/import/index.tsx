@@ -13,6 +13,7 @@ import { Icon } from '@/components/ui/icon';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { SectionLabel } from '@/components/ui/text';
 import { Spinner } from '@/components/ui/spinner';
+import { PIN_LENGTH } from '@/constants/pin';
 import { MAX_DERIVATION_SCAN_INDEX } from '@/constants/storage-keys';
 import type { Chain } from '@/constants/types';
 import { useAccounts } from '@/context/accounts-context';
@@ -25,8 +26,6 @@ import {
 import { SecureString } from '@/security/secure-string';
 import { InvalidPinError, unlockMekWithPinString } from '@/security/unlock-mek';
 import { storeMnemonic } from '@/security/wallet-vault';
-
-const PIN_LENGTH = 6;
 
 const CHAIN_OPTIONS = [
   { value: 'solana' as const, label: 'Solana' },

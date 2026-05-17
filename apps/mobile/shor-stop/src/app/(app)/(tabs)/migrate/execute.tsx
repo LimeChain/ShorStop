@@ -9,6 +9,7 @@ import Auth from '@/components/ui/auth';
 import Button from '@/components/ui/button';
 import { ExternalLink } from '@/components/external-link';
 import { Icon } from '@/components/ui/icon';
+import { PIN_LENGTH } from '@/constants/pin';
 import { useHistory } from '@/context/history-context';
 import { useMigration } from '@/context/migration-context';
 import { useProofs } from '@/context/proofs-context';
@@ -90,7 +91,7 @@ export default function ExecuteScreen() {
   }, [capability, phase, submitTransaction]);
 
   useEffect(() => {
-    if (pin.length !== 6) return;
+    if (pin.length !== PIN_LENGTH) return;
     import('@/hooks/use-pin').then(({ verifyPin }) => {
       verifyPin(pin).then(valid => {
         if (valid) {
@@ -109,7 +110,7 @@ export default function ExecuteScreen() {
         title="VERIFY IDENTITY"
         pin={pin}
         onPinChange={setPin}
-        pinLength={6}
+        pinLength={PIN_LENGTH}
         message={
           errorMsg ? <Text style={styles.pinError}>{errorMsg}</Text> : undefined
         }

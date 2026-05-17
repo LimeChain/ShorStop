@@ -12,6 +12,7 @@ import { CopyButton } from '@/components/ui/copy-button';
 import { Icon } from '@/components/ui/icon';
 import { SectionLabel } from '@/components/ui/text';
 import { Spinner } from '@/components/ui/spinner';
+import { PIN_LENGTH } from '@/constants/pin';
 import { useAccounts } from '@/context/accounts-context';
 import { useHistory } from '@/context/history-context';
 import { InvalidPinError, unlockMekWithPinString } from '@/security/unlock-mek';
@@ -25,8 +26,6 @@ type Phase =
   | { kind: 'unlocking'; pin: string; error?: string; busy: boolean }
   | { kind: 'generating' }
   | { kind: 'complete' };
-
-const PIN_LENGTH = 6;
 
 export default function GenerateScreen() {
   const { publicKey, setPublicKey, clear } = useGenerate();

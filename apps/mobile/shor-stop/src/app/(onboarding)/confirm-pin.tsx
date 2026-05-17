@@ -5,10 +5,9 @@ import { Text, View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 
 import Auth from '@/components/ui/auth';
+import { PIN_LENGTH } from '@/constants/pin';
 import { createPin } from '@/hooks/use-pin';
 import { useOnboarding } from './_layout';
-
-const PIN_LENGTH = 6;
 
 export default function ConfirmPin() {
   const { pin: chosenPin } = useOnboarding();
