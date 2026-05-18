@@ -33,6 +33,7 @@ use p3_matrix::Matrix;
 use serde::{Deserialize, Serialize};
 
 use crate::bip39_to_solana_air::air::Bip39ToSolanaAir;
+use crate::bip39_to_solana_air::columns::NUM_SOLANA_ADDRESS_BYTES;
 use crate::bip39_to_solana_air::generation::generate_bip39_to_solana_witness;
 use crate::ed25519_air::air::Ed25519Air;
 use crate::ed25519_air::constants::NUM_ROWS_PER_SCALAR_MUL;
@@ -119,11 +120,26 @@ const fn ext_log_for(real_height: usize) -> usize {
 /// encoded for the on-disk / on-wire form. Carries:
 ///
 ///   - `BatchProof` itself,
-///   - all per-instance public-value vectors (verifier needs them
-///     verbatim — they're not in the proof),
+///   - the **non-redundant** per-instance public-value vectors,
 ///   - the preprocessed commitment (salted by hiding MMCS at
 ///     prover-side commit time; can't be reproduced by the verifier
 ///     without this hint).
+///
+/// Several cross-AIR PV bindings are enforced by the verifier
+/// **reconstructing** one slot's PV from another slot's stored PV
+/// (rather than trusting two prover-supplied copies to match). The
+/// fields below are the unique slots; redundant ones are derived in
+/// `verify()`:
+///
+///   - `keysched_pv` is also passed to `Pbkdf2HmacAir`'s slot.
+///   - `ed25519_pv[SCALAR_PACKED_OFFSET..+32]` is also passed to
+///     `Slip10Air`'s slot.
+///   - `ed25519_pv[PUBLIC_INPUT_Y_OFFSET..+32]` is also passed as the
+///     `solana_address` portion of `Bip39ToSolanaAir`'s PV.
+///
+/// Without this reconstruction the artifact would carry independent
+/// copies of those values and the verifier would have no way to pin
+/// them equal, breaking the mnemonic-to-address soundness chain.
 ///
 /// Internal layout subject to change; treat the postcard bytes as opaque.
 #[derive(Serialize, Deserialize)]
@@ -133,15 +149,32 @@ pub struct Bip39ToSolanaArtifact {
     /// [`prove_with_iterations`]. The verifier needs this to
     /// reconstruct the AIR slice with matching trace heights.
     num_iterations: u32,
+    /// `[ipad_state_packed (32) || opad_state_packed (32)]`. Shared
+    /// by `HmacKeyschedAir` (output) and `Pbkdf2HmacAir` (input) —
+    /// the verifier passes this same vector to both AIR slots so the
+    /// two PV vectors are pinned to identical field elements.
     keysched_pv: Vec<u32>,
-    pbkdf2_pv: Vec<u32>,
+    /// `seed_packed` (32 cells). Shared by `Pbkdf2Air` (output) and
+    /// the master-inner block of `Slip10HmacAir` (input).
     seed_packed_pv: Vec<u32>,
-    priv_packed_pv: Vec<u32>,
+    /// `[x_A (32) || y_A (32) || scalar_packed (32)]`. The
+    /// `scalar_packed` slot is also used as `Slip10Air`'s PV; the
+    /// `y_A` slot is also used as the `solana_address` portion of
+    /// `Bip39ToSolanaAir`'s PV.
     ed25519_pv: Vec<u32>,
-    bip39_to_solana_pv: Vec<u32>,
+    /// The non-redundant 64 bytes of `Bip39ToSolanaAir`'s PV:
+    /// `[pq_destination (32) || recent_blockhash (32)]`. The
+    /// `solana_address` portion is derived from
+    /// `ed25519_pv[PUBLIC_INPUT_Y_OFFSET..+32]` at verify time.
+    pq_destination_and_blockhash_pv: Vec<u32>,
     preprocessed_commitment: Vec<u8>,
     proof_bytes: Vec<u8>,
 }
+
+/// Number of cells in the `pq_destination_and_blockhash_pv` artifact
+/// field: 32 bytes of PQ destination address + 32 bytes of recent
+/// blockhash.
+const PQ_DEST_AND_BLOCKHASH_PV_LEN: usize = 64;
 
 /// Enum wrapping the 10 AIRs used by the chain. Required for
 /// `prove_batch` (homogeneous slice). Each variant delegates every
@@ -663,18 +696,25 @@ pub fn prove_with_iterations(
         &bip39_to_solana_witness.trace,
     ];
 
-    // Cross-AIR PV bindings via shared vectors:
-    //   `keysched_pv` is consumed by HmacKeyschedAir (as output) AND
-    //     Pbkdf2HmacAir (as ipad/opad input).
-    //   `seed_packed` is consumed by Pbkdf2Air (output) AND Slip10HmacAir (input).
-    //   `priv_packed` is consumed by Slip10Air (output) AND Ed25519Air's
-    //     scalar_packed slot (offset 64..96).
-    //   `solana_address` (= Ed25519 y_A) is consumed by Ed25519Air (as
-    //     part of its PV) AND Bip39ToSolanaAir (full PV).
-    //   Slip10Hmac also receives `purpose'` and `coin_type'` as
-    //   2 × 4 BE byte cells appended after `seed_packed`; the AIR
-    //   binds steps 1 and 2's path-index bytes to those PV cells
-    //   (replacing the previously hardcoded preprocessed constants).
+    // Cross-AIR PV bindings via SHARED Vec elements (the verifier
+    // mirrors this construction so each shared value lives in exactly
+    // one artifact field and is fed to every AIR that needs it):
+    //
+    //   `keysched_pv` → HmacKeyschedAir (output) AND Pbkdf2HmacAir (input)
+    //     — Critical #1 fix. Pbkdf2's PV slot at index 4 receives the
+    //     same Vec as Keysched's at index 3, NOT an independently-built
+    //     `pbkdf2.public_values`.
+    //   `seed_packed` → Pbkdf2Air (output) AND Slip10HmacAir (input)
+    //     — pre-existing shared-Vec binding (already correct).
+    //   `ed25519_pv[SCALAR_PACKED_OFFSET..+32]` → Ed25519Air's
+    //     scalar_packed slot AND Slip10Air's PV (the clamped scalar) —
+    //     Critical #2 fix. Slip10Air now emits the clamped scalar
+    //     (clamping done in-circuit; see slip10_air/air.rs); the same
+    //     32 cells reach both AIRs.
+    //   `ed25519_pv[PUBLIC_INPUT_Y_OFFSET..+32]` → Ed25519Air's y_A
+    //     slot AND Bip39ToSolanaAir's solana_address slot — Critical
+    //     #3 fix. The solana_address portion is taken from Ed25519's
+    //     PV rather than re-supplied as an independent value.
     let purpose_be_pv = path_index_to_be_byte_pv(path_indices[0]);
     let coin_type_be_pv = path_index_to_be_byte_pv(path_indices[1]);
     let slip10_hmac_public_values = slip10_hmac_pv(
@@ -683,17 +723,26 @@ pub fn prove_with_iterations(
         &coin_type_be_pv,
     );
 
+    let scalar_packed_slot: Vec<Val> = ed25519_inputs.ed25519_public_values
+        [crate::ed25519_air::air::SCALAR_PACKED_OFFSET
+            ..crate::ed25519_air::air::SCALAR_PACKED_OFFSET + 32]
+        .to_vec();
+    debug_assert_eq!(
+        scalar_packed_slot, slip10_air_witness.priv_packed,
+        "Ed25519's scalar_packed slot and Slip10's clamped priv_packed must agree at honest prove time"
+    );
+
     let public_values_per_instance = [
-        Vec::<Val>::new(),                                  // SHA-512 PBKDF2 sender
-        Vec::<Val>::new(),                                  // SHA-512 keysched sender
-        Vec::<Val>::new(),                                  // SHA-512 SLIP-0010 sender
-        keysched_pv.clone(),                                // HmacKeysched
-        pbkdf2.public_values.clone(),                       // Pbkdf2Hmac
-        pbkdf2_orchestrator.seed_packed.clone(),            // Pbkdf2 orchestrator
-        slip10_hmac_public_values,                          // Slip10Hmac (seed + purpose')
-        slip10_air_witness.priv_packed.clone(),             // Slip10 priv-extractor
-        ed25519_inputs.ed25519_public_values.clone(),       // Ed25519
-        Vec::<Val>::new(),                                  // RangeCheckU16
+        Vec::<Val>::new(),                            // SHA-512 PBKDF2 sender
+        Vec::<Val>::new(),                            // SHA-512 keysched sender
+        Vec::<Val>::new(),                            // SHA-512 SLIP-0010 sender
+        keysched_pv.clone(),                          // HmacKeysched
+        keysched_pv.clone(),                          // Pbkdf2Hmac — SAME vector as slot 3
+        pbkdf2_orchestrator.seed_packed.clone(),      // Pbkdf2 orchestrator
+        slip10_hmac_public_values,                    // Slip10Hmac (seed + purpose')
+        scalar_packed_slot,                           // Slip10 priv-extractor — clamped scalar
+        ed25519_inputs.ed25519_public_values.clone(), // Ed25519
+        Vec::<Val>::new(),                            // RangeCheckU16
         bip39_to_solana_witness.bip39_to_solana_pv.clone(), // Bip39ToSolana
     ];
 
@@ -717,14 +766,19 @@ pub fn prove_with_iterations(
     let to_u32 = |fields: &[Val]| -> Vec<u32> {
         fields.iter().map(|f| f.as_canonical_u32()).collect()
     };
+    // Bip39ToSolana's PV is [solana_address (32) || pq_dest (32) ||
+    // blockhash (32)]. Only the last 64 bytes are stored — the
+    // address bytes are derived from ed25519_pv's y_A slot at verify
+    // time. See `Bip39ToSolanaArtifact` doc.
+    let pq_dest_and_blockhash_slice =
+        &bip39_to_solana_witness.bip39_to_solana_pv[NUM_SOLANA_ADDRESS_BYTES..];
+    debug_assert_eq!(pq_dest_and_blockhash_slice.len(), PQ_DEST_AND_BLOCKHASH_PV_LEN);
     let artifact = Bip39ToSolanaArtifact {
         num_iterations: num_iterations as u32,
         keysched_pv: to_u32(&keysched_pv),
-        pbkdf2_pv: to_u32(&pbkdf2.public_values),
         seed_packed_pv: to_u32(&pbkdf2_orchestrator.seed_packed),
-        priv_packed_pv: to_u32(&slip10_air_witness.priv_packed),
         ed25519_pv: to_u32(&ed25519_inputs.ed25519_public_values),
-        bip39_to_solana_pv: to_u32(&bip39_to_solana_witness.bip39_to_solana_pv),
+        pq_destination_and_blockhash_pv: to_u32(pq_dest_and_blockhash_slice),
         preprocessed_commitment,
         proof_bytes,
     };
@@ -793,10 +847,17 @@ pub fn verify(artifact_bytes: &[u8]) -> Result<([u8; 32], [u8; 32], [u8; 32]), P
     let proof: BatchProof<Cfg> = postcard::from_bytes(&artifact.proof_bytes)
         .map_err(|e| Plonky3Error::Decode(e.to_string()))?;
 
-    if artifact.bip39_to_solana_pv.len() != 96 {
+    if artifact.pq_destination_and_blockhash_pv.len() != PQ_DEST_AND_BLOCKHASH_PV_LEN {
         return Err(Plonky3Error::Decode(format!(
-            "bip39_to_solana_pv must be 96 bytes (got {})",
-            artifact.bip39_to_solana_pv.len()
+            "pq_destination_and_blockhash_pv must be {PQ_DEST_AND_BLOCKHASH_PV_LEN} cells (got {})",
+            artifact.pq_destination_and_blockhash_pv.len()
+        )));
+    }
+    let expected_ed25519_pv_len = crate::ed25519_air::air::NUM_PUBLIC_VALUES;
+    if artifact.ed25519_pv.len() != expected_ed25519_pv_len {
+        return Err(Plonky3Error::Decode(format!(
+            "ed25519_pv must be {expected_ed25519_pv_len} cells (got {})",
+            artifact.ed25519_pv.len()
         )));
     }
 
@@ -846,26 +907,49 @@ pub fn verify(artifact_bytes: &[u8]) -> Result<([u8; 32], [u8; 32], [u8; 32]), P
         xs.iter().map(|&u| Val::from_u32(u)).collect()
     };
     let keysched_pv = from_u32(&artifact.keysched_pv);
-    let pbkdf2_pv = from_u32(&artifact.pbkdf2_pv);
     let seed_pv = from_u32(&artifact.seed_packed_pv);
-    let priv_pv = from_u32(&artifact.priv_packed_pv);
     let ed25519_pv = from_u32(&artifact.ed25519_pv);
-    let bip39_to_solana_pv = from_u32(&artifact.bip39_to_solana_pv);
+    let pq_dest_and_blockhash = from_u32(&artifact.pq_destination_and_blockhash_pv);
+
+    // Slip10's PV = `ed25519_pv[SCALAR_PACKED_OFFSET..+32]`. Critical
+    // #2 binding: by passing the same field elements to both AIRs the
+    // verifier pins Slip10's emitted clamped scalar to equal Ed25519's
+    // `scalar_packed` PV slot. Slip10's AIR-internal constraint
+    // enforces "scalar_packed = clamp(priv_bits)"; Ed25519's enforces
+    // "scalar_bit cells == scalar_packed"; the shared Vec connects them.
+    let scalar_packed_pv: Vec<Val> = ed25519_pv[crate::ed25519_air::air::SCALAR_PACKED_OFFSET
+        ..crate::ed25519_air::air::SCALAR_PACKED_OFFSET + 32]
+        .to_vec();
+
+    // Bip39ToSolana's PV = `[ed25519_pv[Y_OFFSET..+32] || pq_dest_and_blockhash]`.
+    // Critical #3 binding: the solana_address portion is taken from
+    // Ed25519's `y_A` slot rather than from a prover-supplied,
+    // unconstrained-equality field. The shared Vec elements pin the
+    // two AIRs' PVs to the same bytes.
+    let mut bip39_to_solana_pv: Vec<Val> = ed25519_pv
+        [crate::ed25519_air::air::PUBLIC_INPUT_Y_OFFSET
+            ..crate::ed25519_air::air::PUBLIC_INPUT_Y_OFFSET + 32]
+        .to_vec();
+    bip39_to_solana_pv.extend_from_slice(&pq_dest_and_blockhash);
 
     let purpose_be_pv = path_index_to_be_byte_pv(BIP44_PURPOSE);
     let coin_type_be_pv = path_index_to_be_byte_pv(SOLANA_COIN_TYPE);
     let slip10_hmac_public_values =
         slip10_hmac_pv(&seed_pv, &purpose_be_pv, &coin_type_be_pv);
 
+    // Pbkdf2HmacAir's PV slot receives the SAME `keysched_pv` Vec as
+    // HmacKeyschedAir's slot — Critical #1 binding. Internally each
+    // AIR pins this vector to its own trace; the shared elements
+    // force the prover to agree on a single `[ipad_state, opad_state]`.
     let public_values = vec![
         Vec::<Val>::new(),
         Vec::<Val>::new(),
         Vec::<Val>::new(),
+        keysched_pv.clone(),
         keysched_pv,
-        pbkdf2_pv,
         seed_pv,
         slip10_hmac_public_values,
-        priv_pv,
+        scalar_packed_pv,
         ed25519_pv,
         Vec::<Val>::new(),
         bip39_to_solana_pv,
@@ -874,12 +958,15 @@ pub fn verify(artifact_bytes: &[u8]) -> Result<([u8; 32], [u8; 32], [u8; 32]), P
     verify_batch(&config, &airs, &proof, &public_values, &common)
         .map_err(|e| Plonky3Error::Decode(format!("verify_batch rejected: {e:?}")))?;
 
+    // Pull the proven Solana address from Ed25519's `y_A` PV slot
+    // (= canonical source after Critical #3 fix). PQ destination and
+    // recent blockhash come from the stored 64-cell aux field.
     let mut solana_address = [0u8; 32];
     let mut pq_destination_address = [0u8; 32];
     let mut recent_blockhash = [0u8; 32];
 
     for i in 0..32 {
-        let byte = artifact.bip39_to_solana_pv[i];
+        let byte = artifact.ed25519_pv[crate::ed25519_air::air::PUBLIC_INPUT_Y_OFFSET + i];
         if byte > 0xFF {
             return Err(Plonky3Error::Decode(format!(
                 "solana_address byte {i} out of range: {byte}"
@@ -889,7 +976,7 @@ pub fn verify(artifact_bytes: &[u8]) -> Result<([u8; 32], [u8; 32], [u8; 32]), P
     }
 
     for i in 0..32 {
-        let byte = artifact.bip39_to_solana_pv[32 + i];
+        let byte = artifact.pq_destination_and_blockhash_pv[i];
         if byte > 0xFF {
             return Err(Plonky3Error::Decode(format!(
                 "pq_destination_address byte {i} out of range: {byte}"
@@ -899,7 +986,7 @@ pub fn verify(artifact_bytes: &[u8]) -> Result<([u8; 32], [u8; 32], [u8; 32]), P
     }
 
     for i in 0..32 {
-        let byte = artifact.bip39_to_solana_pv[64 + i];
+        let byte = artifact.pq_destination_and_blockhash_pv[32 + i];
         if byte > 0xFF {
             return Err(Plonky3Error::Decode(format!(
                 "recent_blockhash byte {i} out of range: {byte}"

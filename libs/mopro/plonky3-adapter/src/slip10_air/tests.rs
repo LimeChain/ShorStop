@@ -292,12 +292,18 @@ fn slip10_air_emits_correct_priv_for_solana_path() {
         })
         .collect();
 
-    // Sanity: the witness's `priv_packed` is just `last_priv` byte-by-byte.
+    // Sanity: the witness's `priv_packed` is the RFC 8032 clamped form
+    // of `last_priv` byte-by-byte (Critical #2 fix: Slip10Air emits
+    // the clamped scalar so it can be shared with Ed25519's PV slot).
+    let mut expected_clamped = last_priv;
+    expected_clamped[0] &= 0xF8;
+    expected_clamped[31] &= 0x7F;
+    expected_clamped[31] |= 0x40;
     for byte_idx in 0..32 {
         assert_eq!(
             slip10_air_witness.priv_packed[byte_idx].as_canonical_u32(),
-            last_priv[byte_idx] as u32,
-            "priv_packed byte {byte_idx} mismatch"
+            expected_clamped[byte_idx] as u32,
+            "clamped priv_packed byte {byte_idx} mismatch"
         );
     }
 
