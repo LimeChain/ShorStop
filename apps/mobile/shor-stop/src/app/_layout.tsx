@@ -1,7 +1,7 @@
 import { Colors, Fonts } from '@/constants/theme';
-import { SessionProvider, useSession } from '@/context/auth-context';
-import { LockProvider, useLock } from '@/context/lock-context';
-import { LockOverlay } from '@/components/lock-overlay';
+import { AuthGateProvider, useAuthGate } from '@/context/auth-gate';
+import { AuthPromptHost } from '@/components/auth-prompt-host';
+import { UnlockOverlay } from '@/components/unlock-overlay';
 import { type Theme, ThemeProvider } from '@react-navigation/native';
 import { Stack } from 'expo-router';
 import React from 'react';
@@ -46,26 +46,23 @@ export default function Root() {
   const colorScheme = useColorScheme();
   return (
     <ThemeProvider value={colorScheme === 'dark' ? navDarkTheme : navLightTheme}>
-      <SessionProvider>
-        <LockProvider>
-          <SplashScreenController />
-          <RootNavigator />
-          <LockOverlay />
-        </LockProvider>
-      </SessionProvider>
+      <AuthGateProvider>
+        <SplashScreenController />
+        <RootNavigator />
+        <UnlockOverlay />
+        <AuthPromptHost />
+      </AuthGateProvider>
     </ThemeProvider>
   );
 }
 
 function RootNavigator() {
-  const { session, isLoading: sessionLoading } = useSession();
-  const { isLoading: lockLoading } = useLock();
+  const { phase, hasEverUnlocked } = useAuthGate();
 
-  // Hold the route tree until both auth and lock state are known so we
-  // never mount the welcome screen (or any wrong-branch screen) during
-  // hydration. Splash stays up alongside this, so the user sees nothing
-  // flicker; both come down together once state is final.
-  if (sessionLoading || lockLoading) return null;
+  // Hold the native splash up while the gate is figuring out where to
+  // route. SplashScreenController hides it the moment we return real
+  // content from this branch.
+  if (phase === 'hydrating') return null;
 
   return (
     <Stack
@@ -75,14 +72,12 @@ function RootNavigator() {
         headerLeft: ({ canGoBack }) => (canGoBack ? <BackButton /> : null),
       }}
     >
-      <Stack.Protected guard={!!session}>
-        <Stack.Screen name="(app)" options={{ headerShown: false }} />
-      </Stack.Protected>
-      <Stack.Protected guard={!session}>
+      <Stack.Protected guard={phase === 'needsOnboarding'}>
         <Stack.Screen name="index" options={{ headerShown: false }} />
-        <Stack.Screen name="sign-in" />
-        <Stack.Screen name="log-in" />
         <Stack.Screen name="(onboarding)" options={{ headerShown: false }} />
+      </Stack.Protected>
+      <Stack.Protected guard={hasEverUnlocked}>
+        <Stack.Screen name="(app)" options={{ headerShown: false }} />
       </Stack.Protected>
     </Stack>
   );

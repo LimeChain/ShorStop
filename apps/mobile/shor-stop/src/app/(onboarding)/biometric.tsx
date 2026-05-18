@@ -1,12 +1,11 @@
 import Button from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { Spacing } from '@/constants/theme';
-import { useSession } from '@/context/auth-context';
-import {
-  authenticateBiometric,
-  enableBiometric,
-  openSystemSettings,
-} from '@/hooks/use-biometrics';
+import { useAuthGate } from '@/context/auth-gate';
+import { openSystemSettings } from '@/hooks/use-biometrics';
+import { enableBiometric } from '@/security/biometric-pref';
+import { unwrapMekWithPin } from '@/security/mek';
+import { SecureString } from '@/security/secure-string';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
@@ -21,13 +20,13 @@ type DialogKind = 'none' | 'noHardware' | 'notEnrolled' | 'authFailed';
 export default function Biometric() {
   const insets = useSafeAreaInsets();
   const { pin: chosenPin } = useOnboarding();
-  const { signIn } = useSession();
+  const { onOnboardingComplete } = useAuthGate();
   const [dialog, setDialog] = useState<DialogKind>('none');
 
   const completeOnboarding = useCallback(() => {
-    signIn();
+    onOnboardingComplete();
     router.replace('/home');
-  }, [signIn]);
+  }, [onOnboardingComplete]);
 
   const closeDialog = useCallback(() => setDialog('none'), []);
 
@@ -47,12 +46,26 @@ export default function Biometric() {
       return;
     }
 
-    const success = await authenticateBiometric('Confirm biometric authentication for Shor Stop');
-    if (success) {
-      await enableBiometric(chosenPin);
-      completeOnboarding();
-    } else {
+    // enableBiometricUnlock writes the MEK under a biometric-gated
+    // SecureStore entry, which itself triggers the OS biometric prompt
+    // — no separate authenticateAsync needed.
+    const pinSecure = SecureString.fromUtf8(chosenPin);
+    let mek;
+    try {
+      mek = await unwrapMekWithPin(pinSecure);
+    } catch {
+      pinSecure.clear();
       setDialog('authFailed');
+      return;
+    }
+    pinSecure.clear();
+    try {
+      await enableBiometric(mek, 'Confirm biometric authentication for Shor Stop');
+      completeOnboarding();
+    } catch {
+      setDialog('authFailed');
+    } finally {
+      mek.clear();
     }
   }, [chosenPin, completeOnboarding]);
 

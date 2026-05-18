@@ -1,14 +1,12 @@
-import { useSession } from '@/context/auth-context';
-import { useLock } from '@/context/lock-context';
+import { useAuthGate } from '@/context/auth-gate';
 import { SplashScreen } from 'expo-router';
 
 SplashScreen.preventAutoHideAsync();
 
 export function SplashScreenController() {
-  const { isLoading: sessionLoading } = useSession();
-  const { isLoading: lockLoading } = useLock();
+  const { phase } = useAuthGate();
 
-  if (!sessionLoading && !lockLoading) {
+  if (phase !== 'hydrating') {
     SplashScreen.hide();
   }
 

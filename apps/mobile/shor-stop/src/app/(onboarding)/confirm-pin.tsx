@@ -6,7 +6,8 @@ import { StyleSheet } from 'react-native-unistyles';
 
 import Auth from '@/components/ui/auth';
 import { PIN_LENGTH } from '@/constants/pin';
-import { createPin } from '@/hooks/use-pin';
+import { isMekProvisioned, provisionMekWithPin } from '@/security/mek';
+import { SecureString } from '@/security/secure-string';
 import { useOnboarding } from './_layout';
 
 export default function ConfirmPin() {
@@ -22,10 +23,15 @@ export default function ConfirmPin() {
       return;
     }
     (async () => {
+      if (await isMekProvisioned()) {
+        router.replace('/biometric');
+        return;
+      }
+      const pinSecure = SecureString.fromUtf8(chosenPin);
       try {
-        await createPin(chosenPin);
-      } catch {
-        // PIN already exists from a prior run of this effect — safe to proceed.
+        await provisionMekWithPin(pinSecure);
+      } finally {
+        pinSecure.clear();
       }
       router.replace('/biometric');
     })();

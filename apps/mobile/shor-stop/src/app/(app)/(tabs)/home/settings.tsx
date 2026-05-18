@@ -1,32 +1,26 @@
-import { router } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StyleSheet } from 'react-native-unistyles';
 
 import { Icon } from '@/components/ui/icon';
-import { useSession } from '@/context/auth-context';
+import { useAuthGate } from '@/context/auth-gate';
 
 export default function SettingsScreen() {
-  const { signOut } = useSession();
+  const { lock } = useAuthGate();
   const insets = useSafeAreaInsets();
-
-  const handleSignOut = () => {
-    signOut();
-    router.replace('/');
-  };
 
   return (
     <View style={[styles.container, { paddingBottom: insets.bottom + 24 }]}>
       <View style={styles.section}>
         <Pressable
           style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
-          onPress={handleSignOut}
+          onPress={lock}
           accessibilityRole="button"
         >
           <View style={styles.rowIconWrap}>
-            <Icon name="log-out-outline" size={20} color={styles.destructiveIconColor.color} />
+            <Icon name="lock-closed-outline" size={20} color={styles.destructiveIconColor.color} />
           </View>
-          <Text style={styles.rowLabel}>Sign Out</Text>
+          <Text style={styles.rowLabel}>Lock</Text>
           <Icon name="chevron-forward" size={16} color={styles.chevronColor.color} />
         </Pressable>
       </View>

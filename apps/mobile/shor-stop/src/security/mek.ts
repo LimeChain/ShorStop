@@ -20,6 +20,7 @@
 // `borrow()` the raw bytes for one synchronous operation, then call
 // `clear()`. The handle owns its buffer and zeroes it on clear.
 
+import * as LocalAuthentication from 'expo-local-authentication';
 import * as SecureStore from 'expo-secure-store';
 
 import { STORAGE_KEYS } from '@/constants/storage-keys';
@@ -286,13 +287,31 @@ export async function disableBiometricUnlock(): Promise<void> {
   ]);
 }
 
-// Unwrap the MEK via the biometric-gated SecureStore entry. Triggers
-// the OS biometric prompt. Returns null if biometric unlock has never
-// been enabled. Throws if the user cancels or biometric fails.
+// Unwrap the MEK via the biometric-gated SecureStore entry.
+//
+// The keychain item itself is access-controlled with
+// `requireAuthentication: true`, but iOS simulator does not actually
+// enforce that gate (there is no Secure Enclave to enforce against), so
+// SecureStore.getItemAsync would return the value without prompting the
+// user. We add an explicit `LocalAuthentication.authenticateAsync`
+// here as the authoritative gate — this works reliably on simulator
+// and on device, and `disableDeviceFallback: true` means a user
+// without a matching biometric truly cannot proceed.
+//
+// Returns null if biometric unlock has never been enabled, or if the
+// user cancelled / biometric failed.
 export async function unwrapMekWithBiometrics(
   promptMessage: string = DEFAULT_BIOMETRIC_PROMPT,
 ): Promise<MekHandle | null> {
   if (!(await isBiometricUnlockEnabled())) {
+    return null;
+  }
+  const authResult = await LocalAuthentication.authenticateAsync({
+    promptMessage,
+    cancelLabel: 'Cancel',
+    disableDeviceFallback: true,
+  });
+  if (!authResult.success) {
     return null;
   }
   const hex = await SecureStore.getItemAsync(STORAGE_KEYS.MEK_BIO_WRAPPED, {

@@ -1,116 +1,64 @@
 import * as Crypto from 'expo-crypto';
 import { router } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StyleSheet } from 'react-native-unistyles';
 
-import Auth from '@/components/ui/auth';
 import Button from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { CopyButton } from '@/components/ui/copy-button';
 import { Icon } from '@/components/ui/icon';
 import { SectionLabel } from '@/components/ui/text';
 import { Spinner } from '@/components/ui/spinner';
-import { PIN_LENGTH } from '@/constants/pin';
 import { useAccounts } from '@/context/accounts-context';
+import { useAuthGate } from '@/context/auth-gate';
 import { useHistory } from '@/context/history-context';
-import { InvalidPinError, unlockMekWithPinString } from '@/security/unlock-mek';
 import { useGenerate } from './_layout';
 
-// Screen phases. The user steps through them linearly: idle → unlocking
-// → generating → complete. The `unlocking` phase shows the PIN entry
-// because the MEK must be unwrapped before native keygen runs.
-type Phase =
-  | { kind: 'idle' }
-  | { kind: 'unlocking'; pin: string; error?: string; busy: boolean }
-  | { kind: 'generating' }
-  | { kind: 'complete' };
+type Phase = 'idle' | 'generating' | 'complete' | 'error';
 
 export default function GenerateScreen() {
   const { publicKey, setPublicKey, clear } = useGenerate();
   const { createPqAccount } = useAccounts();
   const { addEvent } = useHistory();
+  const { requireAuth } = useAuthGate();
   const insets = useSafeAreaInsets();
-  const [phase, setPhase] = useState<Phase>({ kind: 'idle' });
+  const [phase, setPhase] = useState<Phase>('idle');
+  const [errorMsg, setErrorMsg] = useState('');
 
-  const beginUnlock = useCallback(() => {
-    setPhase({ kind: 'unlocking', pin: '', busy: false });
-  }, []);
-
-  const onPinChange = useCallback((next: string) => {
-    setPhase(p =>
-      p.kind === 'unlocking' && !p.busy ? { ...p, pin: next, error: undefined } : p,
-    );
-  }, []);
-
-  // When the PIN reaches full length, attempt unlock and keygen
-  // sequentially. The MekHandle is cleared as soon as native keygen
-  // returns; it never escapes this scope.
-  useEffect(() => {
-    if (phase.kind !== 'unlocking' || phase.pin.length !== PIN_LENGTH || phase.busy) {
-      return;
+  const handleGenerate = useCallback(async () => {
+    const result = await requireAuth({
+      reason: 'Authenticate to generate a new account',
+      needsMek: true,
+      cancellable: true,
+    });
+    if (!result.ok) return;
+    setPhase('generating');
+    try {
+      const account = await createPqAccount({ chain: 'solana' }, result.mek);
+      addEvent({
+        id: Crypto.randomUUID(),
+        timestamp: Date.now(),
+        type: 'account_created',
+        publicKey: account.publicKey,
+        algorithm: account.algorithm,
+        chain: account.chain,
+      });
+      setPublicKey(account.publicKey);
+      setPhase('complete');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Key generation failed.');
+      setPhase('error');
+    } finally {
+      result.mek.clear();
     }
-    // Flip the busy flag and run to completion. The previous pattern
-    // used a cleanup-driven cancellation flag, but the busy-flip itself
-    // changes `phase`, which fires the effect cleanup and tripped the
-    // cancellation — killing the async work mid-await on every call.
-    // The MEK is still cleared in `finally` if the component unmounts
-    // mid-flight; trailing setPhase calls on an unmounted component
-    // are no-ops in React 18+.
-    setPhase(p => (p.kind === 'unlocking' ? { ...p, busy: true } : p));
-    (async () => {
-      try {
-        const mek = await unlockMekWithPinString(phase.pin);
-        setPhase({ kind: 'generating' });
-        try {
-          const account = await createPqAccount({ chain: 'solana' }, mek);
-          addEvent({
-            id: Crypto.randomUUID(),
-            timestamp: Date.now(),
-            type: 'account_created',
-            publicKey: account.publicKey,
-            algorithm: account.algorithm,
-            chain: account.chain,
-          });
-          setPublicKey(account.publicKey);
-          setPhase({ kind: 'complete' });
-        } finally {
-          mek.clear();
-        }
-      } catch (err) {
-        if (err instanceof InvalidPinError) {
-          setPhase({ kind: 'unlocking', pin: '', error: 'Incorrect PIN.', busy: false });
-        } else {
-          const message = err instanceof Error ? err.message : 'Key generation failed.';
-          setPhase({ kind: 'unlocking', pin: '', error: message, busy: false });
-        }
-      }
-    })();
-  }, [phase, createPqAccount, addEvent, setPublicKey]);
+  }, [requireAuth, createPqAccount, addEvent, setPublicKey]);
 
   const handleDone = useCallback(() => {
     clear();
     router.replace('/accounts');
   }, [clear]);
-
-  if (phase.kind === 'unlocking') {
-    return (
-      <Auth
-        title="ENTER PIN"
-        pin={phase.pin}
-        onPinChange={onPinChange}
-        pinLength={PIN_LENGTH}
-        message={
-          phase.error ? <Text style={styles.error}>{phase.error}</Text> : (
-            <Text style={styles.unlockHint}>
-              Your PIN unlocks the master key that encrypts this account.
-            </Text>
-          )
-        }
-      />
-    );
-  }
 
   return (
     <ScrollView
@@ -134,21 +82,28 @@ export default function GenerateScreen() {
         </Card>
       </View>
 
-      {phase.kind === 'idle' && (
+      {phase === 'idle' && (
         <View style={styles.tray}>
           <Button
             label="GENERATE KEY MATERIAL"
             variant="primary"
             size="big"
-            onPress={beginUnlock}
+            onPress={handleGenerate}
             haptic="heavy"
           />
         </View>
       )}
 
-      {phase.kind === 'generating' && <Spinner />}
+      {phase === 'generating' && <Spinner />}
 
-      {phase.kind === 'complete' && publicKey && (
+      {phase === 'error' && (
+        <Card style={styles.errorCard}>
+          <Icon name="close-circle" size={20} color={styles.errorIconColor.color} />
+          <Text style={styles.errorBody}>{errorMsg}</Text>
+        </Card>
+      )}
+
+      {phase === 'complete' && publicKey && (
         <>
           <View style={styles.section}>
             <SectionLabel text="PUBLIC KEY" />
@@ -256,14 +211,15 @@ const styles = StyleSheet.create(theme => ({
     ...theme.fonts.bodySmall,
     color: theme.colors.textSecondary,
   },
-  error: {
-    fontSize: 13,
-    color: theme.colors.error,
-    textAlign: 'center',
+  errorCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.md,
   },
-  unlockHint: {
+  errorIconColor: { color: theme.colors.error },
+  errorBody: {
     ...theme.fonts.bodySmall,
-    color: theme.colors.textSecondary,
-    textAlign: 'center',
+    color: theme.colors.error,
+    flex: 1,
   },
 }));
