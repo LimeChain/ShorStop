@@ -1,5 +1,5 @@
 import { router, Stack } from 'expo-router';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useMemo, useRef, useState } from 'react';
 import { Pressable, SectionList, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StyleSheet } from 'react-native-unistyles';
@@ -81,21 +81,12 @@ export default function ProofsScreen() {
     ({ section }: { section: ListSection }) => {
       if (section.key === 'title') return <View />;
       return (
-        <View style={styles.stickyHeader}>
-          <View style={styles.searchRow}>
-            <Icon name="search" size={16} color={styles.searchIconColor.color} />
-            <TextInput
-              style={styles.searchInput}
-              value={search}
-              onChangeText={setSearch}
-              placeholder="Search by root hash or algorithm..."
-              placeholderTextColor={styles.placeholder.color}
-              autoCorrect={false}
-              autoCapitalize="none"
-            />
-          </View>
-          <FilterBar options={FILTER_OPTIONS} value={filter} onChange={setFilter} />
-        </View>
+        <StickyHeader
+          search={search}
+          onSearchChange={setSearch}
+          filter={filter}
+          onFilterChange={setFilter}
+        />
       );
     },
     [filter, search],
@@ -195,6 +186,41 @@ export default function ProofsScreen() {
     </>
   );
 }
+
+interface StickyHeaderProps {
+  search: string;
+  onSearchChange: (value: string) => void;
+  filter: ProofFilter;
+  onFilterChange: (value: ProofFilter) => void;
+}
+
+// Memoized so the TextInput keeps its identity across unrelated section
+// re-renders. Without this, SectionList rebuilding the header on every
+// `filtered` change can drop keyboard focus on Android mid-typing.
+const StickyHeader = memo(function StickyHeader({
+  search,
+  onSearchChange,
+  filter,
+  onFilterChange,
+}: StickyHeaderProps) {
+  return (
+    <View style={styles.stickyHeader}>
+      <View style={styles.searchRow}>
+        <Icon name="search" size={16} color={styles.searchIconColor.color} />
+        <TextInput
+          style={styles.searchInput}
+          value={search}
+          onChangeText={onSearchChange}
+          placeholder="Search by root hash or algorithm..."
+          placeholderTextColor={styles.placeholder.color}
+          autoCorrect={false}
+          autoCapitalize="none"
+        />
+      </View>
+      <FilterBar options={FILTER_OPTIONS} value={filter} onChange={onFilterChange} />
+    </View>
+  );
+});
 
 function EmptyProofs({ filter }: { filter: ProofFilter }) {
   const { height } = useWindowDimensions();

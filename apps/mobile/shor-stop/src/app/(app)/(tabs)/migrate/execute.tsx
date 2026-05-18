@@ -1,20 +1,19 @@
 import * as Crypto from 'expo-crypto';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StyleSheet } from 'react-native-unistyles';
 
-import Auth from '@/components/ui/auth';
 import Button from '@/components/ui/button';
 import { ExternalLink } from '@/components/external-link';
 import { Icon } from '@/components/ui/icon';
+import { useAuthGate } from '@/context/auth-gate';
 import { useHistory } from '@/context/history-context';
 import { useMigration } from '@/context/migration-context';
 import { useProofs } from '@/context/proofs-context';
-import { authenticateBiometric, useBiometricCapability } from '@/hooks/use-biometrics';
 
-type Phase = 'auth' | 'pin' | 'submitting' | 'success' | 'error';
+type Phase = 'submitting' | 'success' | 'error';
 
 const SOLANA_EXPLORER = 'https://explorer.solana.com/tx/';
 
@@ -29,7 +28,7 @@ async function mockSubmitTransaction(): Promise<string> {
 
 export default function ExecuteScreen() {
   const insets = useSafeAreaInsets();
-  const capability = useBiometricCapability();
+  const { requireAuth } = useAuthGate();
   const { proof: migrationProof, reset } = useMigration();
   const { proofs, updateProofStatus } = useProofs();
   const { addEvent } = useHistory();
@@ -41,81 +40,50 @@ export default function ExecuteScreen() {
       ? { id: migrationProof.id, chain: 'solana' as const }
       : null;
 
-  const [phase, setPhase] = useState<Phase>('auth');
-  const [pin, setPin] = useState('');
+  const [phase, setPhase] = useState<Phase | null>(null);
   const [txHash, setTxHash] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
+  const started = useRef(false);
 
-  const submitTransaction = useCallback(async () => {
-    setPhase('submitting');
-    try {
-      const hash = await mockSubmitTransaction();
-      setTxHash(hash);
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
 
-      if (proof) {
-        updateProofStatus(proof.id, 'used');
-        addEvent({
-          id: proof.id + '_migration',
-          timestamp: Date.now(),
-          type: 'migration_executed',
-          txHash: hash,
-          proofId: proof.id,
-          chain: 'chain' in proof ? proof.chain : 'solana',
-        });
+    (async () => {
+      const result = await requireAuth({
+        reason: 'Authenticate to execute migration',
+        needsMek: true,
+        cancellable: true,
+      });
+      if (!result.ok) {
+        router.back();
+        return;
       }
-
-      reset();
-      setPhase('success');
-    } catch {
-      setErrorMsg('Transaction failed. Network unavailable.');
-      setPhase('error');
-    }
-  }, [proof, updateProofStatus, addEvent, reset]);
-
-  useEffect(() => {
-    if (phase !== 'auth') return;
-    if (capability === null) return;
-
-    if (capability.hasHardware && capability.isEnrolled) {
-      authenticateBiometric('Authenticate to execute migration').then(success => {
-        if (success) {
-          submitTransaction();
-        } else {
-          setPhase('pin');
+      setPhase('submitting');
+      try {
+        const hash = await mockSubmitTransaction();
+        setTxHash(hash);
+        if (proof) {
+          updateProofStatus(proof.id, 'used');
+          addEvent({
+            id: proof.id + '_migration',
+            timestamp: Date.now(),
+            type: 'migration_executed',
+            txHash: hash,
+            proofId: proof.id,
+            chain: 'chain' in proof ? proof.chain : 'solana',
+          });
         }
-      });
-    } else {
-      setPhase('pin');
-    }
-  }, [capability, phase, submitTransaction]);
-
-  useEffect(() => {
-    if (pin.length !== 6) return;
-    import('@/hooks/use-pin').then(({ verifyPin }) => {
-      verifyPin(pin).then(valid => {
-        if (valid) {
-          submitTransaction();
-        } else {
-          setErrorMsg('Incorrect PIN.');
-          setPin('');
-        }
-      });
-    });
-  }, [pin, submitTransaction]);
-
-  if (phase === 'pin') {
-    return (
-      <Auth
-        title="VERIFY IDENTITY"
-        pin={pin}
-        onPinChange={setPin}
-        pinLength={6}
-        message={
-          errorMsg ? <Text style={styles.pinError}>{errorMsg}</Text> : undefined
-        }
-      />
-    );
-  }
+        reset();
+        setPhase('success');
+      } catch {
+        setErrorMsg('Transaction failed. Network unavailable.');
+        setPhase('error');
+      } finally {
+        result.mek.clear();
+      }
+    })();
+  }, [requireAuth, proof, updateProofStatus, addEvent, reset]);
 
   if (phase === 'submitting') {
     return (
@@ -167,7 +135,11 @@ export default function ExecuteScreen() {
             label="RETRY"
             variant="primary"
             size="medium"
-            onPress={() => { setPhase('auth'); setErrorMsg(''); }}
+            onPress={() => {
+              started.current = false;
+              setErrorMsg('');
+              setPhase(null);
+            }}
             haptic="medium"
           />
           <Button
@@ -249,10 +221,5 @@ const styles = StyleSheet.create(theme => ({
   buttonRow: {
     width: '100%',
     gap: theme.spacing.sm,
-  },
-  pinError: {
-    fontSize: 13,
-    color: theme.colors.error,
-    textAlign: 'center',
   },
 }));

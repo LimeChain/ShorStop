@@ -62,509 +62,6 @@ const uniffiIsDebug =
   false;
 // Public interface members begin here.
 
-/**
- * Reference BIP-32 child key for the given seed and coin type.
- * Use for the dev screen or testing without re-implementing BIP-32 in JS.
- */
-export async function biniusBip32ReferenceChildKey(seed: ArrayBuffer, coinType: /*u32*/number, asyncOpts_?: { signal: AbortSignal }): Promise<ArrayBuffer> /*throws*/ {
-    const __stack = uniffiIsDebug ? new Error().stack : undefined;
-    try {
-        return await uniffiRustCallAsync(
-            /*rustCaller:*/ uniffiCaller,
-            /*rustFutureFunc:*/ () => {
-                return nativeModule().ubrn_uniffi_mopro_bindings_fn_func_binius_bip32_reference_child_key(FfiConverterArrayBuffer.lower(seed),FfiConverterUInt32.lower(coinType)
-                );
-            },
-            /*pollFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_poll_rust_buffer,
-            /*cancelFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_cancel_rust_buffer,
-            /*completeFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_complete_rust_buffer,
-            /*freeFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_free_rust_buffer,
-            /*liftFunc:*/ FfiConverterArrayBuffer.lift.bind(FfiConverterArrayBuffer),
-            /*liftString:*/ FfiConverterString.lift,
-            /*asyncOpts:*/ asyncOpts_,
-            /*errorHandler:*/ FfiConverterTypeMoproError.lift.bind(FfiConverterTypeMoproError)
-        );
-    } catch (__error: any) {
-        if (uniffiIsDebug && __error instanceof Error) {
-            __error.stack = __stack;
-        }
-        throw __error;
-    }
-    }
-/**
- * Compute the reference Ethereum address for the given private key.
- * `privkey` is 32 bytes big-endian.
- */
-export async function biniusEthAddressReference(privkey: ArrayBuffer, asyncOpts_?: { signal: AbortSignal }): Promise<ArrayBuffer> /*throws*/ {
-    const __stack = uniffiIsDebug ? new Error().stack : undefined;
-    try {
-        return await uniffiRustCallAsync(
-            /*rustCaller:*/ uniffiCaller,
-            /*rustFutureFunc:*/ () => {
-                return nativeModule().ubrn_uniffi_mopro_bindings_fn_func_binius_eth_address_reference(FfiConverterArrayBuffer.lower(privkey)
-                );
-            },
-            /*pollFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_poll_rust_buffer,
-            /*cancelFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_cancel_rust_buffer,
-            /*completeFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_complete_rust_buffer,
-            /*freeFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_free_rust_buffer,
-            /*liftFunc:*/ FfiConverterArrayBuffer.lift.bind(FfiConverterArrayBuffer),
-            /*liftString:*/ FfiConverterString.lift,
-            /*asyncOpts:*/ asyncOpts_,
-            /*errorHandler:*/ FfiConverterTypeMoproError.lift.bind(FfiConverterTypeMoproError)
-        );
-    } catch (__error: any) {
-        if (uniffiIsDebug && __error instanceof Error) {
-            __error.stack = __stack;
-        }
-        throw __error;
-    }
-    }
-/**
- * Reference end-to-end address derivation. Use from the dev screen to
- * compute the expected address without re-implementing the chain in JS.
- */
-export async function biniusMnemonicToAddressReference(password: ArrayBuffer, asyncOpts_?: { signal: AbortSignal }): Promise<ArrayBuffer> /*throws*/ {
-    const __stack = uniffiIsDebug ? new Error().stack : undefined;
-    try {
-        return await uniffiRustCallAsync(
-            /*rustCaller:*/ uniffiCaller,
-            /*rustFutureFunc:*/ () => {
-                return nativeModule().ubrn_uniffi_mopro_bindings_fn_func_binius_mnemonic_to_address_reference(FfiConverterArrayBuffer.lower(password)
-                );
-            },
-            /*pollFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_poll_rust_buffer,
-            /*cancelFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_cancel_rust_buffer,
-            /*completeFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_complete_rust_buffer,
-            /*freeFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_free_rust_buffer,
-            /*liftFunc:*/ FfiConverterArrayBuffer.lift.bind(FfiConverterArrayBuffer),
-            /*liftString:*/ FfiConverterString.lift,
-            /*asyncOpts:*/ asyncOpts_,
-            /*errorHandler:*/ FfiConverterTypeMoproError.lift.bind(FfiConverterTypeMoproError)
-        );
-    } catch (__error: any) {
-        if (uniffiIsDebug && __error instanceof Error) {
-            __error.stack = __stack;
-        }
-        throw __error;
-    }
-    }
-/**
- * Returns the PBKDF2-HMAC-SHA512 reference seed for the given password and
- * iteration count. Use this from the dev screen to get the expected seed
- * without implementing PBKDF2 in JS.
- */
-export async function biniusPbkdf2ReferenceSeed(password: ArrayBuffer, iterations: /*u32*/number, asyncOpts_?: { signal: AbortSignal }): Promise<ArrayBuffer> /*throws*/ {
-    const __stack = uniffiIsDebug ? new Error().stack : undefined;
-    try {
-        return await uniffiRustCallAsync(
-            /*rustCaller:*/ uniffiCaller,
-            /*rustFutureFunc:*/ () => {
-                return nativeModule().ubrn_uniffi_mopro_bindings_fn_func_binius_pbkdf2_reference_seed(FfiConverterArrayBuffer.lower(password),FfiConverterUInt32.lower(iterations)
-                );
-            },
-            /*pollFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_poll_rust_buffer,
-            /*cancelFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_cancel_rust_buffer,
-            /*completeFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_complete_rust_buffer,
-            /*freeFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_free_rust_buffer,
-            /*liftFunc:*/ FfiConverterArrayBuffer.lift.bind(FfiConverterArrayBuffer),
-            /*liftString:*/ FfiConverterString.lift,
-            /*asyncOpts:*/ asyncOpts_,
-            /*errorHandler:*/ FfiConverterTypeMoproError.lift.bind(FfiConverterTypeMoproError)
-        );
-    } catch (__error: any) {
-        if (uniffiIsDebug && __error instanceof Error) {
-            __error.stack = __stack;
-        }
-        throw __error;
-    }
-    }
-/**
- * `coin_type` selects the chain: `COIN_TYPE_BITCOIN = 0x80000000` (m/44'/0'/0')
- * or `COIN_TYPE_ETHEREUM = 0x8000003C` (m/44'/60'/0').
- */
-export async function biniusProveBip32(seed: ArrayBuffer, coinType: /*u32*/number, asyncOpts_?: { signal: AbortSignal }): Promise<StarkProveResult> /*throws*/ {
-    const __stack = uniffiIsDebug ? new Error().stack : undefined;
-    try {
-        return await uniffiRustCallAsync(
-            /*rustCaller:*/ uniffiCaller,
-            /*rustFutureFunc:*/ () => {
-                return nativeModule().ubrn_uniffi_mopro_bindings_fn_func_binius_prove_bip32(FfiConverterArrayBuffer.lower(seed),FfiConverterUInt32.lower(coinType)
-                );
-            },
-            /*pollFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_poll_rust_buffer,
-            /*cancelFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_cancel_rust_buffer,
-            /*completeFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_complete_rust_buffer,
-            /*freeFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_free_rust_buffer,
-            /*liftFunc:*/ FfiConverterTypeStarkProveResult.lift.bind(FfiConverterTypeStarkProveResult),
-            /*liftString:*/ FfiConverterString.lift,
-            /*asyncOpts:*/ asyncOpts_,
-            /*errorHandler:*/ FfiConverterTypeMoproError.lift.bind(FfiConverterTypeMoproError)
-        );
-    } catch (__error: any) {
-        if (uniffiIsDebug && __error instanceof Error) {
-            __error.stack = __stack;
-        }
-        throw __error;
-    }
-    }
-export async function biniusProveCheck42(claimedInput: /*u64*/bigint, asyncOpts_?: { signal: AbortSignal }): Promise<StarkProveResult> /*throws*/ {
-    const __stack = uniffiIsDebug ? new Error().stack : undefined;
-    try {
-        return await uniffiRustCallAsync(
-            /*rustCaller:*/ uniffiCaller,
-            /*rustFutureFunc:*/ () => {
-                return nativeModule().ubrn_uniffi_mopro_bindings_fn_func_binius_prove_check_42(FfiConverterUInt64.lower(claimedInput)
-                );
-            },
-            /*pollFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_poll_rust_buffer,
-            /*cancelFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_cancel_rust_buffer,
-            /*completeFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_complete_rust_buffer,
-            /*freeFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_free_rust_buffer,
-            /*liftFunc:*/ FfiConverterTypeStarkProveResult.lift.bind(FfiConverterTypeStarkProveResult),
-            /*liftString:*/ FfiConverterString.lift,
-            /*asyncOpts:*/ asyncOpts_,
-            /*errorHandler:*/ FfiConverterTypeMoproError.lift.bind(FfiConverterTypeMoproError)
-        );
-    } catch (__error: any) {
-        if (uniffiIsDebug && __error instanceof Error) {
-            __error.stack = __stack;
-        }
-        throw __error;
-    }
-    }
-/**
- * Prove that `secp256k1(privkey) → Keccak256(pubkey) → eth_address`.
- * `privkey` is 32 bytes big-endian. The `eth_address` is 20 bytes.
- */
-export async function biniusProveEthAddress(privkey: ArrayBuffer, asyncOpts_?: { signal: AbortSignal }): Promise<StarkProveResult> /*throws*/ {
-    const __stack = uniffiIsDebug ? new Error().stack : undefined;
-    try {
-        return await uniffiRustCallAsync(
-            /*rustCaller:*/ uniffiCaller,
-            /*rustFutureFunc:*/ () => {
-                return nativeModule().ubrn_uniffi_mopro_bindings_fn_func_binius_prove_eth_address(FfiConverterArrayBuffer.lower(privkey)
-                );
-            },
-            /*pollFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_poll_rust_buffer,
-            /*cancelFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_cancel_rust_buffer,
-            /*completeFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_complete_rust_buffer,
-            /*freeFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_free_rust_buffer,
-            /*liftFunc:*/ FfiConverterTypeStarkProveResult.lift.bind(FfiConverterTypeStarkProveResult),
-            /*liftString:*/ FfiConverterString.lift,
-            /*asyncOpts:*/ asyncOpts_,
-            /*errorHandler:*/ FfiConverterTypeMoproError.lift.bind(FfiConverterTypeMoproError)
-        );
-    } catch (__error: any) {
-        if (uniffiIsDebug && __error instanceof Error) {
-            __error.stack = __stack;
-        }
-        throw __error;
-    }
-    }
-export async function biniusProveHmacSha512(key: ArrayBuffer, message: ArrayBuffer, asyncOpts_?: { signal: AbortSignal }): Promise<StarkProveResult> /*throws*/ {
-    const __stack = uniffiIsDebug ? new Error().stack : undefined;
-    try {
-        return await uniffiRustCallAsync(
-            /*rustCaller:*/ uniffiCaller,
-            /*rustFutureFunc:*/ () => {
-                return nativeModule().ubrn_uniffi_mopro_bindings_fn_func_binius_prove_hmac_sha512(FfiConverterArrayBuffer.lower(key),FfiConverterArrayBuffer.lower(message)
-                );
-            },
-            /*pollFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_poll_rust_buffer,
-            /*cancelFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_cancel_rust_buffer,
-            /*completeFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_complete_rust_buffer,
-            /*freeFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_free_rust_buffer,
-            /*liftFunc:*/ FfiConverterTypeStarkProveResult.lift.bind(FfiConverterTypeStarkProveResult),
-            /*liftString:*/ FfiConverterString.lift,
-            /*asyncOpts:*/ asyncOpts_,
-            /*errorHandler:*/ FfiConverterTypeMoproError.lift.bind(FfiConverterTypeMoproError)
-        );
-    } catch (__error: any) {
-        if (uniffiIsDebug && __error instanceof Error) {
-            __error.stack = __stack;
-        }
-        throw __error;
-    }
-    }
-/**
- * Prove the full BIP-39 chain: PBKDF2 c=2048 → BIP-32 m/44'/60'/0' →
- * secp256k1 → Keccak → ETH address. Single succinct proof attesting
- * "I know a password whose Ethereum-derived address is X".
- */
-export async function biniusProveMnemonicToAddress(password: ArrayBuffer, asyncOpts_?: { signal: AbortSignal }): Promise<StarkProveResult> /*throws*/ {
-    const __stack = uniffiIsDebug ? new Error().stack : undefined;
-    try {
-        return await uniffiRustCallAsync(
-            /*rustCaller:*/ uniffiCaller,
-            /*rustFutureFunc:*/ () => {
-                return nativeModule().ubrn_uniffi_mopro_bindings_fn_func_binius_prove_mnemonic_to_address(FfiConverterArrayBuffer.lower(password)
-                );
-            },
-            /*pollFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_poll_rust_buffer,
-            /*cancelFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_cancel_rust_buffer,
-            /*completeFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_complete_rust_buffer,
-            /*freeFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_free_rust_buffer,
-            /*liftFunc:*/ FfiConverterTypeStarkProveResult.lift.bind(FfiConverterTypeStarkProveResult),
-            /*liftString:*/ FfiConverterString.lift,
-            /*asyncOpts:*/ asyncOpts_,
-            /*errorHandler:*/ FfiConverterTypeMoproError.lift.bind(FfiConverterTypeMoproError)
-        );
-    } catch (__error: any) {
-        if (uniffiIsDebug && __error instanceof Error) {
-            __error.stack = __stack;
-        }
-        throw __error;
-    }
-    }
-/**
- * Prove PBKDF2-HMAC-SHA512(password, "mnemonic", iterations) == seed.
- * Use `iterations = 16` for the smoke test, `iterations = 2048` for BIP-39.
- */
-export async function biniusProvePbkdf2(password: ArrayBuffer, iterations: /*u32*/number, asyncOpts_?: { signal: AbortSignal }): Promise<StarkProveResult> /*throws*/ {
-    const __stack = uniffiIsDebug ? new Error().stack : undefined;
-    try {
-        return await uniffiRustCallAsync(
-            /*rustCaller:*/ uniffiCaller,
-            /*rustFutureFunc:*/ () => {
-                return nativeModule().ubrn_uniffi_mopro_bindings_fn_func_binius_prove_pbkdf2(FfiConverterArrayBuffer.lower(password),FfiConverterUInt32.lower(iterations)
-                );
-            },
-            /*pollFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_poll_rust_buffer,
-            /*cancelFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_cancel_rust_buffer,
-            /*completeFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_complete_rust_buffer,
-            /*freeFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_free_rust_buffer,
-            /*liftFunc:*/ FfiConverterTypeStarkProveResult.lift.bind(FfiConverterTypeStarkProveResult),
-            /*liftString:*/ FfiConverterString.lift,
-            /*asyncOpts:*/ asyncOpts_,
-            /*errorHandler:*/ FfiConverterTypeMoproError.lift.bind(FfiConverterTypeMoproError)
-        );
-    } catch (__error: any) {
-        if (uniffiIsDebug && __error instanceof Error) {
-            __error.stack = __stack;
-        }
-        throw __error;
-    }
-    }
-export async function biniusProveSha512(message: ArrayBuffer, asyncOpts_?: { signal: AbortSignal }): Promise<StarkProveResult> /*throws*/ {
-    const __stack = uniffiIsDebug ? new Error().stack : undefined;
-    try {
-        return await uniffiRustCallAsync(
-            /*rustCaller:*/ uniffiCaller,
-            /*rustFutureFunc:*/ () => {
-                return nativeModule().ubrn_uniffi_mopro_bindings_fn_func_binius_prove_sha512(FfiConverterArrayBuffer.lower(message)
-                );
-            },
-            /*pollFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_poll_rust_buffer,
-            /*cancelFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_cancel_rust_buffer,
-            /*completeFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_complete_rust_buffer,
-            /*freeFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_free_rust_buffer,
-            /*liftFunc:*/ FfiConverterTypeStarkProveResult.lift.bind(FfiConverterTypeStarkProveResult),
-            /*liftString:*/ FfiConverterString.lift,
-            /*asyncOpts:*/ asyncOpts_,
-            /*errorHandler:*/ FfiConverterTypeMoproError.lift.bind(FfiConverterTypeMoproError)
-        );
-    } catch (__error: any) {
-        if (uniffiIsDebug && __error instanceof Error) {
-            __error.stack = __stack;
-        }
-        throw __error;
-    }
-    }
-/**
- * `expected_child_key` must be 32 bytes (big-endian private key).
- */
-export async function biniusVerifyBip32(proof: ArrayBuffer, coinType: /*u32*/number, expectedChildKey: ArrayBuffer, asyncOpts_?: { signal: AbortSignal }): Promise<boolean> /*throws*/ {
-    const __stack = uniffiIsDebug ? new Error().stack : undefined;
-    try {
-        return await uniffiRustCallAsync(
-            /*rustCaller:*/ uniffiCaller,
-            /*rustFutureFunc:*/ () => {
-                return nativeModule().ubrn_uniffi_mopro_bindings_fn_func_binius_verify_bip32(FfiConverterArrayBuffer.lower(proof),FfiConverterUInt32.lower(coinType),FfiConverterArrayBuffer.lower(expectedChildKey)
-                );
-            },
-            /*pollFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_poll_i8,
-            /*cancelFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_cancel_i8,
-            /*completeFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_complete_i8,
-            /*freeFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_free_i8,
-            /*liftFunc:*/ FfiConverterBool.lift.bind(FfiConverterBool),
-            /*liftString:*/ FfiConverterString.lift,
-            /*asyncOpts:*/ asyncOpts_,
-            /*errorHandler:*/ FfiConverterTypeMoproError.lift.bind(FfiConverterTypeMoproError)
-        );
-    } catch (__error: any) {
-        if (uniffiIsDebug && __error instanceof Error) {
-            __error.stack = __stack;
-        }
-        throw __error;
-    }
-    }
-export async function biniusVerifyCheck42(proof: ArrayBuffer, claimedInput: /*u64*/bigint, asyncOpts_?: { signal: AbortSignal }): Promise<boolean> /*throws*/ {
-    const __stack = uniffiIsDebug ? new Error().stack : undefined;
-    try {
-        return await uniffiRustCallAsync(
-            /*rustCaller:*/ uniffiCaller,
-            /*rustFutureFunc:*/ () => {
-                return nativeModule().ubrn_uniffi_mopro_bindings_fn_func_binius_verify_check_42(FfiConverterArrayBuffer.lower(proof),FfiConverterUInt64.lower(claimedInput)
-                );
-            },
-            /*pollFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_poll_i8,
-            /*cancelFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_cancel_i8,
-            /*completeFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_complete_i8,
-            /*freeFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_free_i8,
-            /*liftFunc:*/ FfiConverterBool.lift.bind(FfiConverterBool),
-            /*liftString:*/ FfiConverterString.lift,
-            /*asyncOpts:*/ asyncOpts_,
-            /*errorHandler:*/ FfiConverterTypeMoproError.lift.bind(FfiConverterTypeMoproError)
-        );
-    } catch (__error: any) {
-        if (uniffiIsDebug && __error instanceof Error) {
-            __error.stack = __stack;
-        }
-        throw __error;
-    }
-    }
-/**
- * `expected_address` must be 20 bytes (ETH address without 0x prefix).
- */
-export async function biniusVerifyEthAddress(proof: ArrayBuffer, expectedAddress: ArrayBuffer, asyncOpts_?: { signal: AbortSignal }): Promise<boolean> /*throws*/ {
-    const __stack = uniffiIsDebug ? new Error().stack : undefined;
-    try {
-        return await uniffiRustCallAsync(
-            /*rustCaller:*/ uniffiCaller,
-            /*rustFutureFunc:*/ () => {
-                return nativeModule().ubrn_uniffi_mopro_bindings_fn_func_binius_verify_eth_address(FfiConverterArrayBuffer.lower(proof),FfiConverterArrayBuffer.lower(expectedAddress)
-                );
-            },
-            /*pollFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_poll_i8,
-            /*cancelFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_cancel_i8,
-            /*completeFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_complete_i8,
-            /*freeFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_free_i8,
-            /*liftFunc:*/ FfiConverterBool.lift.bind(FfiConverterBool),
-            /*liftString:*/ FfiConverterString.lift,
-            /*asyncOpts:*/ asyncOpts_,
-            /*errorHandler:*/ FfiConverterTypeMoproError.lift.bind(FfiConverterTypeMoproError)
-        );
-    } catch (__error: any) {
-        if (uniffiIsDebug && __error instanceof Error) {
-            __error.stack = __stack;
-        }
-        throw __error;
-    }
-    }
-/**
- * `mac` must be 64 bytes (SHA-512 output size).
- */
-export async function biniusVerifyHmacSha512(proof: ArrayBuffer, mac: ArrayBuffer, asyncOpts_?: { signal: AbortSignal }): Promise<boolean> /*throws*/ {
-    const __stack = uniffiIsDebug ? new Error().stack : undefined;
-    try {
-        return await uniffiRustCallAsync(
-            /*rustCaller:*/ uniffiCaller,
-            /*rustFutureFunc:*/ () => {
-                return nativeModule().ubrn_uniffi_mopro_bindings_fn_func_binius_verify_hmac_sha512(FfiConverterArrayBuffer.lower(proof),FfiConverterArrayBuffer.lower(mac)
-                );
-            },
-            /*pollFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_poll_i8,
-            /*cancelFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_cancel_i8,
-            /*completeFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_complete_i8,
-            /*freeFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_free_i8,
-            /*liftFunc:*/ FfiConverterBool.lift.bind(FfiConverterBool),
-            /*liftString:*/ FfiConverterString.lift,
-            /*asyncOpts:*/ asyncOpts_,
-            /*errorHandler:*/ FfiConverterTypeMoproError.lift.bind(FfiConverterTypeMoproError)
-        );
-    } catch (__error: any) {
-        if (uniffiIsDebug && __error instanceof Error) {
-            __error.stack = __stack;
-        }
-        throw __error;
-    }
-    }
-/**
- * `expected_address` must be 20 bytes.
- */
-export async function biniusVerifyMnemonicToAddress(proof: ArrayBuffer, expectedAddress: ArrayBuffer, asyncOpts_?: { signal: AbortSignal }): Promise<boolean> /*throws*/ {
-    const __stack = uniffiIsDebug ? new Error().stack : undefined;
-    try {
-        return await uniffiRustCallAsync(
-            /*rustCaller:*/ uniffiCaller,
-            /*rustFutureFunc:*/ () => {
-                return nativeModule().ubrn_uniffi_mopro_bindings_fn_func_binius_verify_mnemonic_to_address(FfiConverterArrayBuffer.lower(proof),FfiConverterArrayBuffer.lower(expectedAddress)
-                );
-            },
-            /*pollFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_poll_i8,
-            /*cancelFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_cancel_i8,
-            /*completeFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_complete_i8,
-            /*freeFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_free_i8,
-            /*liftFunc:*/ FfiConverterBool.lift.bind(FfiConverterBool),
-            /*liftString:*/ FfiConverterString.lift,
-            /*asyncOpts:*/ asyncOpts_,
-            /*errorHandler:*/ FfiConverterTypeMoproError.lift.bind(FfiConverterTypeMoproError)
-        );
-    } catch (__error: any) {
-        if (uniffiIsDebug && __error instanceof Error) {
-            __error.stack = __stack;
-        }
-        throw __error;
-    }
-    }
-/**
- * `expected_seed` must be 64 bytes.
- */
-export async function biniusVerifyPbkdf2(proof: ArrayBuffer, iterations: /*u32*/number, expectedSeed: ArrayBuffer, asyncOpts_?: { signal: AbortSignal }): Promise<boolean> /*throws*/ {
-    const __stack = uniffiIsDebug ? new Error().stack : undefined;
-    try {
-        return await uniffiRustCallAsync(
-            /*rustCaller:*/ uniffiCaller,
-            /*rustFutureFunc:*/ () => {
-                return nativeModule().ubrn_uniffi_mopro_bindings_fn_func_binius_verify_pbkdf2(FfiConverterArrayBuffer.lower(proof),FfiConverterUInt32.lower(iterations),FfiConverterArrayBuffer.lower(expectedSeed)
-                );
-            },
-            /*pollFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_poll_i8,
-            /*cancelFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_cancel_i8,
-            /*completeFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_complete_i8,
-            /*freeFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_free_i8,
-            /*liftFunc:*/ FfiConverterBool.lift.bind(FfiConverterBool),
-            /*liftString:*/ FfiConverterString.lift,
-            /*asyncOpts:*/ asyncOpts_,
-            /*errorHandler:*/ FfiConverterTypeMoproError.lift.bind(FfiConverterTypeMoproError)
-        );
-    } catch (__error: any) {
-        if (uniffiIsDebug && __error instanceof Error) {
-            __error.stack = __stack;
-        }
-        throw __error;
-    }
-    }
-/**
- * `digest` must be 64 bytes (SHA-512 output size). The caller passes it
- * as `Vec<u8>` because UniFFI doesn't have a clean fixed-length-array type.
- */
-export async function biniusVerifySha512(proof: ArrayBuffer, messageLen: /*u64*/bigint, digest: ArrayBuffer, asyncOpts_?: { signal: AbortSignal }): Promise<boolean> /*throws*/ {
-    const __stack = uniffiIsDebug ? new Error().stack : undefined;
-    try {
-        return await uniffiRustCallAsync(
-            /*rustCaller:*/ uniffiCaller,
-            /*rustFutureFunc:*/ () => {
-                return nativeModule().ubrn_uniffi_mopro_bindings_fn_func_binius_verify_sha512(FfiConverterArrayBuffer.lower(proof),FfiConverterUInt64.lower(messageLen),FfiConverterArrayBuffer.lower(digest)
-                );
-            },
-            /*pollFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_poll_i8,
-            /*cancelFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_cancel_i8,
-            /*completeFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_complete_i8,
-            /*freeFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_free_i8,
-            /*liftFunc:*/ FfiConverterBool.lift.bind(FfiConverterBool),
-            /*liftString:*/ FfiConverterString.lift,
-            /*asyncOpts:*/ asyncOpts_,
-            /*errorHandler:*/ FfiConverterTypeMoproError.lift.bind(FfiConverterTypeMoproError)
-        );
-    } catch (__error: any) {
-        if (uniffiIsDebug && __error instanceof Error) {
-            __error.stack = __stack;
-        }
-        throw __error;
-    }
-    }
 export function generateCircomProof(zkeyPath: string, circuitInputs: string, proofLib: ProofLib): CircomProofResult /*throws*/ {
     return FfiConverterTypeCircomProofResult.lift(
         uniffiCaller.rustCallWithError(
@@ -652,6 +149,49 @@ export function moproHelloWorld(): string {
             /*liftString:*/ FfiConverterString.lift,
     ));
     }
+/**
+ * Prove the BIP-39 → Solana chain: mnemonic → PBKDF2 seed → SLIP-0010
+ * `m/44'/501'/{account_index}'/{change_index}'` → Ed25519 pubkey =
+ * Solana address. Binds the PQ destination and a recent blockhash
+ * into the public values.
+ *
+ * `mnemonic_bytes` is the UTF-8-encoded BIP-39 mnemonic (12 or 24
+ * words separated by single spaces), max 128 bytes for v1.
+ * `pq_destination_address` and `recent_blockhash` are 32 bytes each.
+ * `account_index` and `change_index` are the two variable hardened
+ * segments of the Solana BIP-44 path; pass `0, 0` to reproduce the
+ * classical wallet default at `m/44'/501'/0'/0'`. The adapter applies
+ * SLIP-0010 hardening (`| 0x80000000`) internally — callers pass the
+ * raw index.
+ * `num_iterations` is the PBKDF2 round count: BIP-39 production is
+ * 2048, tests may pass smaller values (e.g. 1 — the constraint shape
+ * is identical, only PBKDF2 / SHA-512 trace heights shrink).
+ */
+export async function plonky3ProveBip39ToSolana(mnemonicBytes: ArrayBuffer, pqDestinationAddress: ArrayBuffer, recentBlockhash: ArrayBuffer, accountIndex: /*u32*/number, changeIndex: /*u32*/number, numIterations: /*u32*/number, asyncOpts_?: { signal: AbortSignal }): Promise<StarkProveResult> /*throws*/ {
+    const __stack = uniffiIsDebug ? new Error().stack : undefined;
+    try {
+        return await uniffiRustCallAsync(
+            /*rustCaller:*/ uniffiCaller,
+            /*rustFutureFunc:*/ () => {
+                return nativeModule().ubrn_uniffi_mopro_bindings_fn_func_plonky3_prove_bip39_to_solana(FfiConverterArrayBuffer.lower(mnemonicBytes),FfiConverterArrayBuffer.lower(pqDestinationAddress),FfiConverterArrayBuffer.lower(recentBlockhash),FfiConverterUInt32.lower(accountIndex),FfiConverterUInt32.lower(changeIndex),FfiConverterUInt32.lower(numIterations)
+                );
+            },
+            /*pollFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_poll_rust_buffer,
+            /*cancelFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_cancel_rust_buffer,
+            /*completeFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_complete_rust_buffer,
+            /*freeFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_free_rust_buffer,
+            /*liftFunc:*/ FfiConverterTypeStarkProveResult.lift.bind(FfiConverterTypeStarkProveResult),
+            /*liftString:*/ FfiConverterString.lift,
+            /*asyncOpts:*/ asyncOpts_,
+            /*errorHandler:*/ FfiConverterTypeMoproError.lift.bind(FfiConverterTypeMoproError)
+        );
+    } catch (__error: any) {
+        if (uniffiIsDebug && __error instanceof Error) {
+            __error.stack = __stack;
+        }
+        throw __error;
+    }
+    }
 export async function plonky3ProveFibonacci(numSteps: /*u32*/number, asyncOpts_?: { signal: AbortSignal }): Promise<StarkProveResult> /*throws*/ {
     const __stack = uniffiIsDebug ? new Error().stack : undefined;
     try {
@@ -666,6 +206,38 @@ export async function plonky3ProveFibonacci(numSteps: /*u32*/number, asyncOpts_?
             /*completeFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_complete_rust_buffer,
             /*freeFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_free_rust_buffer,
             /*liftFunc:*/ FfiConverterTypeStarkProveResult.lift.bind(FfiConverterTypeStarkProveResult),
+            /*liftString:*/ FfiConverterString.lift,
+            /*asyncOpts:*/ asyncOpts_,
+            /*errorHandler:*/ FfiConverterTypeMoproError.lift.bind(FfiConverterTypeMoproError)
+        );
+    } catch (__error: any) {
+        if (uniffiIsDebug && __error instanceof Error) {
+            __error.stack = __stack;
+        }
+        throw __error;
+    }
+    }
+/**
+ * Verify a [`plonky3_prove_bip39_to_solana`] artifact. Returns the
+ * three 32-byte values bound into the proof's public inputs: the
+ * proven Solana address (the Ed25519 pubkey for `m/44'/501'/0'/0'`),
+ * the PQ destination address the prover committed to, and the
+ * recent blockhash.
+ */
+export async function plonky3VerifyBip39ToSolana(artifact: ArrayBuffer, asyncOpts_?: { signal: AbortSignal }): Promise<Bip39ToSolanaVerification> /*throws*/ {
+    const __stack = uniffiIsDebug ? new Error().stack : undefined;
+    try {
+        return await uniffiRustCallAsync(
+            /*rustCaller:*/ uniffiCaller,
+            /*rustFutureFunc:*/ () => {
+                return nativeModule().ubrn_uniffi_mopro_bindings_fn_func_plonky3_verify_bip39_to_solana(FfiConverterArrayBuffer.lower(artifact)
+                );
+            },
+            /*pollFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_poll_rust_buffer,
+            /*cancelFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_cancel_rust_buffer,
+            /*completeFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_complete_rust_buffer,
+            /*freeFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_free_rust_buffer,
+            /*liftFunc:*/ FfiConverterTypeBip39ToSolanaVerification.lift.bind(FfiConverterTypeBip39ToSolanaVerification),
             /*liftString:*/ FfiConverterString.lift,
             /*asyncOpts:*/ asyncOpts_,
             /*errorHandler:*/ FfiConverterTypeMoproError.lift.bind(FfiConverterTypeMoproError)
@@ -767,6 +339,73 @@ export function verifyNoirProof(circuitPath: string, proof: ArrayBuffer, onChain
 
 
 
+
+
+/**
+ * What `plonky3_verify_bip39_to_solana` returns on success: the three
+ * 32-byte values the proof committed to. The caller can compare these
+ * against expected values (e.g. address it expects to migrate from,
+ * blockhash it just fetched).
+ */
+export type Bip39ToSolanaVerification = {
+    solanaAddress: ArrayBuffer,
+    pqDestinationAddress: ArrayBuffer,
+    recentBlockhash: ArrayBuffer
+}
+
+/**
+ * Generated factory for {@link Bip39ToSolanaVerification} record objects.
+ */
+export const Bip39ToSolanaVerification = (() => {
+    const defaults = () => ({
+    });
+    const create = (() => {
+        return uniffiCreateRecord<Bip39ToSolanaVerification, ReturnType<typeof defaults>>(defaults);
+    })();
+    return Object.freeze({
+        /**
+         * Create a frozen instance of {@link Bip39ToSolanaVerification}, with defaults specified
+         * in Rust, in the {@link mopro_bindings} crate.
+         */
+        create,
+
+        /**
+         * Create a frozen instance of {@link Bip39ToSolanaVerification}, with defaults specified
+         * in Rust, in the {@link mopro_bindings} crate.
+         */
+        new: create,
+
+        /**
+         * Defaults specified in the {@link mopro_bindings} crate.
+         */
+        defaults: () => Object.freeze(defaults()) as Partial<Bip39ToSolanaVerification>,
+    });
+})();
+
+const FfiConverterTypeBip39ToSolanaVerification = (() => {
+    type TypeName = Bip39ToSolanaVerification;
+    class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
+        read(from: RustBuffer): TypeName {
+            return {
+                solanaAddress: FfiConverterArrayBuffer.read(from), 
+                pqDestinationAddress: FfiConverterArrayBuffer.read(from), 
+                recentBlockhash: FfiConverterArrayBuffer.read(from)
+            };
+        }
+        write(value: TypeName, into: RustBuffer): void {
+            FfiConverterArrayBuffer.write(value.solanaAddress, into);
+            FfiConverterArrayBuffer.write(value.pqDestinationAddress, into);
+            FfiConverterArrayBuffer.write(value.recentBlockhash, into);
+        }
+        allocationSize(value: TypeName): number {
+            return FfiConverterArrayBuffer.allocationSize(value.solanaAddress) + 
+            FfiConverterArrayBuffer.allocationSize(value.pqDestinationAddress) + 
+            FfiConverterArrayBuffer.allocationSize(value.recentBlockhash);
+            
+        }
+    };
+    return new FFIConverter();
+})();
 
 
 export type CircomProof = {
@@ -1744,60 +1383,6 @@ function uniffiEnsureInitialized() {
     if (bindingsContractVersion !== scaffoldingContractVersion) {
         throw new UniffiInternalError.ContractVersionMismatch(scaffoldingContractVersion, bindingsContractVersion);
     }
-    if (nativeModule().ubrn_uniffi_mopro_bindings_checksum_func_binius_bip32_reference_child_key() !== 24262) {
-        throw new UniffiInternalError.ApiChecksumMismatch("uniffi_mopro_bindings_checksum_func_binius_bip32_reference_child_key");
-    }
-    if (nativeModule().ubrn_uniffi_mopro_bindings_checksum_func_binius_eth_address_reference() !== 8577) {
-        throw new UniffiInternalError.ApiChecksumMismatch("uniffi_mopro_bindings_checksum_func_binius_eth_address_reference");
-    }
-    if (nativeModule().ubrn_uniffi_mopro_bindings_checksum_func_binius_mnemonic_to_address_reference() !== 55308) {
-        throw new UniffiInternalError.ApiChecksumMismatch("uniffi_mopro_bindings_checksum_func_binius_mnemonic_to_address_reference");
-    }
-    if (nativeModule().ubrn_uniffi_mopro_bindings_checksum_func_binius_pbkdf2_reference_seed() !== 51711) {
-        throw new UniffiInternalError.ApiChecksumMismatch("uniffi_mopro_bindings_checksum_func_binius_pbkdf2_reference_seed");
-    }
-    if (nativeModule().ubrn_uniffi_mopro_bindings_checksum_func_binius_prove_bip32() !== 52947) {
-        throw new UniffiInternalError.ApiChecksumMismatch("uniffi_mopro_bindings_checksum_func_binius_prove_bip32");
-    }
-    if (nativeModule().ubrn_uniffi_mopro_bindings_checksum_func_binius_prove_check_42() !== 15170) {
-        throw new UniffiInternalError.ApiChecksumMismatch("uniffi_mopro_bindings_checksum_func_binius_prove_check_42");
-    }
-    if (nativeModule().ubrn_uniffi_mopro_bindings_checksum_func_binius_prove_eth_address() !== 50581) {
-        throw new UniffiInternalError.ApiChecksumMismatch("uniffi_mopro_bindings_checksum_func_binius_prove_eth_address");
-    }
-    if (nativeModule().ubrn_uniffi_mopro_bindings_checksum_func_binius_prove_hmac_sha512() !== 3536) {
-        throw new UniffiInternalError.ApiChecksumMismatch("uniffi_mopro_bindings_checksum_func_binius_prove_hmac_sha512");
-    }
-    if (nativeModule().ubrn_uniffi_mopro_bindings_checksum_func_binius_prove_mnemonic_to_address() !== 32593) {
-        throw new UniffiInternalError.ApiChecksumMismatch("uniffi_mopro_bindings_checksum_func_binius_prove_mnemonic_to_address");
-    }
-    if (nativeModule().ubrn_uniffi_mopro_bindings_checksum_func_binius_prove_pbkdf2() !== 3203) {
-        throw new UniffiInternalError.ApiChecksumMismatch("uniffi_mopro_bindings_checksum_func_binius_prove_pbkdf2");
-    }
-    if (nativeModule().ubrn_uniffi_mopro_bindings_checksum_func_binius_prove_sha512() !== 40812) {
-        throw new UniffiInternalError.ApiChecksumMismatch("uniffi_mopro_bindings_checksum_func_binius_prove_sha512");
-    }
-    if (nativeModule().ubrn_uniffi_mopro_bindings_checksum_func_binius_verify_bip32() !== 60369) {
-        throw new UniffiInternalError.ApiChecksumMismatch("uniffi_mopro_bindings_checksum_func_binius_verify_bip32");
-    }
-    if (nativeModule().ubrn_uniffi_mopro_bindings_checksum_func_binius_verify_check_42() !== 48588) {
-        throw new UniffiInternalError.ApiChecksumMismatch("uniffi_mopro_bindings_checksum_func_binius_verify_check_42");
-    }
-    if (nativeModule().ubrn_uniffi_mopro_bindings_checksum_func_binius_verify_eth_address() !== 21677) {
-        throw new UniffiInternalError.ApiChecksumMismatch("uniffi_mopro_bindings_checksum_func_binius_verify_eth_address");
-    }
-    if (nativeModule().ubrn_uniffi_mopro_bindings_checksum_func_binius_verify_hmac_sha512() !== 2716) {
-        throw new UniffiInternalError.ApiChecksumMismatch("uniffi_mopro_bindings_checksum_func_binius_verify_hmac_sha512");
-    }
-    if (nativeModule().ubrn_uniffi_mopro_bindings_checksum_func_binius_verify_mnemonic_to_address() !== 25804) {
-        throw new UniffiInternalError.ApiChecksumMismatch("uniffi_mopro_bindings_checksum_func_binius_verify_mnemonic_to_address");
-    }
-    if (nativeModule().ubrn_uniffi_mopro_bindings_checksum_func_binius_verify_pbkdf2() !== 12534) {
-        throw new UniffiInternalError.ApiChecksumMismatch("uniffi_mopro_bindings_checksum_func_binius_verify_pbkdf2");
-    }
-    if (nativeModule().ubrn_uniffi_mopro_bindings_checksum_func_binius_verify_sha512() !== 11408) {
-        throw new UniffiInternalError.ApiChecksumMismatch("uniffi_mopro_bindings_checksum_func_binius_verify_sha512");
-    }
     if (nativeModule().ubrn_uniffi_mopro_bindings_checksum_func_generate_circom_proof() !== 27681) {
         throw new UniffiInternalError.ApiChecksumMismatch("uniffi_mopro_bindings_checksum_func_generate_circom_proof");
     }
@@ -1816,8 +1401,14 @@ function uniffiEnsureInitialized() {
     if (nativeModule().ubrn_uniffi_mopro_bindings_checksum_func_mopro_hello_world() !== 12216) {
         throw new UniffiInternalError.ApiChecksumMismatch("uniffi_mopro_bindings_checksum_func_mopro_hello_world");
     }
+    if (nativeModule().ubrn_uniffi_mopro_bindings_checksum_func_plonky3_prove_bip39_to_solana() !== 32416) {
+        throw new UniffiInternalError.ApiChecksumMismatch("uniffi_mopro_bindings_checksum_func_plonky3_prove_bip39_to_solana");
+    }
     if (nativeModule().ubrn_uniffi_mopro_bindings_checksum_func_plonky3_prove_fibonacci() !== 56014) {
         throw new UniffiInternalError.ApiChecksumMismatch("uniffi_mopro_bindings_checksum_func_plonky3_prove_fibonacci");
+    }
+    if (nativeModule().ubrn_uniffi_mopro_bindings_checksum_func_plonky3_verify_bip39_to_solana() !== 43840) {
+        throw new UniffiInternalError.ApiChecksumMismatch("uniffi_mopro_bindings_checksum_func_plonky3_verify_bip39_to_solana");
     }
     if (nativeModule().ubrn_uniffi_mopro_bindings_checksum_func_plonky3_verify_fibonacci() !== 22933) {
         throw new UniffiInternalError.ApiChecksumMismatch("uniffi_mopro_bindings_checksum_func_plonky3_verify_fibonacci");
@@ -1840,6 +1431,7 @@ function uniffiEnsureInitialized() {
 export default Object.freeze({
   initialize: uniffiEnsureInitialized,
   converters: {
+    FfiConverterTypeBip39ToSolanaVerification,
     FfiConverterTypeCircomProof,
     FfiConverterTypeCircomProofResult,
     FfiConverterTypeG1,

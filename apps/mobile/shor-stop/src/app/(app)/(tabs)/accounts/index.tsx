@@ -8,15 +8,16 @@ import Button from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { FilterBar } from '@/components/ui/filter-bar';
 import { Icon } from '@/components/ui/icon';
-import type { Algorithm } from '@/constants/types';
+import type { Algorithm, SourceAlgorithm } from '@/constants/types';
 import { useAccounts, type Account } from '@/context/accounts-context';
 
-type AccountFilter = 'all' | Algorithm;
+type AccountFilter = 'all' | Algorithm | SourceAlgorithm;
 
 const FILTER_OPTIONS: { value: AccountFilter; label: string }[] = [
   { value: 'all', label: 'All' },
-  { value: 'fn-dsa', label: 'FN-DSA' },
   { value: 'ml-dsa', label: 'ML-DSA' },
+  { value: 'ecdsa', label: 'ECDSA' },
+  { value: 'ed25519', label: 'Ed25519' },
 ];
 
 type TitleItem = { kind: 'title' };
@@ -89,18 +90,24 @@ export default function AccountsScreen() {
       const { data: account } = item;
       const masked = account.publicKey.slice(0, 10) + '...' + account.publicKey.slice(-6);
       return (
-        <Card style={styles.accountRow}>
-          <View style={styles.accountIconWrap}>
-            <Icon name="shield-checkmark" size={18} color={styles.accountIconColor.color} />
-          </View>
-          <View style={styles.accountContent}>
-            <Text style={styles.accountTitle}>{account.label ?? masked}</Text>
-            {account.label && <Text style={styles.accountKeyMuted}>{masked}</Text>}
-            <DataRow label="ALGORITHM:" value={account.algorithm.toUpperCase()} />
-            <DataRow label="CHAIN:" value={account.chain.toUpperCase()} />
-          </View>
-          <Icon name="chevron-forward" size={16} color={styles.chevronColor.color} />
-        </Card>
+        <Pressable
+          onPress={() => router.push(`/accounts/${account.id}`)}
+          style={({ pressed }) => pressed && styles.rowPressed}
+          accessibilityRole="button"
+        >
+          <Card style={styles.accountRow}>
+            <View style={styles.accountIconWrap}>
+              <Icon name="shield-checkmark" size={18} color={styles.accountIconColor.color} />
+            </View>
+            <View style={styles.accountContent}>
+              <Text style={styles.accountTitle}>{account.label ?? masked}</Text>
+              {account.label && <Text style={styles.accountKeyMuted}>{masked}</Text>}
+              <DataRow label="ALGORITHM:" value={account.algorithm.toUpperCase()} />
+              <DataRow label="CHAIN:" value={account.chain.toUpperCase()} />
+            </View>
+            <Icon name="chevron-forward" size={16} color={styles.chevronColor.color} />
+          </Card>
+        </Pressable>
       );
     },
     [filter],
@@ -109,7 +116,7 @@ export default function AccountsScreen() {
   const keyExtractor = useCallback((item: SectionItem) => {
     if (item.kind === 'title') return 'title';
     if (item.kind === 'empty') return 'empty';
-    return item.data.publicKey;
+    return item.data.id;
   }, []);
 
   if (!isLoading && accounts.length === 0) {
@@ -138,6 +145,14 @@ export default function AccountsScreen() {
               onPress={() => router.navigate('/accounts/generate')}
               haptic="medium"
             />
+            <Pressable
+              style={styles.importRow}
+              onPress={() => router.navigate('/accounts/import')}
+              accessibilityRole="button"
+            >
+              <Icon name="qr-code-outline" size={18} color={styles.importIconColor.color} />
+              <Text style={styles.importLabel}>Import legacy accounts</Text>
+            </Pressable>
           </View>
         }
         showsVerticalScrollIndicator={false}
@@ -191,9 +206,13 @@ function NoAccountsView({ bottomInset }: { bottomInset: number }) {
             haptic="medium"
           />
         </View>
-        <Pressable style={styles.importRow} onPress={() => {}} accessibilityRole="button">
+        <Pressable
+          style={styles.importRow}
+          onPress={() => router.navigate('/accounts/import')}
+          accessibilityRole="button"
+        >
           <Icon name="qr-code-outline" size={18} color={styles.importIconColor.color} />
-          <Text style={styles.importLabel}>Import existing PQ Account</Text>
+          <Text style={styles.importLabel}>Import legacy accounts</Text>
         </Pressable>
       </Card>
     </View>
@@ -239,6 +258,7 @@ const styles = StyleSheet.create(theme => ({
     alignItems: 'center',
     gap: theme.spacing.md,
   },
+  rowPressed: { opacity: 0.75 },
   accountIconWrap: {
     width: 40,
     height: 40,

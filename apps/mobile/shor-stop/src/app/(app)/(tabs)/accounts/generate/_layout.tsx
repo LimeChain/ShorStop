@@ -4,11 +4,12 @@ import { useColorScheme } from 'react-native';
 
 import { BackButton } from '@/components/ui/back-button';
 import { Colors, Fonts } from '@/constants/theme';
-import type { Algorithm } from '@/constants/types';
 
+// Step state for the create-PQ-account flow. The algorithm itself is
+// fixed (ML-DSA-65) for the PoC — see project_pq_signature_scope.md.
+// We only persist the just-generated public key across navigation in
+// case the user backs into the flow.
 interface GenerateState {
-  algorithm: Algorithm;
-  setAlgorithm: (a: Algorithm) => void;
   publicKey: string | null;
   setPublicKey: (pk: string) => void;
   clear: () => void;
@@ -25,16 +26,14 @@ export function useGenerate() {
 export default function GenerateLayout() {
   const scheme = useColorScheme();
   const c = scheme === 'dark' ? Colors.dark : Colors.light;
-  const [algorithm, setAlgorithm] = useState<Algorithm>('fn-dsa');
   const [publicKey, setPublicKey] = useState<string | null>(null);
 
   const clear = useCallback(() => {
     setPublicKey(null);
-    setAlgorithm('fn-dsa');
   }, []);
 
   return (
-    <GenerateContext.Provider value={{ algorithm, setAlgorithm, publicKey, setPublicKey, clear }}>
+    <GenerateContext.Provider value={{ publicKey, setPublicKey, clear }}>
       <Stack
         screenOptions={{
           headerStyle: { backgroundColor: c.background },

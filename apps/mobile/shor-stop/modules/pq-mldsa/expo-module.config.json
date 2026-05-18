@@ -1,0 +1,9 @@
+{
+  "platforms": ["ios", "android"],
+  "ios": {
+    "modules": ["PqMldsaModule"]
+  },
+  "android": {
+    "modules": ["expo.modules.pqmldsa.PqMldsaModule"]
+  }
+}

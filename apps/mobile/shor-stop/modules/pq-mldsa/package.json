@@ -1,0 +1,10 @@
+{
+  "name": "pq-mldsa",
+  "version": "0.1.0",
+  "description": "ML-DSA-65 keypair generation, AES-256-GCM-wrapped storage, and detached signing. Wraps pq-code-package/mldsa-native.",
+  "main": "src/index.ts",
+  "private": true,
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

@@ -24,7 +24,9 @@ export default function AccountsLayout() {
       }}
     >
       <Stack.Screen name="index" options={{ headerTitle: 'ACCOUNTS' }} />
+      <Stack.Screen name="[id]" options={{ headerTitle: 'ACCOUNT' }} />
       <Stack.Screen name="generate" options={{ headerShown: false }} />
+      <Stack.Screen name="import" options={{ headerShown: false }} />
     </Stack>
   );
 }

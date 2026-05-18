@@ -1,7 +1,5 @@
 import { createContext, useCallback, useContext, useState, type PropsWithChildren } from 'react';
 
-import type { ComputeEngine, ProofEngine } from '@/constants/types';
-
 export interface ProofResult {
   id: string;
   rootHash: string;
@@ -10,17 +8,17 @@ export interface ProofResult {
   feeEstimate: string;
 }
 
+// Migration flow state. The mnemonic is no longer held here — it lives
+// in the wallet vault, encrypted under the MEK, and is loaded
+// transiently inside the proving screen behind a PIN prompt. The
+// derivation index is no longer a free user input either; it's pinned
+// by whichever imported legacy account the user selects (those records
+// already carry the `derivationPath` discovered at import time).
 interface MigrationState {
-  seedPhrase: string;
-  setSeedPhrase: (v: string) => void;
-  selectedAccountKey: string | null;
-  setSelectedAccountKey: (key: string | null) => void;
-  derivationIndex: number;
-  setDerivationIndex: (idx: number) => void;
-  computeEngine: ComputeEngine;
-  setComputeEngine: (v: ComputeEngine) => void;
-  proofEngine: ProofEngine;
-  setProofEngine: (v: ProofEngine) => void;
+  selectedLegacyAccountId: string | null;
+  setSelectedLegacyAccountId: (id: string | null) => void;
+  selectedPqAccountId: string | null;
+  setSelectedPqAccountId: (id: string | null) => void;
   proof: ProofResult | null;
   setProof: (p: ProofResult) => void;
   reset: () => void;
@@ -35,35 +33,23 @@ export function useMigration() {
 }
 
 export function MigrationProvider({ children }: PropsWithChildren) {
-  const [seedPhrase, setSeedPhrase] = useState('');
-  const [selectedAccountKey, setSelectedAccountKey] = useState<string | null>(null);
-  const [derivationIndex, setDerivationIndex] = useState(0);
-  const [computeEngine, setComputeEngine] = useState<ComputeEngine>('gpu');
-  const [proofEngine, setProofEngine] = useState<ProofEngine>('jolt');
+  const [selectedLegacyAccountId, setSelectedLegacyAccountId] = useState<string | null>(null);
+  const [selectedPqAccountId, setSelectedPqAccountId] = useState<string | null>(null);
   const [proof, setProof] = useState<ProofResult | null>(null);
 
   const reset = useCallback(() => {
-    setSeedPhrase('');
-    setSelectedAccountKey(null);
-    setDerivationIndex(0);
-    setComputeEngine('gpu');
-    setProofEngine('jolt');
+    setSelectedLegacyAccountId(null);
+    setSelectedPqAccountId(null);
     setProof(null);
   }, []);
 
   return (
     <MigrationContext.Provider
       value={{
-        seedPhrase,
-        setSeedPhrase,
-        selectedAccountKey,
-        setSelectedAccountKey,
-        derivationIndex,
-        setDerivationIndex,
-        computeEngine,
-        setComputeEngine,
-        proofEngine,
-        setProofEngine,
+        selectedLegacyAccountId,
+        setSelectedLegacyAccountId,
+        selectedPqAccountId,
+        setSelectedPqAccountId,
         proof,
         setProof,
         reset,

@@ -1,12 +1,12 @@
 import Button from '@/components/ui/button';
-import { useSession } from '@/context/auth-context';
+import { useAuthGate } from '@/context/auth-gate';
 import { View } from 'react-native';
 
 export default function TabTwoScreen() {
-  const { signOut } = useSession();
+  const { lock } = useAuthGate();
   return (
     <View>
-      <Button label="Log out" onPress={signOut}></Button>
+      <Button label="Lock" onPress={lock}></Button>
     </View>
   );
 }

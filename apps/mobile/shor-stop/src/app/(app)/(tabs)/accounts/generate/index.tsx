@@ -5,7 +5,6 @@ import { ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StyleSheet } from 'react-native-unistyles';
 
-import { AlgorithmCard } from '@/components/ui/algorithm-card';
 import Button from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { CopyButton } from '@/components/ui/copy-button';
@@ -13,55 +12,48 @@ import { Icon } from '@/components/ui/icon';
 import { SectionLabel } from '@/components/ui/text';
 import { Spinner } from '@/components/ui/spinner';
 import { useAccounts } from '@/context/accounts-context';
+import { useAuthGate } from '@/context/auth-gate';
 import { useHistory } from '@/context/history-context';
 import { useGenerate } from './_layout';
 
-type GenerationPhase = 'idle' | 'generating' | 'complete';
-
-async function generatePublicKey(): Promise<string> {
-  const bytes = await Crypto.getRandomBytesAsync(32);
-  return (
-    'pqpub1' +
-    Array.from(bytes)
-      .map(b => b.toString(16).padStart(2, '0'))
-      .join('')
-  );
-}
-
-async function generateEventId(): Promise<string> {
-  const bytes = await Crypto.getRandomBytesAsync(8);
-  return Array.from(bytes)
-    .map(b => b.toString(16).padStart(2, '0'))
-    .join('');
-}
+type Phase = 'idle' | 'generating' | 'complete' | 'error';
 
 export default function GenerateScreen() {
-  const { algorithm, setAlgorithm, publicKey, setPublicKey, clear } = useGenerate();
-  const { addAccount } = useAccounts();
+  const { publicKey, setPublicKey, clear } = useGenerate();
+  const { createPqAccount } = useAccounts();
   const { addEvent } = useHistory();
+  const { requireAuth } = useAuthGate();
   const insets = useSafeAreaInsets();
-  const [phase, setPhase] = useState<GenerationPhase>('idle');
+  const [phase, setPhase] = useState<Phase>('idle');
+  const [errorMsg, setErrorMsg] = useState('');
 
   const handleGenerate = useCallback(async () => {
-    setPhase('generating');
-    await new Promise(resolve => setTimeout(resolve, 800));
-    const pk = await generatePublicKey();
-    const eventId = await generateEventId();
-    const now = Date.now();
-
-    addAccount({ publicKey: pk, algorithm, chain: 'solana', createdAt: now });
-    addEvent({
-      id: eventId,
-      timestamp: now,
-      type: 'account_created',
-      publicKey: pk,
-      algorithm,
-      chain: 'solana',
+    const result = await requireAuth({
+      reason: 'Authenticate to generate a new account',
+      needsMek: true,
+      cancellable: true,
     });
-
-    setPublicKey(pk);
-    setPhase('complete');
-  }, [algorithm, addAccount, addEvent, setPublicKey]);
+    if (!result.ok) return;
+    setPhase('generating');
+    try {
+      const account = await createPqAccount({ chain: 'solana' }, result.mek);
+      addEvent({
+        id: Crypto.randomUUID(),
+        timestamp: Date.now(),
+        type: 'account_created',
+        publicKey: account.publicKey,
+        algorithm: account.algorithm,
+        chain: account.chain,
+      });
+      setPublicKey(account.publicKey);
+      setPhase('complete');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Key generation failed.');
+      setPhase('error');
+    } finally {
+      result.mek.clear();
+    }
+  }, [requireAuth, createPqAccount, addEvent, setPublicKey]);
 
   const handleDone = useCallback(() => {
     clear();
@@ -75,29 +67,19 @@ export default function GenerateScreen() {
     >
       <Text style={styles.pageTitle}>Generate Identity</Text>
       <Text style={styles.pageSubtitle}>
-        Initialize a post-quantum cryptographic keypair for node authentication.
+        Initialize a post-quantum cryptographic keypair. The private key is wrapped under
+        your master key and never leaves the device.
       </Text>
 
       <View style={styles.section}>
-        <SectionLabel text="ALGORITHM SELECTION" />
-        <View style={styles.algorithmRow}>
-          <AlgorithmCard
-            title="FN-DSA"
-            subtitle="FALCON Level 5."
-            description="Recommended for general signing."
-            selected={algorithm === 'fn-dsa'}
-            disabled={phase !== 'idle'}
-            onSelect={() => setAlgorithm('fn-dsa')}
-          />
-          <AlgorithmCard
-            title="ML-DSA"
-            subtitle="Dilithium Level 5."
-            description="High security margin."
-            selected={algorithm === 'ml-dsa'}
-            disabled={phase !== 'idle'}
-            onSelect={() => setAlgorithm('ml-dsa')}
-          />
-        </View>
+        <SectionLabel text="ALGORITHM" />
+        <Card style={styles.algorithmRow}>
+          <Icon name="shield-checkmark" size={20} color={styles.algorithmIconColor.color} />
+          <View style={styles.algorithmContent}>
+            <Text style={styles.algorithmTitle}>ML-DSA-65</Text>
+            <Text style={styles.algorithmSubtitle}>Dilithium · FIPS 204 · NIST Level 3</Text>
+          </View>
+        </Card>
       </View>
 
       {phase === 'idle' && (
@@ -114,13 +96,19 @@ export default function GenerateScreen() {
 
       {phase === 'generating' && <Spinner />}
 
+      {phase === 'error' && (
+        <Card style={styles.errorCard}>
+          <Icon name="close-circle" size={20} color={styles.errorIconColor.color} />
+          <Text style={styles.errorBody}>{errorMsg}</Text>
+        </Card>
+      )}
+
       {phase === 'complete' && publicKey && (
         <>
           <View style={styles.section}>
-            <SectionLabel text="GENERATED MATERIAL" />
-            <Text style={styles.keyLabel}>Public Key (Distributable)</Text>
+            <SectionLabel text="PUBLIC KEY" />
             <Card style={styles.publicKeyCard}>
-              <Text style={styles.publicKeyText} selectable>
+              <Text style={styles.publicKeyText} selectable numberOfLines={6}>
                 {publicKey}
               </Text>
               <CopyButton value={publicKey} />
@@ -132,7 +120,8 @@ export default function GenerateScreen() {
             <View style={styles.successText}>
               <Text style={styles.successTitle}>Account Created</Text>
               <Text style={styles.successBody}>
-                Your PQ account has been saved. Manage it from the Accounts tab.
+                Your PQ account has been saved. The private key is sealed under your
+                master key in secure storage.
               </Text>
             </View>
           </Card>
@@ -174,7 +163,19 @@ const styles = StyleSheet.create(theme => ({
   section: { gap: theme.spacing.sm },
   algorithmRow: {
     flexDirection: 'row',
-    gap: theme.spacing.sm,
+    alignItems: 'center',
+    gap: theme.spacing.md,
+  },
+  algorithmIconColor: { color: theme.colors.primary },
+  algorithmContent: { flex: 1, gap: 2 },
+  algorithmTitle: {
+    ...theme.fonts.subtitle,
+    fontWeight: '600',
+    color: theme.colors.text,
+  },
+  algorithmSubtitle: {
+    ...theme.fonts.bodySmall,
+    color: theme.colors.textSecondary,
   },
   tray: {
     borderRadius: theme.radius.xl,
@@ -183,10 +184,6 @@ const styles = StyleSheet.create(theme => ({
     backgroundColor: theme.colors.backgroundElevated,
     borderColor: theme.colors.border,
   },
-  keyLabel: {
-    ...theme.fonts.bodySmall,
-    color: theme.colors.textSecondary,
-  },
   publicKeyCard: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -194,7 +191,7 @@ const styles = StyleSheet.create(theme => ({
   },
   publicKeyText: {
     ...theme.fonts.mono,
-    fontSize: 12,
+    fontSize: 11,
     color: theme.colors.text,
     flex: 1,
   },
@@ -204,10 +201,7 @@ const styles = StyleSheet.create(theme => ({
     gap: theme.spacing.md,
   },
   successIconColor: { color: theme.colors.success },
-  successText: {
-    flex: 1,
-    gap: theme.spacing.xs,
-  },
+  successText: { flex: 1, gap: theme.spacing.xs },
   successTitle: {
     ...theme.fonts.subtitle,
     fontWeight: '600',
@@ -216,5 +210,16 @@ const styles = StyleSheet.create(theme => ({
   successBody: {
     ...theme.fonts.bodySmall,
     color: theme.colors.textSecondary,
+  },
+  errorCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.md,
+  },
+  errorIconColor: { color: theme.colors.error },
+  errorBody: {
+    ...theme.fonts.bodySmall,
+    color: theme.colors.error,
+    flex: 1,
   },
 }));

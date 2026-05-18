@@ -3,6 +3,7 @@ import { Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StyleSheet } from 'react-native-unistyles';
 
+import { PIN_LENGTH } from '@/constants/pin';
 import { Spacing } from '@/constants/theme';
 import { PinInput } from './pin-input';
 import { PinKeyboard } from './pin-keyboard';
@@ -16,13 +17,11 @@ interface AuthProps {
   onBiometric?: () => void;
 }
 
-const DEFAULT_LENGTH = 6;
-
 export default function Auth({
   title,
   pin,
   onPinChange,
-  pinLength = DEFAULT_LENGTH,
+  pinLength = PIN_LENGTH,
   message,
   onBiometric,
 }: AuthProps) {

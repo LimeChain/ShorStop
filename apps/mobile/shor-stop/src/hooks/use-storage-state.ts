@@ -32,14 +32,13 @@ export async function setStorageItemAsync(key: string, value: string | null) {
 }
 
 export function useStorageState(key: string): UseStateHook<string> {
-  // Public
   const [state, setState] = useAsyncState<string>();
 
-  // Get
   useEffect(() => {
+    let cancelled = false;
     if (Platform.OS === 'web') {
       try {
-        if (typeof localStorage !== 'undefined') {
+        if (typeof localStorage !== 'undefined' && !cancelled) {
           setState(localStorage.getItem(key));
         }
       } catch (e) {
@@ -47,16 +46,20 @@ export function useStorageState(key: string): UseStateHook<string> {
       }
     } else {
       SecureStore.getItemAsync(key).then((value: string | null) => {
-        setState(value);
+        if (!cancelled) setState(value);
       });
     }
+    return () => {
+      cancelled = true;
+    };
   }, [key, setState]);
 
-  // Set
   const setValue = useCallback(
     (value: string | null) => {
       setState(value);
-      setStorageItemAsync(key, value);
+      setStorageItemAsync(key, value).catch(e => {
+        console.error(`Failed to persist ${key}:`, e);
+      });
     },
     [key, setState],
   );

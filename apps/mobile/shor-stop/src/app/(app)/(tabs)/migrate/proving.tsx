@@ -1,215 +1,461 @@
 import * as Crypto from 'expo-crypto';
 import { router } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
-import { cancelAnimation, Easing, runOnJS, useSharedValue, withTiming } from 'react-native-reanimated';
+import {
+  plonky3ProveBip39ToSolana,
+  plonky3VerifyBip39ToSolana,
+} from 'mopro-ffi';
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StyleSheet } from 'react-native-unistyles';
 
-import { CircularProgress } from '@/components/ui/circular-progress';
 import { Icon } from '@/components/ui/icon';
-import { FORGE_LOG_SEQUENCE, type LogEntry } from '@/data/dummy';
-import { useAccounts } from '@/context/accounts-context';
+import {
+  isPqAccount,
+  useAccounts,
+  type LegacyAccount,
+  type PqAccount,
+} from '@/context/accounts-context';
+import { useAuthGate } from '@/context/auth-gate';
 import { useHistory } from '@/context/history-context';
 import { useMigration } from '@/context/migration-context';
+import { useMopro } from '@/context/mopro-context';
 import { useProofs } from '@/context/proofs-context';
 import { chainToSourceAlgorithm } from '@/constants/types';
+import { parseSolanaDerivationIndex } from '@/security/derivation-solana';
+import { SecureString } from '@/security/secure-string';
+import { hasStoredMnemonic, loadMnemonic } from '@/security/wallet-vault';
 
-const PROVE_DURATION = 8000;
-const CANCEL_DRAIN_MS = 600;
+// PBKDF2 round count baked into the BIP-39 spec. Smaller values produce
+// proofs over an *identical* constraint shape (same AIRs, same lookups)
+// but with shorter PBKDF2 / SHA-512 trace heights, so they're great for
+// smoke runs. Production must use 2048 to bind to a real BIP-39 seed.
+const BIP39_PBKDF2_ITERATIONS = 2048;
+
+// Both 32 because that's what `plonky3_prove_bip39_to_solana` accepts —
+// PQ destination addresses and Solana blockhashes are both 32 bytes.
+const ADDRESS_BYTES = 32;
+
+interface ProveStep {
+  id: string;
+  label: string;
+}
+const PROVE_STEPS: ProveStep[] = [
+  { id: 'load-mnemonic', label: 'Loading mnemonic' },
+  { id: 'generate-proof', label: 'Generating proof' },
+  { id: 'verify-proof', label: 'Verifying proof' },
+  { id: 'record', label: 'Recording' },
+];
+
+function bytesToHex(view: Uint8Array, offset: number, length: number): string {
+  let out = '';
+  for (let i = offset; i < offset + length; i++) {
+    out += view[i].toString(16).padStart(2, '0');
+  }
+  return out;
+}
+
+function uint8ToArrayBuffer(view: Uint8Array): ArrayBuffer {
+  return view.buffer.slice(view.byteOffset, view.byteOffset + view.byteLength) as ArrayBuffer;
+}
+
+function shortHash(view: Uint8Array): string {
+  const head = bytesToHex(view, 0, Math.min(4, view.length));
+  const tail = bytesToHex(view, Math.max(0, view.length - 4), Math.min(4, view.length));
+  return `0x${head}...${tail}`;
+}
+
+async function deriveDemoPqDestination(publicKey: string): Promise<Uint8Array> {
+  const digestHex = await Crypto.digestStringAsync(
+    Crypto.CryptoDigestAlgorithm.SHA256,
+    publicKey,
+    { encoding: Crypto.CryptoEncoding.HEX },
+  );
+  const out = new Uint8Array(ADDRESS_BYTES);
+  for (let i = 0; i < ADDRESS_BYTES; i++) {
+    out[i] = parseInt(digestHex.substring(i * 2, i * 2 + 2), 16);
+  }
+  return out;
+}
+
+function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
+}
+
+type Phase = 'authenticating' | 'proving' | 'error';
 
 export default function ProvingScreen() {
   const insets = useSafeAreaInsets();
-  const { setProof, selectedAccountKey } = useMigration();
+  const { setProof, selectedLegacyAccountId, selectedPqAccountId } = useMigration();
   const { addProof } = useProofs();
   const { addEvent } = useHistory();
   const { accounts } = useAccounts();
+  const { ready: moproReady, error: moproError } = useMopro();
+  const { requireAuth } = useAuthGate();
 
-  const progress = useSharedValue(0);
-  const [displayPct, setDisplayPct] = useState(0);
-  const [logs, setLogs] = useState<LogEntry[]>([]);
-  const [cancelling, setCancelling] = useState(false);
-  const logIndexRef = useRef(0);
+  const [phase, setPhase] = useState<Phase>('authenticating');
+  const [stepIndex, setStepIndex] = useState(0);
+  const [errorMsg, setErrorMsg] = useState('');
+  const mnemonicRef = useRef<SecureString | null>(null);
   const cancelled = useRef(false);
+  const startedRef = useRef(false);
+  const accountsRef = useRef(accounts);
+  accountsRef.current = accounts;
+  const selectedLegacyIdRef = useRef(selectedLegacyAccountId);
+  selectedLegacyIdRef.current = selectedLegacyAccountId;
+  const selectedPqIdRef = useRef(selectedPqAccountId);
+  selectedPqIdRef.current = selectedPqAccountId;
+  const moproReadyRef = useRef(moproReady);
+  moproReadyRef.current = moproReady;
+  const moproErrorRef = useRef(moproError);
+  moproErrorRef.current = moproError;
 
-  const handleComplete = useCallback(async () => {
-    if (cancelled.current) return;
-
-    const idBytes = await Crypto.getRandomBytesAsync(8);
-    const id = Array.from(idBytes)
-      .map(b => b.toString(16).padStart(2, '0'))
-      .join('');
-
-    const hashBytes = await Crypto.getRandomBytesAsync(32);
-    const rootHash =
-      '0x' +
-      Array.from(hashBytes.slice(0, 4))
-        .map(b => b.toString(16).padStart(2, '0'))
-        .join('') +
-      '...' +
-      Array.from(hashBytes.slice(28))
-        .map(b => b.toString(16).padStart(2, '0'))
-        .join('');
-
-    const activeAccount =
-      accounts.find(a => a.publicKey === selectedAccountKey) ?? accounts[0];
-    const algorithm = activeAccount?.algorithm ?? 'fn-dsa';
-    const chain = activeAccount?.chain ?? 'solana';
-    const sourceAlgorithm = chainToSourceAlgorithm(chain);
-    const pqPublicKey = activeAccount?.publicKey ?? 'pqpub1unknown';
-    const legacyAddress = '0x' + id + '...unknown';
-
-    addProof({
-      id,
-      rootHash,
-      generatedAt: Date.now(),
-      target: 'Solana Mainnet',
-      feeEstimate: '0.000005 SOL',
-      algorithm,
-      chain,
-      sourceAlgorithm,
-      pqPublicKey,
-      legacyAddress,
-      status: 'ready',
-    });
-
-    addEvent({
-      id: id + '_evt',
-      timestamp: Date.now(),
-      type: 'proof_generated',
-      proofId: id,
-      rootHash,
-      target: 'Solana Mainnet',
-      algorithm,
-      chain,
-    });
-
-    setProof({
-      id,
-      rootHash,
-      generatedAt: Date.now(),
-      target: 'Solana Mainnet',
-      feeEstimate: '0.000005 SOL',
-    });
-
-    router.replace('/migrate/ready');
-  }, [accounts, selectedAccountKey, addProof, addEvent, setProof]);
-
-  const handleCancel = useCallback(() => {
-    if (cancelling) return;
-    setCancelling(true);
+  const handleCancel = () => {
     cancelled.current = true;
-    cancelAnimation(progress);
-    setTimeout(() => router.back(), CANCEL_DRAIN_MS);
-  }, [cancelling, progress]);
+    mnemonicRef.current?.clear();
+    mnemonicRef.current = null;
+    router.back();
+  };
 
   useEffect(() => {
-    progress.value = withTiming(1, { duration: PROVE_DURATION, easing: Easing.linear }, finished => {
-      if (finished) runOnJS(handleComplete)();
-    });
-
-    const interval = setInterval(() => {
-      const pct = Math.round(progress.value * 100);
-      runOnJS(setDisplayPct)(pct);
-
-      const targetCount = Math.floor((pct / 100) * FORGE_LOG_SEQUENCE.length);
-      if (logIndexRef.current < targetCount) {
-        const newEntries = FORGE_LOG_SEQUENCE.slice(logIndexRef.current, targetCount);
-        runOnJS(setLogs)((prev: LogEntry[]) => [...prev, ...newEntries]);
-        logIndexRef.current = targetCount;
-      }
-    }, 200);
-
     return () => {
-      clearInterval(interval);
-      cancelAnimation(progress);
+      cancelled.current = true;
+      mnemonicRef.current?.clear();
+      mnemonicRef.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    if (startedRef.current) return;
+    startedRef.current = true;
+
+    (async () => {
+      const authResult = await requireAuth({
+        reason: 'Authenticate to generate proof',
+        needsMek: true,
+        cancellable: true,
+      });
+      if (!authResult.ok) {
+        router.back();
+        return;
+      }
+      const mek = authResult.mek;
+
+      try {
+        setPhase('proving');
+        setStepIndex(0);
+
+        if (!(await hasStoredMnemonic())) {
+          setErrorMsg('No stored mnemonic — import legacy accounts first.');
+          setPhase('error');
+          return;
+        }
+
+        try {
+          const mnemonic = await loadMnemonic(mek);
+          if (!mnemonic) {
+            setErrorMsg('Stored mnemonic could not be loaded.');
+            setPhase('error');
+            return;
+          }
+          mnemonicRef.current = mnemonic;
+        } finally {
+          mek.clear();
+        }
+        if (cancelled.current) return;
+
+        const currentAccounts = accountsRef.current;
+        const currentLegacyId = selectedLegacyIdRef.current;
+        const currentPqId = selectedPqIdRef.current;
+        const legacyAccount =
+          currentAccounts.find(
+            (a): a is LegacyAccount => !isPqAccount(a) && a.id === currentLegacyId,
+          ) ?? currentAccounts.find((a): a is LegacyAccount => !isPqAccount(a));
+        if (!legacyAccount) {
+          setErrorMsg('No source legacy account selected.');
+          setPhase('error');
+          return;
+        }
+        const accountIndex = parseSolanaDerivationIndex(legacyAccount.derivationPath);
+        if (accountIndex === null) {
+          setErrorMsg(
+            `Source account derivation path is not a recognised Solana path: ${legacyAccount.derivationPath}`,
+          );
+          setPhase('error');
+          return;
+        }
+        const changeIndex = 0;
+
+        const pqAccount =
+          currentAccounts.find(
+            (a): a is PqAccount => isPqAccount(a) && a.id === currentPqId,
+          ) ?? currentAccounts.find((a): a is PqAccount => isPqAccount(a));
+        if (!pqAccount) {
+          setErrorMsg('No PQ destination account selected.');
+          setPhase('error');
+          return;
+        }
+
+        while (!moproReadyRef.current) {
+          if (moproErrorRef.current) {
+            throw new Error(`Mopro init failed: ${moproErrorRef.current.message}`);
+          }
+          await new Promise(resolve => setTimeout(resolve, 50));
+          if (cancelled.current) return;
+        }
+
+        setStepIndex(1);
+        const mnemonicBytes = mnemonicRef.current!.borrowBytes(b => b);
+        if (mnemonicBytes.byteLength > 128) {
+          setErrorMsg(
+            `Mnemonic is ${mnemonicBytes.byteLength}B (v1 max = 128B). 24-word phrases need the long-key path.`,
+          );
+          setPhase('error');
+          return;
+        }
+        const pqDest = await deriveDemoPqDestination(pqAccount.publicKey);
+        const blockhash = await Crypto.getRandomBytesAsync(ADDRESS_BYTES);
+        const proveResult = await plonky3ProveBip39ToSolana(
+          uint8ToArrayBuffer(mnemonicBytes),
+          uint8ToArrayBuffer(pqDest),
+          uint8ToArrayBuffer(blockhash),
+          accountIndex,
+          changeIndex,
+          BIP39_PBKDF2_ITERATIONS,
+        );
+        if (cancelled.current) return;
+
+        setStepIndex(2);
+        const verification = await plonky3VerifyBip39ToSolana(proveResult.proof);
+        if (cancelled.current) return;
+
+        const provenAddress = new Uint8Array(verification.solanaAddress);
+        const verifiedPqDest = new Uint8Array(verification.pqDestinationAddress);
+        const verifiedBlockhash = new Uint8Array(verification.recentBlockhash);
+        if (!bytesEqual(verifiedPqDest, pqDest)) {
+          throw new Error(
+            'Verifier returned a different PQ destination than the prover committed to.',
+          );
+        }
+        if (!bytesEqual(verifiedBlockhash, blockhash)) {
+          throw new Error(
+            'Verifier returned a different blockhash than the prover committed to.',
+          );
+        }
+
+        setStepIndex(3);
+        const idBytes = await Crypto.getRandomBytesAsync(8);
+        const id = bytesToHex(idBytes, 0, idBytes.length);
+        const provenAddressHex = '0x' + bytesToHex(provenAddress, 0, provenAddress.length);
+        const rootHash = shortHash(new Uint8Array(proveResult.proof));
+        const algorithm = pqAccount.algorithm;
+        const chain = pqAccount.chain;
+        const sourceAlgorithm = chainToSourceAlgorithm(chain);
+
+        addProof({
+          id,
+          rootHash,
+          generatedAt: Date.now(),
+          target: 'Solana Mainnet',
+          feeEstimate: '0.000005 SOL',
+          algorithm,
+          chain,
+          sourceAlgorithm,
+          pqPublicKey: pqAccount.publicKey,
+          legacyAddress: provenAddressHex,
+          status: 'ready',
+        });
+        addEvent({
+          id: Crypto.randomUUID(),
+          timestamp: Date.now(),
+          type: 'proof_generated',
+          proofId: id,
+          rootHash,
+          target: 'Solana Mainnet',
+          algorithm,
+          chain,
+        });
+        setProof({
+          id,
+          rootHash,
+          generatedAt: Date.now(),
+          target: 'Solana Mainnet',
+          feeEstimate: '0.000005 SOL',
+        });
+
+        if (cancelled.current) return;
+        router.replace('/migrate/ready');
+      } catch (err) {
+        if (cancelled.current) return;
+        setErrorMsg(err instanceof Error ? err.message : String(err));
+        setPhase('error');
+      } finally {
+        mnemonicRef.current?.clear();
+        mnemonicRef.current = null;
+      }
+    })();
+  }, [requireAuth, addProof, addEvent, setProof]);
 
   return (
     <ScrollView
       style={styles.scroll}
       contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}
     >
-      <Text style={styles.eyebrow}>THE FORGE</Text>
       <Text style={styles.pageTitle}>Proving Execution</Text>
 
-      <View style={styles.progressCard}>
-        <CircularProgress
-          progress={progress}
-          displayText={`${displayPct}%`}
-          size={180}
-          strokeWidth={10}
-        />
-        <Text style={styles.progressLabel}>Cryptographic Proof</Text>
-        <View style={styles.statusRow}>
-          <View style={styles.statusDot} />
-          <Text style={styles.statusText}>
-            {displayPct < 100 ? 'Computing Node Alpha' : 'Complete'}
-          </Text>
-        </View>
+      <Text style={styles.subTitle}>
+        Plonky3 · BIP-39 → Solana (c={BIP39_PBKDF2_ITERATIONS})
+      </Text>
+
+      <View style={styles.stepper}>
+        {PROVE_STEPS.map((step, index) => {
+          const status: 'done' | 'current' | 'pending' =
+            phase === 'authenticating'
+              ? 'pending'
+              : index < stepIndex
+                ? 'done'
+                : index === stepIndex
+                  ? 'current'
+                  : 'pending';
+          return (
+            <StepperRow
+              key={step.id}
+              number={index + 1}
+              total={PROVE_STEPS.length}
+              label={step.label}
+              status={status}
+              isError={phase === 'error' && index === stepIndex}
+            />
+          );
+        })}
       </View>
 
-      <View style={styles.logCard}>
-        <View style={styles.logHeader}>
-          <Icon name="terminal" size={14} color={styles.logHeaderIconColor.color} />
-          <Text style={styles.logHeaderText}>REAL-TIME SYSTEM LOG</Text>
-          <View style={styles.logDots}>
-            <View style={[styles.logDot, styles.logDotGray]} />
-            <View style={[styles.logDot, styles.logDotGray]} />
-            <View style={[styles.logDot, styles.logDotYellow]} />
-          </View>
+      {phase === 'error' && (
+        <View style={styles.errorCard}>
+          <Icon name="warning" size={16} color={styles.errorIconColor.color} />
+          <Text style={styles.errorMessage}>{errorMsg}</Text>
         </View>
-        <View style={styles.logContent}>
-          {logs.map((entry, i) => (
-            <LogLine key={i} entry={entry} />
-          ))}
-        </View>
-      </View>
+      )}
 
       <Pressable
-        style={[styles.cancelButton, cancelling && styles.cancelButtonDimmed]}
+        style={styles.cancelButton}
         onPress={handleCancel}
-        disabled={cancelling}
         accessibilityRole="button"
       >
         <Icon
-          name={cancelling ? 'hourglass-outline' : 'close-circle'}
+          name={phase === 'error' ? 'arrow-back' : 'close-circle'}
           size={18}
           color={styles.cancelIconColor.color}
         />
-        <Text style={styles.cancelText}>{cancelling ? 'CANCELLING…' : 'CANCEL PROVING'}</Text>
+        <Text style={styles.cancelText}>
+          {phase === 'error' ? 'BACK' : 'CANCEL PROVING'}
+        </Text>
       </Pressable>
     </ScrollView>
   );
 }
 
-function LogLine({ entry }: { entry: LogEntry }) {
-  logLineStyles.useVariants({ level: entry.level });
+interface StepperRowProps {
+  number: number;
+  total: number;
+  label: string;
+  status: 'done' | 'current' | 'pending';
+  isError: boolean;
+}
+
+function StepperRow({ number, total, label, status, isError }: StepperRowProps) {
+  stepperRowStyles.useVariants({ status: isError ? 'error' : status });
   return (
-    <Text style={logLineStyles.text}>
-      <Text style={logLineStyles.timestamp}>[{entry.timestamp}] </Text>
-      {entry.message}
-    </Text>
+    <View style={stepperRowStyles.row}>
+      <View style={stepperRowStyles.indicator}>
+        {status === 'done' ? (
+          <Icon name="checkmark" size={14} color={stepperRowStyles.indicatorIconDone.color} />
+        ) : status === 'current' && !isError ? (
+          <ActivityIndicator size="small" color={stepperRowStyles.indicatorIconDone.color} />
+        ) : isError ? (
+          <Icon name="warning" size={14} color={stepperRowStyles.indicatorIconError.color} />
+        ) : (
+          <Text style={stepperRowStyles.indicatorNumber}>{number}</Text>
+        )}
+      </View>
+      <View style={stepperRowStyles.body}>
+        <Text style={stepperRowStyles.counter}>STEP {number} / {total}</Text>
+        <Text style={stepperRowStyles.label}>{label}</Text>
+      </View>
+    </View>
   );
 }
 
-const logLineStyles = StyleSheet.create(theme => ({
-  text: {
-    ...theme.fonts.mono,
-    fontSize: 12,
+const stepperRowStyles = StyleSheet.create(theme => ({
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.md,
+    paddingVertical: theme.spacing.sm,
+  },
+  indicator: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: StyleSheet.hairlineWidth,
     variants: {
-      level: {
-        info: { color: theme.colors.textSecondary },
-        success: { color: theme.colors.text },
-        warning: { color: theme.colors.error },
+      status: {
+        done: {
+          backgroundColor: theme.colors.primaryGlowSoft,
+          borderColor: theme.colors.primary,
+        },
+        current: {
+          backgroundColor: theme.colors.backgroundElevated,
+          borderColor: theme.colors.primary,
+        },
+        pending: {
+          backgroundColor: theme.colors.glassFill,
+          borderColor: theme.colors.glassBorder,
+        },
+        error: {
+          backgroundColor: theme.colors.backgroundElevated,
+          borderColor: theme.colors.error,
+        },
+      },
+    },
+  },
+  indicatorNumber: {
+    ...theme.fonts.label,
+    fontSize: 12,
+    color: theme.colors.textSecondary,
+  },
+  indicatorIconDone: { color: theme.colors.primary },
+  indicatorIconError: { color: theme.colors.error },
+  body: {
+    flex: 1,
+    gap: 2,
+  },
+  counter: {
+    ...theme.fonts.label,
+    fontSize: 10,
+    variants: {
+      status: {
+        done: { color: theme.colors.primary },
+        current: { color: theme.colors.primary },
+        pending: { color: theme.colors.textSecondary },
         error: { color: theme.colors.error },
       },
     },
   },
-  timestamp: {
-    color: theme.colors.textSecondary,
-    fontSize: 12,
+  label: {
+    ...theme.fonts.body,
+    variants: {
+      status: {
+        done: { color: theme.colors.text },
+        current: { color: theme.colors.text, fontWeight: '600' },
+        pending: { color: theme.colors.textSecondary },
+        error: { color: theme.colors.error, fontWeight: '600' },
+      },
+    },
   },
 }));
 
@@ -221,94 +467,48 @@ const styles = StyleSheet.create(theme => ({
   content: {
     padding: theme.spacing.md,
     gap: theme.spacing.lg,
-    alignItems: 'center',
-  },
-  eyebrow: {
-    ...theme.fonts.label,
-    color: theme.colors.textSecondary,
-    alignSelf: 'center',
   },
   pageTitle: {
     ...theme.fonts.display,
     fontSize: 28,
     color: theme.colors.text,
+  },
+  subTitle: {
+    ...theme.fonts.mono,
+    fontSize: 12,
+    color: theme.colors.textSecondary,
     marginTop: -theme.spacing.sm,
   },
-  progressCard: {
+  stepper: {
     backgroundColor: theme.colors.backgroundElevated,
     borderRadius: theme.radius.lg,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: theme.colors.glassBorder,
-    padding: theme.spacing.lg,
-    alignItems: 'center',
-    gap: theme.spacing.md,
-    width: '100%',
+    paddingHorizontal: theme.spacing.md,
+    paddingVertical: theme.spacing.sm,
   },
-  progressLabel: {
-    ...theme.fonts.subtitle,
-    fontWeight: '600',
-    color: theme.colors.text,
-  },
-  statusRow: {
+  errorCard: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing.xs,
-  },
-  statusDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: theme.colors.primary,
-  },
-  statusText: {
-    ...theme.fonts.bodySmall,
-    color: theme.colors.textSecondary,
-  },
-  logCard: {
+    alignItems: 'flex-start',
+    gap: theme.spacing.sm,
     backgroundColor: theme.colors.backgroundElevated,
-    borderRadius: theme.radius.lg,
+    borderRadius: theme.radius.md,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: theme.colors.glassBorder,
-    overflow: 'hidden',
-    width: '100%',
+    borderColor: theme.colors.error,
+    padding: theme.spacing.md,
   },
-  logHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing.xs,
-    padding: theme.spacing.sm,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: theme.colors.border,
-  },
-  logHeaderIconColor: { color: theme.colors.textSecondary },
-  logHeaderText: {
-    ...theme.fonts.label,
-    color: theme.colors.textSecondary,
+  errorIconColor: { color: theme.colors.error },
+  errorMessage: {
     flex: 1,
-  },
-  logDots: { flexDirection: 'row', gap: 4 },
-  logDot: { width: 8, height: 8, borderRadius: 4 },
-  logDotGray: { backgroundColor: theme.colors.textSecondary },
-  logDotYellow: { backgroundColor: theme.colors.primary },
-  logContent: {
-    padding: theme.spacing.sm,
-    gap: 4,
-    minHeight: 160,
-    backgroundColor: theme.colors.backgroundInput,
+    ...theme.fonts.bodySmall,
+    color: theme.colors.error,
   },
   cancelButton: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: theme.spacing.sm,
-    paddingVertical: theme.spacing.md,
-    paddingHorizontal: theme.spacing.lg,
-    borderRadius: theme.radius.lg,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    backgroundColor: theme.colors.backgroundElevated,
-  },
-  cancelButtonDimmed: {
-    opacity: 0.5,
+    paddingVertical: theme.spacing.sm,
   },
   cancelIconColor: { color: theme.colors.textSecondary },
   cancelText: {

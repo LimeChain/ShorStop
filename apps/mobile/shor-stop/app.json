@@ -11,7 +11,13 @@
       "icon": "./assets/expo.icon",
       "bundleIdentifier": "com.danielhalachev.shorstop",
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSFaceIDUsageDescription": "ShorStop uses Face ID to unlock your encrypted recovery material without you having to enter your PIN every time."
+      },
+      "entitlements": {
+        "com.apple.developer.kernel.increased-memory-limit": true,
+        "com.apple.developer.kernel.extended-virtual-addressing": true,
+        "com.apple.developer.kernel.increased-debugging-memory-limit": true
       }
     },
     "android": {
@@ -40,7 +46,8 @@
           }
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      "./plugins/with-large-heap"
     ],
     "experiments": {
       "typedRoutes": true,
