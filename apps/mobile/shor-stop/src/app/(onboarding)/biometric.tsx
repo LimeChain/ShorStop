@@ -1,11 +1,10 @@
 import Button from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { Spacing } from '@/constants/theme';
-import { useAuthGate } from '@/context/auth-gate';
+import { useAuthGateInternal } from '@/context/auth-gate';
 import { openSystemSettings } from '@/hooks/use-biometrics';
 import { enableBiometric } from '@/security/biometric-pref';
 import { unwrapMekWithPin } from '@/security/mek';
-import { SecureString } from '@/security/secure-string';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
@@ -19,18 +18,31 @@ type DialogKind = 'none' | 'noHardware' | 'notEnrolled' | 'authFailed';
 
 export default function Biometric() {
   const insets = useSafeAreaInsets();
-  const { pin: chosenPin } = useOnboarding();
-  const { onOnboardingComplete } = useAuthGate();
+  const { pin: onboardingPin, setPin: setOnboardingPin } = useOnboarding();
+  const { onOnboardingComplete } = useAuthGateInternal();
   const [dialog, setDialog] = useState<DialogKind>('none');
 
   const completeOnboarding = useCallback(() => {
+    // Zero and drop the onboarding-context PIN before transitioning
+    // out — the onboarding layout unmount-cleanup would also do it,
+    // but doing it here makes the lifetime explicit at the point of
+    // consumption.
+    setOnboardingPin(null);
     onOnboardingComplete();
     router.replace('/home');
-  }, [onOnboardingComplete]);
+  }, [setOnboardingPin, onOnboardingComplete]);
 
   const closeDialog = useCallback(() => setDialog('none'), []);
 
   const handleProceed = useCallback(async () => {
+    if (!onboardingPin) {
+      // Shouldn't happen — the only way into this screen is via
+      // confirm-pin, which sets the onboarding PIN. If we're here
+      // without one, kick the user back to start so they re-enter.
+      router.replace('/enter-pin');
+      return;
+    }
+
     // Re-check fresh — user may have just returned from Settings after enrolling.
     const [hasHardware, isEnrolled] = await Promise.all([
       LocalAuthentication.hasHardwareAsync(),
@@ -46,19 +58,18 @@ export default function Biometric() {
       return;
     }
 
-    // enableBiometricUnlock writes the MEK under a biometric-gated
-    // SecureStore entry, which itself triggers the OS biometric prompt
-    // — no separate authenticateAsync needed.
-    const pinSecure = SecureString.fromUtf8(chosenPin);
+    // `enableBiometric` now surfaces an explicit `authenticateAsync`
+    // prompt before writing the biometric-gated SecureStore entry
+    // (see `mek.ts:enableBiometricUnlock`). The user confirms with
+    // Face ID / Touch ID; on cancel or failure the SecureStore write
+    // is skipped and we show the authFailed dialog.
     let mek;
     try {
-      mek = await unwrapMekWithPin(pinSecure);
+      mek = await unwrapMekWithPin(onboardingPin);
     } catch {
-      pinSecure.clear();
       setDialog('authFailed');
       return;
     }
-    pinSecure.clear();
     try {
       await enableBiometric(mek, 'Confirm biometric authentication for Shor Stop');
       completeOnboarding();
@@ -67,7 +78,7 @@ export default function Biometric() {
     } finally {
       mek.clear();
     }
-  }, [chosenPin, completeOnboarding]);
+  }, [onboardingPin, completeOnboarding]);
 
   const handleSkip = useCallback(() => {
     completeOnboarding();

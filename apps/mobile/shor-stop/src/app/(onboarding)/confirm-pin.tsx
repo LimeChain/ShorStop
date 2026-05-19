@@ -11,31 +11,44 @@ import { SecureString } from '@/security/secure-string';
 import { useOnboarding } from './_layout';
 
 export default function ConfirmPin() {
-  const { pin: chosenPin } = useOnboarding();
+  const { pin: onboardingPin } = useOnboarding();
   const [pin, setPin] = useState('');
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (pin.length !== PIN_LENGTH) return;
-    if (pin !== chosenPin) {
+    if (!onboardingPin) {
+      // Direct nav to /confirm-pin without going through enter-pin.
+      // Bounce the user back so they choose first.
+      router.replace('/enter-pin');
+      return;
+    }
+    // Compare the typed PIN against the previously chosen one using
+    // SecureString's constant-time equality. The typed wrapper is
+    // cleared immediately after the comparison; onboardingPin survives
+    // so the biometric step can still consume it.
+    const typedPin = SecureString.fromUtf8(pin);
+    const matches = typedPin.equals(onboardingPin);
+    if (!matches) {
+      typedPin.clear();
       setError("PINs don't match. Try again.");
       setPin('');
       return;
     }
     (async () => {
-      if (await isMekProvisioned()) {
-        router.replace('/biometric');
-        return;
-      }
-      const pinSecure = SecureString.fromUtf8(chosenPin);
       try {
-        await provisionMekWithPin(pinSecure);
+        if (!(await isMekProvisioned())) {
+          await provisionMekWithPin(typedPin);
+        }
+        router.replace('/biometric');
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Provisioning failed.');
+        setPin('');
       } finally {
-        pinSecure.clear();
+        typedPin.clear();
       }
-      router.replace('/biometric');
     })();
-  }, [pin, chosenPin]);
+  }, [pin, onboardingPin]);
 
   return (
     <Auth

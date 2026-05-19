@@ -1,11 +1,16 @@
-// iOS multitasking thumbnail privacy cover. UIKit captures the snapshot
-// in `applicationWillResignActive`, which fires BEFORE AppState
-// 'background' reaches JS — by the time React could re-render an
-// overlay, the snapshot is already taken. We instead install a native
-// UIView on the key window at resign-active and remove it on
-// did-become-active. The React tree underneath is untouched, so any
-// in-flight work (ZK proof generation, etc.) continues across a brief
-// background.
+// iOS multitasking thumbnail privacy cover. The system captures the
+// app-switcher snapshot AFTER `applicationDidEnterBackground` returns
+// (per Apple's UIApplicationDelegate docs), so installing the cover
+// there guarantees it's in the snapshot. We deliberately do NOT use
+// `applicationWillResignActive` — that fires on system alerts (Face
+// ID prompts, push permission, document picker) too, and would cover
+// the unlock UI while Face ID is on screen.
+//
+// The cover is a UIVisualEffectView with a thick material blur, per
+// Apple HIG and matching what Wallet / Settings show in the switcher.
+// It's added to the key window's view hierarchy, so the React tree
+// underneath keeps running — any in-flight work (ZK proof generation)
+// survives a brief background.
 
 const { withAppDelegate } = require('@expo/config-plugins');
 
@@ -14,17 +19,14 @@ const PROPERTY_INJECTION = `var reactNativeFactory: RCTReactNativeFactory?
   var privacyView: UIView?`;
 
 const METHODS_INJECTION = `
-  override func applicationWillResignActive(_ application: UIApplication) {
-    super.applicationWillResignActive(application)
-    // Defensive: re-entrant resign-active calls (e.g. system alert ->
-    // Control Center -> app switcher) would otherwise stack multiple
-    // privacy views in the window subview tree, with only the latest
-    // tracked in privacyView. Strip any leftover first.
+  override func applicationDidEnterBackground(_ application: UIApplication) {
+    super.applicationDidEnterBackground(application)
     privacyView?.removeFromSuperview()
     privacyView = nil
     guard let window = window else { return }
-    let view = UIView(frame: window.bounds)
-    view.backgroundColor = UIColor.black
+    let blur = UIBlurEffect(style: .systemThickMaterial)
+    let view = UIVisualEffectView(effect: blur)
+    view.frame = window.bounds
     view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
     window.addSubview(view)
     window.bringSubviewToFront(view)
@@ -51,8 +53,6 @@ module.exports = function withPrivacyView(config) {
       throw new Error('withPrivacyView: property anchor not found in AppDelegate.swift');
     }
     src = src.replace(PROPERTY_ANCHOR, PROPERTY_INJECTION);
-    // Inject the override methods just before ReactNativeDelegate by
-    // walking back to the closing brace of AppDelegate.
     const delegateIdx = src.indexOf(REACT_DELEGATE_ANCHOR);
     if (delegateIdx === -1) {
       throw new Error('withPrivacyView: ReactNativeDelegate anchor not found');

@@ -16,7 +16,7 @@ import { useCallback, useEffect, useRef } from 'react';
 import { Modal, View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 
-import { useAuthGate } from '@/context/auth-gate';
+import { useAuthGate, useAuthGateInternal } from '@/context/auth-gate';
 import { authenticateBiometric, useBiometricCapability } from '@/hooks/use-biometrics';
 import { MekHandle, unwrapMekWithBiometrics } from '@/security/mek';
 import { unlockMekWithPinString, verifyPinString } from '@/security/unlock-mek';
@@ -25,7 +25,8 @@ import { AuthView } from './auth-view';
 const BIO_PROMPT_DEFAULT = 'Authenticate to continue';
 
 export function AuthPromptHost() {
-  const { pendingAuth, bioPref, resolvePendingAuth } = useAuthGate();
+  const { bioPref } = useAuthGate();
+  const { pendingAuth, resolvePendingAuth } = useAuthGateInternal();
   const capability = useBiometricCapability();
   const mekRef = useRef<MekHandle | null>(null);
 
@@ -95,7 +96,15 @@ export function AuthPromptHost() {
         resolvePendingAuth({ ok: false });
         return;
       }
-      resolvePendingAuth({ ok: true, mek });
+      // resolvePendingAuth returns false if the gate already cancelled
+      // the prompt (e.g. a re-lock fired between PIN verify and this
+      // resolve). In that case we own the MekHandle and nobody is
+      // listening — clear it ourselves so the 32-byte plaintext key
+      // doesn't sit in the heap until GC.
+      const delivered = resolvePendingAuth({ ok: true, mek });
+      if (!delivered) {
+        mek.clear();
+      }
     } else {
       resolvePendingAuth({ ok: true });
     }

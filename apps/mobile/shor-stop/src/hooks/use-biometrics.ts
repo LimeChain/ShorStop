@@ -29,11 +29,16 @@ export function useBiometricCapability() {
   return capability;
 }
 
+// `disableDeviceFallback: true` and no fallbackLabel — biometric only.
+// The OS prompt's secondary button (which would otherwise read "Use
+// Passcode" and unlock with the device passcode) is suppressed; the
+// AuthView surfaces its own "Use PIN" affordance that switches to the
+// in-app PIN keypad, NOT the device passcode.
 export async function authenticateBiometric(promptMessage: string): Promise<boolean> {
   const result = await LocalAuthentication.authenticateAsync({
     promptMessage,
-    fallbackLabel: 'Use PIN',
     cancelLabel: 'Cancel',
+    disableDeviceFallback: true,
   });
   return result.success;
 }

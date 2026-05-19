@@ -121,6 +121,7 @@ export async function provisionMekWithPin(pin: SecureString): Promise<void> {
   try {
     await writePinWrappedBlob(mek, pin);
     await writePinVerifierBlob(pin);
+    await clearPinAttempts();
   } finally {
     mek.fill(0);
   }
@@ -172,27 +173,59 @@ async function writePinVerifierBlob(pin: SecureString): Promise<void> {
   }
 }
 
+async function getPinAttempts(): Promise<number> {
+  const raw = await SecureStore.getItemAsync(STORAGE_KEYS.PIN_ATTEMPTS);
+  if (!raw) return 0;
+  const n = Number.parseInt(raw, 10);
+  return Number.isFinite(n) && n >= 0 ? n : 0;
+}
+
+async function setPinAttempts(n: number): Promise<void> {
+  await SecureStore.setItemAsync(STORAGE_KEYS.PIN_ATTEMPTS, String(n), SECURE_STORE_BASE);
+}
+
+async function clearPinAttempts(): Promise<void> {
+  await SecureStore.deleteItemAsync(STORAGE_KEYS.PIN_ATTEMPTS);
+}
+
 // Returns true only if the PIN matches and the stored verifier is well-formed.
 // Always uses a constant-time compare; on any error returns false without
 // leaking which stage failed.
+//
+// Failed attempts are counted and persisted in SecureStore (PIN_ATTEMPTS).
+// A successful verify clears the counter.
+//
+// NOTE: The counter is currently kept for upgradeability -
+// there is currently no throttle, no lockout, no hard wipe.
 export async function verifyPin(pin: SecureString): Promise<boolean> {
+  const priorFailures = await getPinAttempts();
+
   const raw = await SecureStore.getItemAsync(STORAGE_KEYS.PIN_VERIFIER);
-  if (!raw) return false;
-  let blob: PinVerifierBlob;
-  try {
-    blob = JSON.parse(raw) as PinVerifierBlob;
-  } catch {
-    return false;
+  let ok = false;
+  if (raw) {
+    let blob: PinVerifierBlob | null = null;
+    try {
+      blob = JSON.parse(raw) as PinVerifierBlob;
+    } catch {
+      blob = null;
+    }
+    if (blob && blob.v === SCHEME_VERSION) {
+      const salt = hexToBytes(blob.salt);
+      const expected = hexToBytes(blob.hash);
+      const candidate = pin.borrowBytes(bytes =>
+        pbkdf2Sha256(bytes, salt, blob!.iter, expected.length),
+      );
+      ok = constantTimeEqual(candidate, expected);
+      candidate.fill(0);
+      expected.fill(0);
+    }
   }
-  if (blob.v !== SCHEME_VERSION) return false;
-  const salt = hexToBytes(blob.salt);
-  const expected = hexToBytes(blob.hash);
-  const candidate = pin.borrowBytes(bytes =>
-    pbkdf2Sha256(bytes, salt, blob.iter, expected.length),
-  );
-  const ok = constantTimeEqual(candidate, expected);
-  candidate.fill(0);
-  expected.fill(0);
+
+  if (ok) {
+    await clearPinAttempts();
+  } else {
+    await setPinAttempts(priorFailures + 1);
+  }
   return ok;
 }
 
@@ -206,9 +239,7 @@ export async function unwrapMekWithPin(pin: SecureString): Promise<MekHandle> {
   const salt = hexToBytes(blob.salt);
   const nonce = hexToBytes(blob.nonce);
   const ciphertext = hexToBytes(blob.ct);
-  const kek = pin.borrowBytes(bytes =>
-    pbkdf2Sha256(bytes, salt, blob.iter, AES_KEY_LENGTH),
-  );
+  const kek = pin.borrowBytes(bytes => pbkdf2Sha256(bytes, salt, blob.iter, AES_KEY_LENGTH));
   try {
     const mek = aesGcmDecrypt(kek, nonce, ciphertext, PIN_WRAP_AAD);
     return new MekHandle(mek);
@@ -233,6 +264,7 @@ export async function rewrapMekWithNewPin(
       await SecureStore.deleteItemAsync(STORAGE_KEYS.PIN_VERIFIER);
       await writePinWrappedBlob(transient, newPin);
       await writePinVerifierBlob(newPin);
+      await clearPinAttempts();
     } finally {
       transient.fill(0);
     }
@@ -259,9 +291,16 @@ export async function canUseBiometricUnlock(): Promise<boolean> {
 
 // Enable biometric unlock for the currently-unlocked MEK. The caller
 // must already hold a fresh `MekHandle` (typically from a PIN unlock
-// earlier in the same session). Triggers a biometric prompt as the OS
-// stores the value; on cancel/fail, neither the wrapped MEK nor the
-// sentinel are written.
+// earlier in the same session).
+//
+// We surface an explicit `LocalAuthentication.authenticateAsync` here
+// before the SecureStore write. The keychain item itself is access-
+// controlled with `requireAuthentication: true`, but write-time prompt
+// behavior is platform/version-specific (notably absent on iOS
+// Simulator), so we don't rely on it for user confirmation.
+// `disableDeviceFallback: true` blocks the device-passcode shortcut —
+// enabling biometric must prove biometric, not just possession of the
+// passcode.
 export async function enableBiometricUnlock(
   mek: MekHandle,
   promptMessage: string = DEFAULT_BIOMETRIC_PROMPT,
@@ -269,12 +308,29 @@ export async function enableBiometricUnlock(
   if (!(await canUseBiometricUnlock())) {
     throw new Error('Biometric authentication is not available on this device');
   }
+  const authResult = await LocalAuthentication.authenticateAsync({
+    promptMessage,
+    cancelLabel: 'Cancel',
+    disableDeviceFallback: true,
+  });
+  if (!authResult.success) {
+    throw new Error('Biometric authentication was cancelled');
+  }
   const hex = mek.borrow(bytes => bytesToHex(bytes));
   await SecureStore.setItemAsync(STORAGE_KEYS.MEK_BIO_WRAPPED, hex, {
     ...BIO_SECURE_STORE_BASE,
     authenticationPrompt: promptMessage,
   });
-  await SecureStore.setItemAsync(STORAGE_KEYS.MEK_BIO_ENABLED, '1', SECURE_STORE_BASE);
+  try {
+    await SecureStore.setItemAsync(STORAGE_KEYS.MEK_BIO_ENABLED, '1', SECURE_STORE_BASE);
+  } catch (err) {
+    // Roll back the gated MEK blob so we don't leave an orphan that
+    // subsequent enable calls would silently overwrite. Deletion errors
+    // here are unrecoverable but non-leaking — the blob is still
+    // hardware-gated.
+    await SecureStore.deleteItemAsync(STORAGE_KEYS.MEK_BIO_WRAPPED).catch(() => {});
+    throw err;
+  }
 }
 
 // Disable biometric unlock. Deletes the gated MEK blob (no prompt
@@ -289,14 +345,12 @@ export async function disableBiometricUnlock(): Promise<void> {
 
 // Unwrap the MEK via the biometric-gated SecureStore entry.
 //
-// The keychain item itself is access-controlled with
-// `requireAuthentication: true`, but iOS simulator does not actually
-// enforce that gate (there is no Secure Enclave to enforce against), so
-// SecureStore.getItemAsync would return the value without prompting the
-// user. We add an explicit `LocalAuthentication.authenticateAsync`
-// here as the authoritative gate — this works reliably on simulator
-// and on device, and `disableDeviceFallback: true` means a user
-// without a matching biometric truly cannot proceed.
+// The keychain/keystore item is access-controlled with
+// `requireAuthentication: true`, so the SecureStore read itself fires
+// the OS biometric prompt — on physical devices and on simulators that
+// have biometrics enrolled (iOS Simulator → Features → Face ID →
+// Enrolled, then Match/No Match on each attempt; Android emulator
+// equivalent via the extended controls).
 //
 // Returns null if biometric unlock has never been enabled, or if the
 // user cancelled / biometric failed.
@@ -304,14 +358,6 @@ export async function unwrapMekWithBiometrics(
   promptMessage: string = DEFAULT_BIOMETRIC_PROMPT,
 ): Promise<MekHandle | null> {
   if (!(await isBiometricUnlockEnabled())) {
-    return null;
-  }
-  const authResult = await LocalAuthentication.authenticateAsync({
-    promptMessage,
-    cancelLabel: 'Cancel',
-    disableDeviceFallback: true,
-  });
-  if (!authResult.success) {
     return null;
   }
   const hex = await SecureStore.getItemAsync(STORAGE_KEYS.MEK_BIO_WRAPPED, {
@@ -342,5 +388,6 @@ export async function eraseMekProvisioning(): Promise<void> {
     SecureStore.deleteItemAsync(STORAGE_KEYS.MEK_PIN_WRAPPED),
     SecureStore.deleteItemAsync(STORAGE_KEYS.MEK_BIO_WRAPPED),
     SecureStore.deleteItemAsync(STORAGE_KEYS.MEK_BIO_ENABLED),
+    SecureStore.deleteItemAsync(STORAGE_KEYS.PIN_ATTEMPTS),
   ]);
 }

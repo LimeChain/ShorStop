@@ -4,6 +4,10 @@ export const STORAGE_KEYS = {
   HISTORY: 'history',
 
   PIN_VERIFIER: 'pin-verifier-v1',
+  // Persisted PIN-attempt counter. Cleared on successful verify, on
+  // fresh MEK provisioning, and on full erase. Drives exponential
+  // throttling in `verifyPin`.
+  PIN_ATTEMPTS: 'pin-attempts-v1',
   MEK_PIN_WRAPPED: 'mek-pin-wrapped-v1',
   // The MEK stored as raw hex under expo-secure-store's built-in biometric
   // gate (requireAuthentication=true). The OS keychain/keystore wraps the

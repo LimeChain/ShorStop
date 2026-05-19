@@ -37,12 +37,21 @@ export async function enableBiometric(
   mek: MekHandle,
   promptMessage?: string,
 ): Promise<void> {
+  if (mek.isCleared) {
+    throw new Error('enableBiometric called with a cleared MEK handle');
+  }
   await enableBiometricUnlock(mek, promptMessage);
   notify(true);
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-export async function disableBiometric(_mek: MekHandle): Promise<void> {
+// The MekHandle isn't strictly needed to delete a SecureStore entry, but
+// requiring (and validating) it enforces "you must be authenticated to
+// disable biometric unlock" at the type system rather than at code-
+// review time.
+export async function disableBiometric(mek: MekHandle): Promise<void> {
+  if (mek.isCleared) {
+    throw new Error('disableBiometric called with a cleared MEK handle');
+  }
   await disableBiometricUnlock();
   notify(false);
 }

@@ -7,7 +7,7 @@ import { useCallback } from 'react';
 import { Modal, View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 
-import { useAuthGate } from '@/context/auth-gate';
+import { useAuthGate, useAuthGateInternal } from '@/context/auth-gate';
 import { authenticateBiometric, useBiometricCapability } from '@/hooks/use-biometrics';
 import { verifyPinString } from '@/security/unlock-mek';
 import { AuthView } from './auth-view';
@@ -15,7 +15,8 @@ import { AuthView } from './auth-view';
 const BIO_PROMPT = 'Unlock Shor Stop';
 
 export function UnlockOverlay() {
-  const { phase, bioPref, unlock } = useAuthGate();
+  const { phase, bioPref } = useAuthGate();
+  const { unlock } = useAuthGateInternal();
   const capability = useBiometricCapability();
 
   const visible = phase === 'locked';
