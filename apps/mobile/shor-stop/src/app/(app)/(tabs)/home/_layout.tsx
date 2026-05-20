@@ -12,6 +12,7 @@ export default function HomeLayout() {
     <Stack
       screenOptions={{
         headerStyle: { backgroundColor: c.background },
+        contentStyle: { backgroundColor: c.background },
         headerShadowVisible: false,
         headerBackVisible: false,
         headerTitleStyle: {

@@ -15,6 +15,7 @@
 // app code. A future hardening would forbid the internal hook via an
 // eslint no-restricted-imports rule from (app)/*.
 
+import { router } from 'expo-router';
 import {
   createContext,
   useCallback,
@@ -212,6 +213,7 @@ export function AuthGateProvider({ children }: PropsWithChildren) {
 
   const lock = useCallback(() => {
     setPhase(prev => (prev === 'unlocked' ? 'locked' : prev));
+    router.replace('/home');
   }, []);
 
   const onOnboardingComplete = useCallback(() => {

@@ -4,8 +4,12 @@
 // handled by the caller's onPinSubmit / onBioTrigger callbacks.
 //
 // Two submodes when biometrics are offered:
-//   bio  - hero + "Authenticate" CTA + "Use PIN" link. Auto-fires the
-//          biometric prompt once on mount.
+//   bio  - title at top, CTA at bottom, "Use PIN" link below. The OS
+//          biometric prompt is auto-fired once on mount; the CTA hides
+//          while the prompt is on-screen so the layout doesn't compete
+//          with the system dialog (which sits in the center on iOS and
+//          as a bottom sheet on Android). No in-app hero icon — both
+//          OS prompts already render their own.
 //   pin  - the existing PIN keypad with optional "Try biometrics" link
 //          in place of the bottom-left key.
 //
@@ -13,7 +17,6 @@
 // never shows the bio affordances.
 
 import * as Haptics from 'expo-haptics';
-import { SymbolView } from 'expo-symbols';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -21,6 +24,7 @@ import { StyleSheet } from 'react-native-unistyles';
 
 import { PIN_LENGTH } from '@/constants/pin';
 import { Spacing } from '@/constants/theme';
+import { cancelBiometric } from '@/hooks/use-biometrics';
 import Auth from './ui/auth';
 import Button from './ui/button';
 import { Icon } from './ui/icon';
@@ -57,6 +61,10 @@ export function AuthView({
   const [submode, setSubmode] = useState<Submode>(bioOffered ? 'bio' : 'pin');
   const [pin, setPin] = useState('');
   const [error, setError] = useState('');
+  // True while the OS biometric dialog is on-screen. Drives CTA
+  // visibility so the in-app "Authenticate" button doesn't sit behind
+  // (or compete with) the system prompt.
+  const [bioPromptActive, setBioPromptActive] = useState(false);
   const bioAutoFired = useRef(false);
   const verifying = useRef(false);
 
@@ -67,8 +75,11 @@ export function AuthView({
     if (submode !== 'bio' || !bioOffered || bioAutoFired.current) return;
     bioAutoFired.current = true;
     let cancelledLocal = false;
+    setBioPromptActive(true);
     onBioTrigger().then(success => {
-      if (!cancelledLocal && success) onAccepted();
+      if (cancelledLocal) return;
+      setBioPromptActive(false);
+      if (success) onAccepted();
     });
     return () => {
       cancelledLocal = true;
@@ -103,13 +114,21 @@ export function AuthView({
   }, []);
 
   const handleBioRetry = useCallback(() => {
+    setBioPromptActive(true);
     onBioTrigger().then(success => {
+      setBioPromptActive(false);
       if (success) onAccepted();
     });
   }, [onBioTrigger, onAccepted]);
 
   const handleSwitchToPin = useCallback(() => {
     Haptics.selectionAsync();
+    // Dismiss any live OS prompt before swapping submodes. On iOS this
+    // is a no-op (no public cancel API), so the user may need to tap
+    // the system Cancel button — but on Android the BiometricPrompt
+    // dismisses immediately.
+    cancelBiometric();
+    setBioPromptActive(false);
     setSubmode('pin');
   }, []);
 
@@ -127,23 +146,19 @@ export function AuthView({
     return (
       <View
         style={[
-          styles.container,
-          { paddingTop: insets.top + Spacing.lg, paddingBottom: insets.bottom + Spacing.lg },
+          styles.bioContainer,
+          { paddingTop: insets.top + Spacing.xxl, paddingBottom: insets.bottom + Spacing.lg },
         ]}
       >
         {cancellable ? <CancelHeader onCancel={handleCancel} /> : null}
-        <View style={styles.bioHero}>
-          <SymbolView
-            name="faceid"
-            tintColor={styles.heroColor.color}
-            size={96}
-            resizeMode="scaleAspectFit"
-          />
+        <View style={styles.bioBody}>
           <Text style={styles.bioTitle}>{title}</Text>
-          {reason ? <Text style={styles.bioReason}>{reason}</Text> : null}
+          {reason ? <Text style={styles.bioSubtitle}>{reason}</Text> : null}
         </View>
-        <View style={styles.bioActions}>
-          <Button label="Authenticate" haptic="medium" onPress={handleBioRetry} />
+        <View style={styles.bioBottom}>
+          {bioPromptActive ? null : (
+            <Button label="Authenticate" haptic="medium" onPress={handleBioRetry} />
+          )}
           <Pressable onPress={handleSwitchToPin}>
             <Text style={styles.link}>Use PIN</Text>
           </Pressable>
@@ -188,33 +203,31 @@ function CancelHeader({ onCancel }: { onCancel: () => void }) {
 }
 
 const styles = StyleSheet.create(theme => ({
-  container: {
+  bioContainer: {
     flex: 1,
-    paddingHorizontal: theme.spacing.xl,
-    justifyContent: 'space-between',
+    paddingHorizontal: theme.spacing.margin,
     backgroundColor: theme.colors.background,
+    gap: theme.spacing.xl,
   },
   pinWrapper: {
     flex: 1,
     backgroundColor: theme.colors.background,
   },
-  bioHero: {
-    flex: 1,
+  bioBody: {
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: theme.spacing.lg,
-  },
-  bioActions: {
     gap: theme.spacing.md,
   },
-  heroColor: { color: theme.colors.primary },
+  bioBottom: {
+    marginTop: 'auto',
+    gap: theme.spacing.md,
+  },
   bioTitle: {
     ...theme.fonts.title,
-    color: theme.colors.text,
+    color: theme.colors.primary,
     textAlign: 'center',
     textTransform: 'uppercase',
   },
-  bioReason: {
+  bioSubtitle: {
     ...theme.fonts.subtitle,
     color: theme.colors.textSecondary,
     textAlign: 'center',

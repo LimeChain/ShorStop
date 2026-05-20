@@ -43,6 +43,18 @@ export async function authenticateBiometric(promptMessage: string): Promise<bool
   return result.success;
 }
 
+// Programmatically dismiss any in-flight biometric prompt. Android-only
+// per expo-local-authentication; iOS has no public API to cancel an
+// `evaluatePolicy` call, so we swallow the UnavailabilityError. On iOS
+// the user dismisses the prompt with its own Cancel button.
+export async function cancelBiometric(): Promise<void> {
+  try {
+    await LocalAuthentication.cancelAuthenticate();
+  } catch {
+    // iOS or older Android without cancelAuthenticate — best-effort.
+  }
+}
+
 export function openSystemSettings() {
   return Linking.openSettings();
 }
