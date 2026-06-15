@@ -1,0 +1,6 @@
+
+running 1 test
+test bip32::tests::bip32_ethereum_roundtrip ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 41 filtered out; finished in 24.23s
+
