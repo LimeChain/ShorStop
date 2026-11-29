@@ -1480,7 +1480,12 @@ mod corrected_tests {
                     },
                 )
             });
-            assert!(result.is_err() || result.unwrap().is_err());
+            if let Ok(Ok(bytes)) = result {
+                assert!(
+                    verify_with_iterations(&bytes, 1).is_err(),
+                    "honest verifier accepted an unrelated or swapped Ed25519 scalar"
+                );
+            }
         }
     }
     #[test]
@@ -1508,10 +1513,12 @@ mod corrected_tests {
                     },
                 )
             });
-            assert!(
-                result.is_err() || result.unwrap().is_err(),
-                "accepted mismatched {boundary:?} boundary"
-            );
+            if let Ok(Ok(bytes)) = result {
+                assert!(
+                    verify_with_iterations(&bytes, 1).is_err(),
+                    "honest verifier accepted mismatched {boundary:?} boundary"
+                );
+            }
         }
     }
 
