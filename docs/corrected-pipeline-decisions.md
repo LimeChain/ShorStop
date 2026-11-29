@@ -124,6 +124,9 @@ Consequences: verification includes public preprocessing reconstruction unless a
 That setup cost belongs in corrected benchmark measurements.
 The public setup may be reused; private proof commitment/opening data remains single-use.
 The 0.5.2 port reconstructs its own native root and layout rather than reusing 0.8 proof data.
+The input MMCS, FRI MMCS, and polynomial masks use explicit separate RNG streams in both builds.
+Native 0.5.2 copies MMCS RNG state when cloning while 0.8 forks it, so the constructors do not rely on cloning for stream separation.
+This removes a configuration difference from the comparison without asserting that the old clone behavior was exploitable.
 
 ## 7. Enforce byte bounds on radix-256 Ed25519 limbs
 
