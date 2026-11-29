@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import argparse
+import ctypes
+import errno
 import hashlib
 import hmac
 import json
@@ -12,6 +14,7 @@ import re
 import signal
 import shutil
 import subprocess
+import sys
 import time
 
 TIMEOUT = 600
@@ -68,18 +71,74 @@ def expected_address(iterations):
     return None
 
 
-def group_rss(pgid):
+class RusageInfoV0(ctypes.Structure):
+    """Darwin sys/resource.h rusage_info_v0 (96 bytes, footprint at offset 72)."""
+    _fields_ = [("ri_uuid", ctypes.c_uint8 * 16)] + [
+        (name, ctypes.c_uint64) for name in (
+            "ri_user_time", "ri_system_time", "ri_pkg_idle_wkups",
+            "ri_interrupt_wkups", "ri_pageins", "ri_wired_size",
+            "ri_resident_size", "ri_phys_footprint", "ri_proc_start_abstime",
+            "ri_proc_exit_abstime")]
+
+
+def darwin_footprint(pid):
+    # proc_pid_rusage(pid_t, int, rusage_info_t *); flavor RUSAGE_INFO_V0 = 0.
+    lib = ctypes.CDLL("/usr/lib/libproc.dylib", use_errno=True)
+    query = lib.proc_pid_rusage
+    query.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_void_p]
+    query.restype = ctypes.c_int
+    usage = RusageInfoV0()
+    if query(pid, 0, ctypes.byref(usage)) != 0:
+        code = ctypes.get_errno()
+        if code == errno.ESRCH:
+            return 0  # A process may exit after the ps snapshot.
+        raise OSError(code, os.strerror(code), str(pid))
+    return usage.ri_phys_footprint
+
+
+def group_resources(pgid):
     p = subprocess.run(["ps", "-axo", "pid=,pgid=,rss="],
                        capture_output=True, text=True, timeout=5, check=True)
-    return sum(int(row[2]) * 1024 for line in p.stdout.splitlines()
-               if len(row := line.split()) == 3 and int(row[1]) == pgid)
+    rss, footprint = 0, 0 if sys.platform == "darwin" else None
+    for line in p.stdout.splitlines():
+        row = line.split()
+        if len(row) == 3 and int(row[1]) == pgid:
+            rss += int(row[2]) * 1024
+            if footprint is not None:
+                footprint += darwin_footprint(int(row[0]))
+    return rss, footprint
+
+
+def host_snapshot():
+    if sys.platform != "darwin":
+        return None
+    return {"unix_time": time.time(), "commands": [capture(command) for command in (
+        ["/usr/bin/vm_stat"], ["/usr/sbin/sysctl", "vm.swapusage"],
+        ["/usr/bin/memory_pressure", "-Q"])]}
 
 
 def parse_time(stderr):
-    real = re.search(r"([0-9.]+)\s+real\b", stderr)
-    rss = re.search(r"^\s*(\d+)\s+maximum resident set size", stderr, re.M)
-    return {"real_seconds": float(real[1]) if real else None,
-            "maximum_rss_bytes": int(rss[1]) if rss else None}
+    result = {}
+    for name in ("real", "user", "sys"):
+        match = re.search(r"([0-9.]+)\s+" + name + r"\b", stderr)
+        result[name + "_seconds"] = float(match[1]) if match else None
+    for key, label in (("maximum_rss_bytes", "maximum resident set size"),
+                       ("peak_memory_footprint_bytes", "peak memory footprint"),
+                       ("instructions_retired", "instructions retired")):
+        match = re.search(r"^\s*(\d+)\s+" + label, stderr, re.M)
+        result[key] = int(match[1]) if match else None
+    return result
+
+
+def cleanup_group(process):
+    """Only target the new session created for this attempt, then reap its leader."""
+    try:
+        if process.poll() is None:
+            os.killpg(process.pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+    finally:
+        process.wait()
 
 
 def run_attempt(binary, cwd, test, env, prefix):
@@ -89,11 +148,13 @@ def run_attempt(binary, cwd, test, env, prefix):
                "--nocapture", "--test-threads=1", "upgrade_bench::" + test]
     record = {"command": command, "stdout_log": str(stdout_path),
               "stderr_log": str(stderr_path), "timeout_seconds": TIMEOUT,
-              "rss_limit_bytes": RSS_LIMIT}
+              "rss_limit_bytes": RSS_LIMIT, "physical_footprint_limit_bytes": RSS_LIMIT
+              if sys.platform == "darwin" else None}
     start = time.monotonic()
     wall_start = time.time()
     reason = None
     observed_rss = 0
+    observed_footprint = None
     with stdout_path.open("w") as out, stderr_path.open("w") as err:
         try:
             p = subprocess.Popen(command, cwd=cwd, env=env, stdout=out, stderr=err,
@@ -102,28 +163,31 @@ def run_attempt(binary, cwd, test, env, prefix):
             err.write(str(error))
             record.update(status="launch_failure", error=str(error))
             return record
-        while p.poll() is None:
-            try:
-                observed_rss = max(observed_rss, group_rss(p.pid))
-                if observed_rss > RSS_LIMIT:
-                    reason = "memory_limit"
-            except (OSError, subprocess.SubprocessError, ValueError) as error:
-                reason = "rss_monitor_failure"
-                record["monitor_error"] = str(error)
-            if max(time.monotonic() - start, time.time() - wall_start) > TIMEOUT:
-                reason = "timeout"
-            if reason:
+        try:
+            while p.poll() is None:
                 try:
-                    os.killpg(p.pid, signal.SIGKILL)
-                except ProcessLookupError:
-                    pass
-                break
-            time.sleep(0.2)
-        record["returncode"] = p.wait()
+                    rss, footprint = group_resources(p.pid)
+                    observed_rss = max(observed_rss, rss)
+                    if footprint is not None:
+                        observed_footprint = max(observed_footprint or 0, footprint)
+                    if max(observed_rss, observed_footprint or 0) > RSS_LIMIT:
+                        reason = "memory_limit"
+                except (OSError, subprocess.SubprocessError, ValueError) as error:
+                    reason = "rss_monitor_failure"
+                    record["monitor_error"] = str(error)
+                if max(time.monotonic() - start, time.time() - wall_start) > TIMEOUT:
+                    reason = "timeout"
+                if reason:
+                    break
+                time.sleep(0.2)
+        finally:
+            cleanup_group(p)
+            record["returncode"] = p.returncode
     stdout = stdout_path.read_text(errors="replace")
     stderr = stderr_path.read_text(errors="replace")
     record.update(parse_time(stderr))
     record.update(observed_group_rss_bytes=observed_rss,
+                  observed_group_physical_footprint_bytes=observed_footprint,
                   supervisor_seconds=time.monotonic() - start,
                   wall_elapsed_seconds=time.time() - wall_start)
     passed = bool(re.search(r"test result: ok\. 1 passed; 0 failed;", stdout))
@@ -133,9 +197,10 @@ def run_attempt(binary, cwd, test, env, prefix):
         status = "test_failure"
     elif not passed:
         status = "missing_test"
-    elif record["real_seconds"] is None or record["maximum_rss_bytes"] is None:
+    elif (record["real_seconds"] is None or record["maximum_rss_bytes"] is None
+          or (sys.platform == "darwin" and record["peak_memory_footprint_bytes"] is None)):
         status = "timing_failure"
-    elif record["maximum_rss_bytes"] > RSS_LIMIT:
+    elif max(record["maximum_rss_bytes"], record["peak_memory_footprint_bytes"] or 0) > RSS_LIMIT:
         status = "memory_limit"
     else:
         status = "ok"
@@ -162,7 +227,9 @@ def main():
     parser.add_argument("--label", required=True)
     parser.add_argument("--output", type=Path, required=True, help="New result directory")
     parser.add_argument("--suite", action="append",
-                        choices=["sha1", "sha256", "sha1024", "pipeline-sweep", "full", "all"])
+                        choices=["sha1", "sha256", "sha1024", "pipeline-smoke", "pipeline-sweep", "full", "all"])
+    parser.add_argument("--warm-runs", type=int, choices=range(4), default=3,
+                        help="Warm trials after the cold trial (0 to 3; sweep stays single)")
     parser.add_argument("--build-flags", default="", help="Exact build flags supplied by builder")
     parser.add_argument("--toolchain-info", default="", help="Build toolchain information supplied by builder")
     args = parser.parse_args()
@@ -200,7 +267,11 @@ def main():
             "hash": "keccak", "hiding": True, "parallel": False},
         "configuration_evidence": "Declared comparison settings; source hashes and supplied build flags are the receipt, not runtime introspection.",
         "cold_definition": "First process per workload relative to binary/filesystem state; OS caches are not dropped.",
+        "host_before": host_snapshot(),
+        "warm_runs": args.warm_runs,
         "limits": {"seconds": TIMEOUT, "rss_bytes": RSS_LIMIT, "poll_seconds": 0.2,
+                   "physical_footprint_bytes": RSS_LIMIT if sys.platform == "darwin" else None,
+                   "physical_footprint_scope": "Darwin RUSAGE_INFO_V0 physical footprint summed over live process group members; includes compressed memory; transient spikes may occur between polls.",
                    "timeout_clock": "Maximum of wall clock and monotonic clock, including suspension.",
                    "rss_scope": "Sum of process group RSS; transient spikes may occur between polls."},
         "suites": suites, "results": [],
@@ -208,75 +279,90 @@ def main():
     atomic_json(output / "manifest.json", manifest)
     jobs = []
     for suite in suites:
-        counts = list(2**i for i in range(12)) if suite == "pipeline-sweep" else [2048 if suite == "full" else int(suite[3:])]
+        counts = ([1, 16] if suite == "pipeline-smoke" else
+                  list(2**i for i in range(12)) if suite == "pipeline-sweep" else
+                  [2048 if suite == "full" else int(suite[3:])])
         for count in counts:
-            for trial in (["single"] if suite == "pipeline-sweep" else ["cold", "warm1", "warm2", "warm3"]):
+            for trial in (["single"] if suite == "pipeline-sweep" else ["cold"] + [f"warm{i}" for i in range(1, args.warm_runs + 1)]):
                 jobs.append((suite, count, trial))
     failed = False
     resource_stopped = False
     hiding_rejected = set()
-    for suite, count, trial in jobs:
-        pipeline = suite in {"pipeline-sweep", "full"}
-        proof = output / "proofs" / f"{suite}-{count}-{trial}.bin"
-        env = os.environ.copy()
-        env["SHORSTOP_PROOF_PATH"] = str(proof)
-        env["SHORSTOP_ITERATIONS" if pipeline else "SHORSTOP_SHA_COMPRESSIONS"] = str(count)
-        reference = expected_address(count) if pipeline else None
-        if reference:
-            supplied = env.get("SHORSTOP_EXPECTED_ADDRESS_HEX")
-            if supplied and supplied.lower() != reference:
-                raise ValueError("Supplied expected address disagrees with independent reference")
-            env["SHORSTOP_EXPECTED_ADDRESS_HEX"] = reference
-        previous_ok = False
-        produced_ok = False
-        # Use a staging artifact so a failed attempt preserves the latest successful proof.
-        staging = proof.with_suffix(".pending.bin")
-        env["SHORSTOP_PROOF_PATH"] = str(staging)
-        staging.unlink(missing_ok=True)
-        for phase in ("prove", "verify"):
-            name = f"{suite}-{count}-{trial}-{phase}"
-            row = {"suite": suite, "count": count, "trial": trial, "phase": phase,
-                   "expected_address_hex": env.get("SHORSTOP_EXPECTED_ADDRESS_HEX") if pipeline else None}
-            if resource_stopped:
-                row["status"] = "skipped_after_resource_limit_or_suspend"
-            elif (suite, count) in hiding_rejected:
-                row["status"] = "skipped_prior_hiding_bound_rejection"
-            elif phase == "verify" and not previous_ok:
-                row["status"] = "skipped_prove_failed"
-            else:
-                row.update(run_attempt(binary, root, ("pipeline_" if pipeline else "sha512_") + phase,
-                                       env, output / "logs" / name))
-                resource_stopped |= row["status"] in {
-                    "memory_limit", "timeout", "rss_monitor_failure",
-                    "timing_suspended_or_clock_changed",
-                }
-                if row.get("hiding_bound_rejection", False):
-                    hiding_rejected.add((suite, count))
-                if row["status"] == "ok" and not staging.is_file():
-                    row["status"] = "missing_artifact"
-                if staging.is_file():
-                    row["artifact_bytes"] = staging.stat().st_size
-                    row["artifact_sha256"] = digest(staging)
-                previous_ok = row["status"] == "ok"
-                if phase == "prove":
-                    produced_ok = previous_ok
-                if phase == "verify" and previous_ok:
-                    staging.replace(proof)
-                    row["artifact_path"] = str(proof)
-            failed |= row["status"] != "ok"
-            manifest["results"].append(row)
-            atomic_json(output / "results.json", manifest["results"])
-            atomic_json(output / "manifest.json", manifest)
-            print(f"{name}: {row['status']}", flush=True)
-        if staging.is_file():
-            suffix = "produced-unverified" if produced_ok else "partial"
-            retained = proof.with_name(f"{suite}-{count}-{trial}.{suffix}.bin")
-            staging.replace(retained)
-            for row in manifest["results"][-2:]:
-                row["retained_artifact_path"] = str(retained)
-                row["retained_artifact_role"] = suffix
-            atomic_json(output / "results.json", manifest["results"])
-            atomic_json(output / "manifest.json", manifest)
+    try:
+        for suite, count, trial in jobs:
+            pipeline = suite in {"pipeline-smoke", "pipeline-sweep", "full"}
+            proof = output / "proofs" / f"{suite}-{count}-{trial}.bin"
+            env = os.environ.copy()
+            env["SHORSTOP_PROOF_PATH"] = str(proof)
+            env["SHORSTOP_ITERATIONS" if pipeline else "SHORSTOP_SHA_COMPRESSIONS"] = str(count)
+            reference = expected_address(count) if pipeline else None
+            if pipeline and reference is None:
+                raise RuntimeError("Pipeline benchmark requires an independent Ed25519 reference (cryptography or OpenSSL)")
+            if reference:
+                supplied = env.get("SHORSTOP_EXPECTED_ADDRESS_HEX")
+                if supplied and supplied.lower() != reference:
+                    raise ValueError("Supplied expected address disagrees with independent reference")
+                env["SHORSTOP_EXPECTED_ADDRESS_HEX"] = reference
+            previous_ok = False
+            produced_ok = False
+            # Use a staging artifact so a failed attempt preserves the latest successful proof.
+            staging = proof.with_suffix(".pending.bin")
+            env["SHORSTOP_PROOF_PATH"] = str(staging)
+            staging.unlink(missing_ok=True)
+            for phase in ("prove", "verify"):
+                name = f"{suite}-{count}-{trial}-{phase}"
+                row = {"suite": suite, "count": count, "trial": trial, "phase": phase,
+                       "expected_address_hex": env.get("SHORSTOP_EXPECTED_ADDRESS_HEX") if pipeline else None}
+                if resource_stopped:
+                    row["status"] = "skipped_after_resource_limit_or_suspend"
+                elif (suite, count) in hiding_rejected:
+                    row["status"] = "skipped_prior_hiding_bound_rejection"
+                elif phase == "verify" and not previous_ok:
+                    row["status"] = "skipped_prove_failed"
+                else:
+                    row.update(run_attempt(binary, root, ("pipeline_" if pipeline else "sha512_") + phase,
+                                           env, output / "logs" / name))
+                    resource_stopped |= row["status"] in {
+                        "memory_limit", "timeout", "rss_monitor_failure",
+                        "timing_suspended_or_clock_changed",
+                    }
+                    if row.get("hiding_bound_rejection", False):
+                        hiding_rejected.add((suite, count))
+                    if row["status"] == "ok" and not staging.is_file():
+                        row["status"] = "missing_artifact"
+                    if staging.is_file():
+                        row["artifact_bytes"] = staging.stat().st_size
+                        row["artifact_sha256"] = digest(staging)
+                    previous_ok = row["status"] == "ok"
+                    if phase == "prove":
+                        produced_ok = previous_ok
+                    if phase == "verify" and previous_ok:
+                        staging.replace(proof)
+                        row["artifact_path"] = str(proof)
+                failed |= row["status"] != "ok"
+                manifest["results"].append(row)
+                atomic_json(output / "results.json", manifest["results"])
+                atomic_json(output / "manifest.json", manifest)
+                print(f"{name}: {row['status']}", flush=True)
+            if staging.is_file():
+                suffix = "produced-unverified" if produced_ok else "partial"
+                retained = proof.with_name(f"{suite}-{count}-{trial}.{suffix}.bin")
+                staging.replace(retained)
+                for row in manifest["results"][-2:]:
+                    row["retained_artifact_path"] = str(retained)
+                    row["retained_artifact_role"] = suffix
+                atomic_json(output / "results.json", manifest["results"])
+                atomic_json(output / "manifest.json", manifest)
+    except BaseException as error:
+        manifest["suite_error"] = {"type": type(error).__name__, "message": str(error)}
+        raise
+    finally:
+        # Unexpected exceptions and interrupts retain partially written trial artifacts too.
+        manifest["pending_artifacts"] = [
+            {"path": str(path), "bytes": path.stat().st_size, "sha256": digest(path)}
+            for path in sorted((output / "proofs").glob("*.pending.bin"))]
+        manifest["host_after"] = host_snapshot()
+        atomic_json(output / "manifest.json", manifest)
     return 1 if failed else 0
 
 
