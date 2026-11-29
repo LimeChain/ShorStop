@@ -1454,15 +1454,20 @@ mod corrected_tests {
 
     #[test]
     #[ignore = "expensive adversarial private-link proofs; run explicitly after resource gate"]
-    fn honest_expansion_rejects_regenerated_ed25519_with_unrelated_or_swapped_scalar() {
+    fn honest_expansion_rejects_regenerated_ed25519_with_substituted_scalar() {
         let f = &FIXTURES[0];
-        for swap in [false, true] {
-            let mut replacement = f.scalar;
-            if swap {
-                replacement.swap(5, 6);
-            } else {
-                replacement[7] ^= 1;
-            }
+        let mut unrelated = f.scalar;
+        unrelated[7] ^= 1;
+        let mut swapped = f.scalar;
+        swapped.swap(5, 6);
+        let mut raw_child_clamped = f.child;
+        raw_child_clamped[0] &= 248;
+        raw_child_clamped[31] = (raw_child_clamped[31] & 127) | 64;
+        for (case, replacement) in [
+            ("unrelated", unrelated),
+            ("swapped", swapped),
+            ("raw-child-clamped", raw_child_clamped),
+        ] {
             assert_ne!(replacement, f.scalar);
             // Rebuild every dependent Ed25519 witness and claimed affine output.
             // Only the expansion producer remains honest.
@@ -1483,7 +1488,7 @@ mod corrected_tests {
             if let Ok(Ok(bytes)) = result {
                 assert!(
                     verify_with_iterations(&bytes, 1).is_err(),
-                    "honest verifier accepted an unrelated or swapped Ed25519 scalar"
+                    "honest verifier accepted {case} Ed25519 scalar"
                 );
             }
         }
