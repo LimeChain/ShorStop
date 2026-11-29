@@ -42,6 +42,7 @@ use p3_field::{Field, PrimeCharacteristicRing};
 use crate::lookup_compat::{Direction, Kind, Lookup};
 use crate::lookup_compat::LookupAir;
 use p3_matrix::dense::RowMajorMatrix;
+use p3_matrix::Matrix;
 
 use crate::hmac_air::helpers::compression_tuple;
 use crate::sha512_air::air::Sha512Air;
