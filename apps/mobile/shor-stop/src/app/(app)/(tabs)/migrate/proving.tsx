@@ -23,6 +23,7 @@ import { useMopro } from '@/context/mopro-context';
 import { useProofs } from '@/context/proofs-context';
 import { chainToSourceAlgorithm } from '@/constants/types';
 import { parseSolanaDerivationIndex } from '@/security/derivation-solana';
+import { assertVerifiedSolanaSource } from '@/security/proof-solana-source';
 import { SecureString } from '@/security/secure-string';
 import { hasStoredMnemonic, loadMnemonic } from '@/security/wallet-vault';
 
@@ -232,6 +233,7 @@ export default function ProvingScreen() {
         if (cancelled.current) return;
 
         const provenAddress = new Uint8Array(verification.solanaAddress);
+        assertVerifiedSolanaSource(provenAddress, legacyAccount.publicKey);
         const verifiedPqDest = new Uint8Array(verification.pqDestinationAddress);
         const verifiedBlockhash = new Uint8Array(verification.recentBlockhash);
         if (!bytesEqual(verifiedPqDest, pqDest)) {
