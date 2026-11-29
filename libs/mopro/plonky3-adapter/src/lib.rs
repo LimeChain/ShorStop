@@ -194,15 +194,33 @@ fn generate_trace<F: PrimeField64>(a: u64, b: u64, n: usize) -> RowMajorMatrix<F
 }
 
 fn make_config() -> Cfg {
+    // Never use the deterministic public setup configuration for private traces.
+    make_config_with_rngs(fresh_secure_rng(), fresh_secure_rng())
+}
+
+/// Public-only preprocessing profile `shorstop-pp-v1-p3-0.8`.
+/// These distinct 32-byte ASCII ChaCha seeds are public domain separators,
+/// not secret entropy. Changing either seed or the construction/clone order
+/// changes the public setup root and therefore the circuit profile.
+/// Upstream 0.8 MMCS/PCS clones consume deterministic seeds from their parent
+/// streams; always construct a fresh configuration before canonical setup.
+fn make_public_preprocessing_config() -> Cfg {
+    make_config_with_rngs(
+        SecureRng::from_seed(*b"ShorStop public PP v1 MMCS seed!"),
+        SecureRng::from_seed(*b"ShorStop public PP v1 MASK seed!"),
+    )
+}
+
+fn make_config_with_rngs(mmcs_rng: SecureRng, mask_rng: SecureRng) -> Cfg {
     let byte_hash = ByteHash {};
     let u64_hash = U64Hash::new(KeccakF {});
     let field_hash = FieldHash::new(u64_hash);
     let compress = MyCompress::new(u64_hash);
 
     // The MMCS RNG salts each Merkle leaf; the PCS RNG masks the trace.
-    // Independent seeds so the two streams don't share state. Each is a
-    // ChaCha-based CSPRNG seeded once from OS entropy (see SecureRng doc).
-    let val_mmcs = ValMmcs::new(field_hash, compress, 0, fresh_secure_rng());
+    // Separate ChaCha streams are supplied by the private or public-only
+    // constructor above; all protocol parameters stay identical.
+    let val_mmcs = ValMmcs::new(field_hash, compress, 0, mmcs_rng);
     let challenge_mmcs = ChallengeMmcs::new(val_mmcs.clone());
     let dft = Dft::default();
     // FRI parameters chosen so the FRI-query soundness term clears
@@ -241,7 +259,7 @@ fn make_config() -> Cfg {
         query_proof_of_work_bits: 24,
         mmcs: challenge_mmcs,
     };
-    let pcs = Pcs::new(dft, val_mmcs, fri_params, 4, fresh_secure_rng());
+    let pcs = Pcs::new(dft, val_mmcs, fri_params, 4, mask_rng);
     let challenger = Challenger::from_hasher(vec![], byte_hash);
     Cfg::new(pcs, challenger)
 }

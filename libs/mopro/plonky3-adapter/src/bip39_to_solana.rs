@@ -16,19 +16,16 @@
 //!
 //! The serialized proof is a [`Bip39ToSolanaArtifact`] (postcard
 //! encoded): the `BatchProof` itself plus the public-value vectors
-//! and the salted preprocessed commitment that the verifier needs to
-//! reconstruct the `CommonData`. Proof size ≈ 40 MB for v1
+//! and a redundant public preprocessing root checked against native
+//! setup reconstructed independently by the verifier. Proof size ≈ 40 MB for v1
 //! parameters (see `BenchmarksPlonky3.md`).
 
 use p3_air::{Air, BaseAir};
-use p3_batch_stark::common::{GlobalPreprocessed, PreprocessedInstanceMeta};
 use p3_batch_stark::{
-    prove_batch, verify_batch, BatchProof, Commitment, CommonData, ProverData, StarkInstance,
+    prove_batch, verify_batch, BatchProof, CommonData, ProverData, StarkInstance,
 };
 use p3_field::{Field, PrimeCharacteristicRing, PrimeField32};
-use p3_commit::{Pcs, PolynomialSpace};
-use p3_lookup::LogUpGadget;
-use p3_uni_stark::StarkGenericConfig;
+use p3_lookup::InteractionSymbolicBuilder;
 use crate::lookup_compat::Lookup;
 use crate::lookup_compat::LookupAir;
 use p3_matrix::dense::RowMajorMatrix;
@@ -66,7 +63,7 @@ use crate::sha512_air::generation::{
 };
 use crate::slip10_air::air::Slip10Air;
 use crate::slip10_air::generation::generate_slip10_air_witness;
-use crate::{make_config, Cfg, Plonky3Error, Val};
+use crate::{make_config, make_public_preprocessing_config, Cfg, Plonky3Error, Val};
 
 const KEYSCHED_SHA_COMPRESSIONS: usize = 2;
 const SLIP10_SHA_COMPRESSIONS: usize = NUM_REAL_SLIP10_ROWS;
@@ -124,9 +121,8 @@ const fn ext_log_for(real_height: usize) -> usize {
 ///
 ///   - `BatchProof` itself,
 ///   - the **non-redundant** per-instance public-value vectors,
-///   - the preprocessed commitment (salted by hiding MMCS at
-///     prover-side commit time; can't be reproduced by the verifier
-///     without this hint).
+///   - the public preprocessing commitment (retained for wire compatibility;
+///     the verifier requires exact equality to its independently computed root).
 ///
 /// Several cross-AIR PV bindings are enforced by the verifier
 /// **reconstructing** one slot's PV from another slot's stored PV
@@ -667,7 +663,7 @@ pub fn prove_with_iterations(
 
     // 11-AIR slice: 3 SHA-512 senders + 8 receivers / orchestrators.
     let pbkdf2_sha_compressions = 2 * num_iterations;
-    let mut airs = [
+    let airs = [
         ChainAir::Sha512(Sha512Air::new(pbkdf2_sha_compressions)),
         ChainAir::Sha512(Sha512Air::new(KEYSCHED_SHA_COMPRESSIONS)),
         ChainAir::Sha512(Sha512Air::new(SLIP10_SHA_COMPRESSIONS)),
@@ -696,9 +692,10 @@ pub fn prove_with_iterations(
         ext_log_for(2),
     ];
 
+    let prover_data = build_public_prover_data(&airs, &ext_log_heights)?;
+    // Only public preprocessing data crosses from deterministic setup.
+    // Every private commitment and PCS mask uses fresh independent entropy.
     let config = make_config();
-    let prover_data =
-        ProverData::from_airs_and_degrees(&config, &mut airs, &ext_log_heights).map_err(|e| Plonky3Error::Prove(format!("{e:?}")))?;
 
     let traces = [
         &sha_pbkdf2_trace,
@@ -775,7 +772,7 @@ pub fn prove_with_iterations(
             .common
             .preprocessed
             .as_ref()
-            .expect("batch must have preprocessed commitment")
+            .ok_or_else(|| Plonky3Error::Prove("missing canonical preprocessing".into()))?
             .commitment,
     )
     .map_err(|e| Plonky3Error::Encode(e.to_string()))?;
@@ -802,76 +799,54 @@ pub fn prove_with_iterations(
     postcard::to_allocvec(&artifact).map_err(|e| Plonky3Error::Encode(e.to_string()))
 }
 
-/// Build the verifier-side [`CommonData`] without re-running
-/// `pcs.commit_preprocessing`. The preprocessed-trace LDE + Merkle
-/// commit on the verifier is wasted work — the prover's salted
-/// commitment is already in `pp_commit`, and lookups are deterministic
-/// from each AIR. This mirrors what `ProverData::from_airs_and_degrees`
-/// does (see `p3_batch_stark::common`) minus the expensive PCS commit.
-fn build_verify_common_data(
-    config: &Cfg,
-    airs: &mut [ChainAir],
+/// Native setup pins both the public root and the engine's lookup packing.
+/// The deterministic configuration must never commit a private witness.
+fn build_public_prover_data<A>(
+    airs: &[A],
     ext_log_heights: &[usize],
-    pp_commit: Commitment<Cfg>,
-) -> CommonData<Cfg> {
-    let mut instances_meta: Vec<Option<PreprocessedInstanceMeta>> = Vec::with_capacity(airs.len());
-    let mut matrix_to_instance: Vec<usize> = Vec::new();
-    let mut next_matrix_index: usize = 0;
-    for (i, (air, &ext_db)) in airs.iter().zip(ext_log_heights.iter()).enumerate() {
-        let preprocessed: Option<RowMajorMatrix<Val>> =
-            <ChainAir as BaseAir<Val>>::preprocessed_trace(air);
-        let Some(preprocessed) = preprocessed else {
-            instances_meta.push(None);
-            continue;
-        };
-        let width = preprocessed.width();
-        if width == 0 {
-            instances_meta.push(None);
-            continue;
-        }
-        instances_meta.push(Some(PreprocessedInstanceMeta {
-            matrix_index: next_matrix_index,
-            width,
-            degree_bits: ext_db,
-        }));
-        matrix_to_instance.push(i);
-        next_matrix_index += 1;
+) -> Result<ProverData<Cfg>, Plonky3Error>
+where
+    A: Air<InteractionSymbolicBuilder<Val, crate::Challenge>>,
+{
+    if airs.len() != ext_log_heights.len() {
+        return Err(Plonky3Error::Prove("public setup instance count mismatch".into()));
     }
+    for (i, (air, &ext_db)) in airs.iter().zip(ext_log_heights).enumerate() {
+        if ext_db >= usize::BITS as usize {
+            return Err(Plonky3Error::Prove(format!("invalid public setup degree at instance {i}")));
+        }
+        let base_height = ext_db.checked_sub(1)
+            .and_then(|bits| 1usize.checked_shl(u32::try_from(bits).ok()?))
+            .ok_or_else(|| Plonky3Error::Prove(format!("invalid public setup degree at instance {i}")))?;
+        let width = air.preprocessed_width();
+        match air.preprocessed_trace() {
+            Some(matrix) if width != matrix.width() || (width != 0 && matrix.height() != base_height) => {
+                return Err(Plonky3Error::Prove(format!("public setup layout mismatch at instance {i}")));
+            }
+            None if width != 0 => {
+                return Err(Plonky3Error::Prove(format!("missing preprocessing at instance {i}")));
+            }
+            _ => {}
+        }
+    }
+    ProverData::from_airs_and_degrees(
+        &make_public_preprocessing_config(), airs, ext_log_heights,
+    ).map_err(|e| Plonky3Error::Prove(format!("public preprocessing setup failed: {e:?}")))
+}
 
-    // Match 0.8 key generation's deterministic same-bus packing exactly.
-    // Packing uses only the public AIR layout, degrees, and configuration.
-    let is_zk = config.is_zk();
-    let pcs = config.pcs();
-    let gadget = LogUpGadget::new();
-    let lookups = airs.iter().zip(ext_log_heights).map(|(air, &ext_db)| {
-        let domain = Pcs::<crate::Challenge, crate::Challenger>::natural_domain_for_degree(
-            pcs, 1usize << (ext_db - is_zk),
-        );
-        let unpacked = p3_lookup::Lookups::<Val>::from_air::<crate::Challenge, _>(air);
-        let log_chunks = p3_batch_stark::symbolic::get_log_num_quotient_chunks_for_domain::<
-            _, crate::Challenge, _, _,
-        >(
-            air,
-            p3_air::symbolic::AirLayout::from_air::<Val>(air),
-            domain,
-            &unpacked,
-            is_zk,
-            &gadget,
-        );
-        let budget = (1usize << log_chunks) + 1 - is_zk;
-        unpacked.pack_same_bus_with_degree(budget, |lookup| {
-            gadget.constraint_degree_with_transition(lookup, domain.transition_degree_multiple())
-        })
-    }).collect();
-
-    CommonData::new(
-        Some(GlobalPreprocessed {
-            commitment: pp_commit,
-            instances: instances_meta,
-            matrix_to_instance,
-        }),
-        lookups,
-    )
+/// The legacy root field is only a redundant claim, never a trust input.
+fn check_preprocessed_commitment(
+    common: &CommonData<Cfg>,
+    claimed: &[u8],
+) -> Result<(), Plonky3Error> {
+    let preprocessed = common.preprocessed.as_ref()
+        .ok_or_else(|| Plonky3Error::Decode("missing canonical preprocessing".into()))?;
+    let canonical = postcard::to_allocvec(&preprocessed.commitment)
+        .map_err(|e| Plonky3Error::Encode(e.to_string()))?;
+    if canonical != claimed {
+        return Err(Plonky3Error::Decode("noncanonical preprocessing commitment".into()));
+    }
+    Ok(())
 }
 
 /// Verify a [`prove`]-produced proof and return the proven 32-byte
@@ -910,7 +885,7 @@ pub fn verify(artifact_bytes: &[u8]) -> Result<([u8; 32], [u8; 32], [u8; 32]), P
     }
     let pbkdf2_sha_compressions = 2 * num_iterations;
 
-    let mut airs = [
+    let airs = [
         ChainAir::Sha512(Sha512Air::new(pbkdf2_sha_compressions)),
         ChainAir::Sha512(Sha512Air::new(KEYSCHED_SHA_COMPRESSIONS)),
         ChainAir::Sha512(Sha512Air::new(SLIP10_SHA_COMPRESSIONS)),
@@ -940,9 +915,9 @@ pub fn verify(artifact_bytes: &[u8]) -> Result<([u8; 32], [u8; 32], [u8; 32]), P
     ];
 
     let config = make_config();
-    let pp_commit: Commitment<Cfg> = postcard::from_bytes(&artifact.preprocessed_commitment)
-        .map_err(|e| Plonky3Error::Decode(e.to_string()))?;
-    let common = build_verify_common_data(&config, &mut airs, &ext_log_heights, pp_commit);
+    let common = build_public_prover_data(&airs, &ext_log_heights)
+        .map_err(|e| Plonky3Error::Decode(format!("{e:?}")))?.common;
+    check_preprocessed_commitment(&common, &artifact.preprocessed_commitment)?;
 
     let from_u32 = |xs: &[u32]| -> Vec<Val> {
         xs.iter().map(|&u| Val::from_u32(u)).collect()
@@ -1044,25 +1019,82 @@ mod tests {
     use super::*;
 
     #[test]
-    fn verifier_common_lookups_match_keygen_packing() {
-        let config = make_config();
-        let mut airs = [
+    fn public_preprocessing_is_reproducible_and_native_packed() {
+        let airs = [
             ChainAir::Ed25519(Ed25519Air::default()),
             ChainAir::RangeCheckU16(RangeCheckU16Air::default()),
         ];
         let heights = [ext_log_for(NUM_ROWS_PER_SCALAR_MUL), ext_log_for(TABLE_HEIGHT)];
-        let prover_data = ProverData::from_airs_and_degrees(&config, &airs, &heights)
-            .expect("valid preprocessing heights");
-        let pp_commit = prover_data.common.preprocessed.as_ref().unwrap().commitment.clone();
-        let verifier_common = build_verify_common_data(&config, &mut airs, &heights, pp_commit);
+        let first = build_public_prover_data(&airs, &heights).unwrap();
+        let second = build_public_prover_data(&airs, &heights).unwrap();
+        let root = postcard::to_allocvec(&first.common.preprocessed.as_ref().unwrap().commitment).unwrap();
+        check_preprocessed_commitment(&second.common, &root).unwrap();
         assert_eq!(
-            postcard::to_allocvec(&verifier_common.lookups).unwrap(),
-            postcard::to_allocvec(&prover_data.common.lookups).unwrap(),
-            "verifier must reproduce keygen's packed lookup layout",
+            postcard::to_allocvec(&first.common.lookups).unwrap(),
+            postcard::to_allocvec(&second.common.lookups).unwrap(),
         );
         let unpacked = p3_lookup::Lookups::<Val>::from_air::<crate::Challenge, _>(&airs[0]);
-        assert!(verifier_common.lookups[0].len() < unpacked.len(),
+        assert!(second.common.lookups[0].len() < unpacked.len(),
             "fixture must exercise same-bus packing");
+        let mut corrupted = root;
+        corrupted[0] ^= 1;
+        assert!(check_preprocessed_commitment(&second.common, &corrupted).is_err());
+    }
+
+    // Capture real public matrices while allowing adversarial table edits without
+    // changing any production AIR. These tests exercise the root acceptance gate,
+    // not a full pipeline proof (small legacy shards still need the padding slice).
+    #[derive(Clone)]
+    struct PublicTableFixture(RowMajorMatrix<Val>);
+
+    impl BaseAir<Val> for PublicTableFixture {
+        fn width(&self) -> usize { 1 }
+        fn preprocessed_width(&self) -> usize { self.0.width() }
+        fn preprocessed_trace(&self) -> Option<RowMajorMatrix<Val>> { Some(self.0.clone()) }
+        fn max_constraint_degree(&self) -> Option<usize> { Some(2) }
+    }
+
+    impl<AB: p3_air::AirBuilder<F = Val>> Air<AB> for PublicTableFixture {
+        fn eval(&self, _builder: &mut AB) {}
+    }
+
+    #[test]
+    fn canonical_verifier_rejects_changed_selectors_basepoint_and_range_table() {
+        let fixtures = [
+            PublicTableFixture(<Ed25519Air as BaseAir<Val>>::preprocessed_trace(&Ed25519Air::default()).unwrap()),
+            PublicTableFixture(<RangeCheckU16Air as BaseAir<Val>>::preprocessed_trace(&RangeCheckU16Air::default()).unwrap()),
+        ];
+        let heights = [ext_log_for(NUM_ROWS_PER_SCALAR_MUL), ext_log_for(TABLE_HEIGHT)];
+        let honest = build_public_prover_data(&fixtures, &heights).unwrap();
+        // Ed25519's row-zero is_clamped selector and first fixed-base limb,
+        // followed by the range table's zero entry.
+        for (instance, cell) in [(0, 0), (0, 3), (1, 0)] {
+            let mut altered = fixtures.clone();
+            altered[instance].0.values[cell] += Val::ONE;
+            let adversarial = build_public_prover_data(&altered, &heights).unwrap();
+            let claimed = postcard::to_allocvec(&adversarial.common.preprocessed.as_ref().unwrap().commitment).unwrap();
+            assert!(check_preprocessed_commitment(&honest.common, &claimed).is_err(),
+                "altered public table must not override the honest canonical root");
+        }
+    }
+
+    #[test]
+    fn private_configs_use_fresh_salt_streams() {
+        let fixture = [PublicTableFixture(RowMajorMatrix::new(vec![Val::ZERO; 256], 1))];
+        let heights = [ext_log_for(256)];
+        let first = ProverData::from_airs_and_degrees(&make_config(), &fixture, &heights).unwrap();
+        let second = ProverData::from_airs_and_degrees(&make_config(), &fixture, &heights).unwrap();
+        let root = |data: &ProverData<Cfg>| postcard::to_allocvec(&data.common.preprocessed.as_ref().unwrap().commitment).unwrap();
+        assert_ne!(root(&first), root(&second), "fresh private configurations must not reuse MMCS salt streams");
+    }
+
+    #[test]
+    fn public_setup_rejects_layout_mismatch_without_panicking() {
+        let fixture = [PublicTableFixture(RowMajorMatrix::new(vec![Val::ZERO; 256], 1))];
+        assert!(build_public_prover_data(&fixture, &[]).is_err());
+        assert!(build_public_prover_data(&fixture, &[0]).is_err());
+        assert!(build_public_prover_data(&fixture, &[usize::BITS as usize]).is_err());
+        assert!(build_public_prover_data(&fixture, &[ext_log_for(512)]).is_err());
     }
 
     /// End-to-end round-trip at PBKDF2 `c = 1` (so it runs in a couple
