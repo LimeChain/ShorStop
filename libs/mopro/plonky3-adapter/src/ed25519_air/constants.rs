@@ -18,9 +18,9 @@
 /// `openvm-org/openvm/crates/circuits/mod-builder/src/cuda/constants.rs`).
 ///
 /// **NOT** the SHA-512 limb width — that AIR uses 16-bit limbs. The
-/// shared `u16_range` LogUp bus over-approximates the 8-bit ed25519
-/// range (every 8-bit value is also a 16-bit-bounded value, so the
-/// soundness argument still holds).
+/// shared `u16_range` LogUp bus bounds both each byte limb and 256 times
+/// that limb, which together enforce the 8-bit bound without field
+/// wraparound. Offset carry cells retain their separate 16-bit bounds.
 pub const LIMB_BITS: usize = 8;
 
 /// Number of 8-bit limbs per field element. $32 \times 8 = 256 \ge 255 = \lceil \log_2 p \rceil$.
