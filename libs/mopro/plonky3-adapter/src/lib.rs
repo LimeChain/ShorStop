@@ -14,6 +14,11 @@
 
 pub mod batched_air;
 pub mod bip39_to_solana;
+pub mod solana_address;
+pub mod private_links;
+pub mod chain_layout;
+#[cfg(test)]
+mod corrected_fixture_data;
 pub mod bip39_to_solana_air;
 pub mod ed25519_air;
 pub mod hmac_air;
@@ -198,7 +203,7 @@ fn make_config() -> Cfg {
     make_config_with_rngs(fresh_secure_rng(), fresh_secure_rng())
 }
 
-/// Public-only preprocessing profile `shorstop-pp-v1-p3-0.8`.
+/// Public-only preprocessing profile `shorstop-pp-v2-p3-0.8`.
 /// These distinct 32-byte ASCII ChaCha seeds are public domain separators,
 /// not secret entropy. Changing either seed or the construction/clone order
 /// changes the public setup root and therefore the circuit profile.
@@ -206,8 +211,8 @@ fn make_config() -> Cfg {
 /// streams; always construct a fresh configuration before canonical setup.
 fn make_public_preprocessing_config() -> Cfg {
     make_config_with_rngs(
-        SecureRng::from_seed(*b"ShorStop public PP v1 MMCS seed!"),
-        SecureRng::from_seed(*b"ShorStop public PP v1 MASK seed!"),
+        SecureRng::from_seed(*b"ShorStop public PP v2 MMCS seed!"),
+        SecureRng::from_seed(*b"ShorStop public PP v2 MASK seed!"),
     )
 }
 
@@ -277,6 +282,12 @@ struct EncodedProof {
 pub enum Plonky3Error {
     #[error("num_steps must be a power of two and >= 4")]
     BadStepCount,
+    #[error("input error: {0}")]
+    Input(String),
+    #[error("setup error: {0}")]
+    Setup(String),
+    #[error("verification error: {0}")]
+    Verify(String),
     #[error("prove error: {0}")]
     Prove(String),
     #[error("encode error: {0}")]

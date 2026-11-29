@@ -22,11 +22,11 @@
 
 use core::borrow::Borrow;
 
+use crate::lookup_compat::LookupAir;
+use crate::lookup_compat::{Direction, Kind, Lookup};
 use p3_air::symbolic::{AirLayout, SymbolicAirBuilder};
 use p3_air::{Air, AirBuilder, BaseAir, SymbolicExpression, WindowAccess};
 use p3_field::{Field, PrimeCharacteristicRing};
-use crate::lookup_compat::{Direction, Kind, Lookup};
-use crate::lookup_compat::LookupAir;
 use p3_matrix::dense::RowMajorMatrix;
 
 use crate::hmac_air::slip10_hmac::{NUM_PRIV_BITS, SLIP10_PRIV_OUTPUTS_BUS_NAME};
@@ -59,8 +59,17 @@ const CLAMP_HIGH_FORCED_BIT_MASK: u32 = 0x40;
 #[derive(Clone, Default, Debug)]
 pub struct Slip10Air {
     num_lookups: usize,
+    mode: crate::private_links::LinkMode,
 }
 
+impl Slip10Air {
+    pub fn new_private() -> Self {
+        Self {
+            mode: crate::private_links::LinkMode::PrivateBus,
+            ..Self::default()
+        }
+    }
+}
 impl<F: PrimeCharacteristicRing + Clone + Send + Sync> BaseAir<F> for Slip10Air {
     fn width(&self) -> usize {
         NUM_SLIP10_AIR_COLS
@@ -88,7 +97,11 @@ impl<F: PrimeCharacteristicRing + Clone + Send + Sync> BaseAir<F> for Slip10Air 
         Vec::new()
     }
     fn num_public_values(&self) -> usize {
-        NUM_PUBLIC_VALUES
+        if self.mode == crate::private_links::LinkMode::PrivateBus {
+            0
+        } else {
+            NUM_PUBLIC_VALUES
+        }
     }
 }
 
@@ -107,21 +120,16 @@ where
         let priv_bits_local = local.priv_bits;
         let is_extract_var = preprocessed_local.is_extract_row;
 
-        let public_values_snapshot: [AB::PublicVar; NUM_PUBLIC_VALUES] = {
-            let public_values = builder.public_values();
-            debug_assert_eq!(public_values.len(), NUM_PUBLIC_VALUES);
-            let mut snapshot = [public_values[0]; NUM_PUBLIC_VALUES];
-            for index in 0..NUM_PUBLIC_VALUES {
-                snapshot[index] = public_values[index];
-            }
-            snapshot
-        };
+        let public_values_snapshot = builder.public_values().to_vec();
 
         // 1. Boolean range checks on priv_bits.
         for &bit in priv_bits_local.iter() {
             builder.assert_bool(bit);
         }
 
+        for &bit in &local.expanded_digest_bits {
+            builder.assert_bool(bit);
+        }
         // 2. Per-byte PV binding gated by is_extract_row, with RFC 8032
         // clamping applied at the packing level. For byte k:
         //
@@ -138,27 +146,29 @@ where
         // bits 6..7) are still bool-checked above — they just don't
         // contribute to the packed scalar, encoding the clamp's
         // bit-clear in-circuit.
-        let is_extract_expr: AB::Expr = is_extract_var.into();
-        for byte_idx in 0..NUM_PRIV_BYTES {
-            let (preserved_bits, forced_constant) = if byte_idx == CLAMP_LOW_BYTE_INDEX {
-                (CLAMP_LOW_BYTE_PRESERVED_BITS, 0u32)
-            } else if byte_idx == CLAMP_HIGH_BYTE_INDEX {
-                (CLAMP_HIGH_BYTE_PRESERVED_BITS, CLAMP_HIGH_FORCED_BIT_MASK)
-            } else {
-                (0..8, 0u32)
-            };
-            let mut packed_byte: AB::Expr = AB::Expr::ZERO;
-            for bit_in_byte in preserved_bits {
-                let pow = AB::Expr::from_u32(1u32 << bit_in_byte);
-                let bit_index = priv_byte_bit_to_word_flat(byte_idx, bit_in_byte);
-                let bit: AB::Expr = priv_bits_local[bit_index].into();
-                packed_byte = packed_byte + pow * bit;
+        if self.mode == crate::private_links::LinkMode::PublicValues {
+            let is_extract_expr: AB::Expr = is_extract_var.into();
+            for byte_idx in 0..NUM_PRIV_BYTES {
+                let (preserved_bits, forced_constant) = if byte_idx == CLAMP_LOW_BYTE_INDEX {
+                    (CLAMP_LOW_BYTE_PRESERVED_BITS, 0u32)
+                } else if byte_idx == CLAMP_HIGH_BYTE_INDEX {
+                    (CLAMP_HIGH_BYTE_PRESERVED_BITS, CLAMP_HIGH_FORCED_BIT_MASK)
+                } else {
+                    (0..8, 0u32)
+                };
+                let mut packed_byte: AB::Expr = AB::Expr::ZERO;
+                for bit_in_byte in preserved_bits {
+                    let pow = AB::Expr::from_u32(1u32 << bit_in_byte);
+                    let bit_index = priv_byte_bit_to_word_flat(byte_idx, bit_in_byte);
+                    let bit: AB::Expr = priv_bits_local[bit_index].into();
+                    packed_byte = packed_byte + pow * bit;
+                }
+                if forced_constant != 0 {
+                    packed_byte = packed_byte + AB::Expr::from_u32(forced_constant);
+                }
+                let pv: AB::Expr = public_values_snapshot[byte_idx].into();
+                builder.assert_zero(is_extract_expr.clone() * (pv - packed_byte));
             }
-            if forced_constant != 0 {
-                packed_byte = packed_byte + AB::Expr::from_u32(forced_constant);
-            }
-            let pv: AB::Expr = public_values_snapshot[byte_idx].into();
-            builder.assert_zero(is_extract_expr.clone() * (pv - packed_byte));
         }
     }
 }
@@ -175,7 +185,11 @@ impl<F: Field> LookupAir<F> for Slip10Air {
         let symbolic_builder = SymbolicAirBuilder::<F>::new(AirLayout {
             main_width: NUM_SLIP10_AIR_COLS,
             preprocessed_width: NUM_SLIP10_AIR_PREPROCESSED_COLS,
-            num_public_values: NUM_PUBLIC_VALUES,
+            num_public_values: if self.mode == crate::private_links::LinkMode::PrivateBus {
+                0
+            } else {
+                NUM_PUBLIC_VALUES
+            },
             ..Default::default()
         });
         let main_window = symbolic_builder.main();
@@ -194,10 +208,71 @@ impl<F: Field> LookupAir<F> for Slip10Air {
 
         let multiplicity: SymbolicExpression<F> = preprocessed_local.is_extract_row.into();
         let lookup_inputs = [(tuple, multiplicity, Direction::Receive)];
-        vec![LookupAir::register_lookup(
+        let mut lookups = vec![LookupAir::register_lookup(
             self,
             Kind::Global(SLIP10_PRIV_OUTPUTS_BUS_NAME.to_string()),
             &lookup_inputs,
-        )]
+        )];
+        if self.mode == crate::private_links::LinkMode::PrivateBus {
+            use crate::hmac_air::helpers::{compression_tuple, inline_block_bits_for_padded_msg};
+            use crate::sha512_air::constants::{SHA512_COMPRESSIONS_BUS_NAME, SHA512_IV};
+            let iv: Vec<SymbolicExpression<F>> = SHA512_IV
+                .iter()
+                .flat_map(|word| {
+                    (0..4).map(move |limb| F::from_u64((word >> (16 * limb)) & 0xffff).into())
+                })
+                .collect();
+            let seed_byte_bits: Vec<_> = (0..32)
+                .flat_map(|byte| {
+                    (0..8).map(move |bit| {
+                        main_local.priv_bits[crate::private_links::digest_bit_index(byte, bit)]
+                    })
+                })
+                .collect();
+            let block =
+                inline_block_bits_for_padded_msg::<SymbolicAirBuilder<F>>(&seed_byte_bits, 32, 0);
+            let output: Vec<SymbolicExpression<F>> = main_local
+                .expanded_digest_bits
+                .iter()
+                .map(|&bit| bit.into())
+                .collect();
+            let compression = compression_tuple::<F>(&iv, &block, &output);
+            lookups.push(LookupAir::register_lookup(
+                self,
+                Kind::Global(SHA512_COMPRESSIONS_BUS_NAME.into()),
+                &[(
+                    compression,
+                    preprocessed_local.is_extract_row.into(),
+                    Direction::Receive,
+                )],
+            ));
+            for byte in 0..32 {
+                let mut scalar: SymbolicExpression<F> = F::ZERO.into();
+                for bit in 0..8 {
+                    if (byte == 0 && bit < 3) || (byte == 31 && bit >= 6) {
+                        continue;
+                    }
+                    scalar = scalar
+                        + SymbolicExpression::from(F::from_u32(1 << bit))
+                            * SymbolicExpression::from(
+                                main_local.expanded_digest_bits
+                                    [crate::private_links::digest_bit_index(byte, bit)],
+                            );
+                }
+                if byte == 31 {
+                    scalar = scalar + SymbolicExpression::from(F::from_u32(64));
+                }
+                lookups.push(LookupAir::register_lookup(
+                    self,
+                    Kind::Global(crate::private_links::ED25519_SCALAR_BYTES_BUS_NAME.into()),
+                    &[(
+                        vec![F::from_u32(byte as u32).into(), scalar],
+                        preprocessed_local.is_extract_row.into(),
+                        Direction::Send,
+                    )],
+                ));
+            }
+        }
+        lookups
     }
 }

@@ -18,7 +18,7 @@ pub const NUM_PRIV_BYTES: usize = NUM_PRIV_BITS / 8;
 
 /// Trace height: 2 (one extract row + one padding row to reach FRI's
 /// minimum height of 2). The bus multiplicity is 1 only on row 0.
-pub const SLIP10_AIR_TRACE_HEIGHT: usize = 2;
+pub const SLIP10_AIR_TRACE_HEIGHT: usize = 256;
 
 #[repr(C)]
 pub struct Slip10AirCols<T> {
@@ -27,6 +27,7 @@ pub struct Slip10AirCols<T> {
     /// (`priv_bits[word * 64 + bit_in_word]` for words 0..4 of the
     /// last outer row's `h_out_bits`).
     pub priv_bits: [T; NUM_PRIV_BITS],
+    pub expanded_digest_bits: [T; 512],
 }
 
 pub const NUM_SLIP10_AIR_COLS: usize = size_of::<Slip10AirCols<u8>>();
@@ -61,14 +62,12 @@ pub struct Slip10AirPreprocessedCols<T> {
     pub is_extract_row: T,
 }
 
-pub const NUM_SLIP10_AIR_PREPROCESSED_COLS: usize =
-    size_of::<Slip10AirPreprocessedCols<u8>>();
+pub const NUM_SLIP10_AIR_PREPROCESSED_COLS: usize = size_of::<Slip10AirPreprocessedCols<u8>>();
 
 impl<T> Borrow<Slip10AirPreprocessedCols<T>> for [T] {
     fn borrow(&self) -> &Slip10AirPreprocessedCols<T> {
         debug_assert_eq!(self.len(), NUM_SLIP10_AIR_PREPROCESSED_COLS);
-        let (prefix, shorts, suffix) =
-            unsafe { self.align_to::<Slip10AirPreprocessedCols<T>>() };
+        let (prefix, shorts, suffix) = unsafe { self.align_to::<Slip10AirPreprocessedCols<T>>() };
         debug_assert!(prefix.is_empty(), "alignment mismatch");
         debug_assert!(suffix.is_empty(), "alignment mismatch");
         debug_assert_eq!(shorts.len(), 1);

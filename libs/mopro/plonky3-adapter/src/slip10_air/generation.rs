@@ -64,7 +64,9 @@ where
     // `is_extract_row` selector gates row 1 out of the bus and out
     // of the PV-binding constraint.
     let (head, tail) = trace_values.split_at_mut(NUM_SLIP10_AIR_COLS);
-    tail.copy_from_slice(head);
+    for row in tail.chunks_exact_mut(NUM_SLIP10_AIR_COLS) {
+        row.copy_from_slice(head);
+    }
 
     // priv_packed = clamp(priv_bytes). One field cell per byte,
     // 8-bit-limb byte-flat layout matching `Ed25519Air`'s `scalar_packed`
@@ -79,4 +81,42 @@ where
         trace: RowMajorMatrix::new(trace_values, NUM_SLIP10_AIR_COLS),
         priv_packed,
     }
+}
+
+/// Plain SHA-512 of the 32-byte SLIP-0010 child seed, with no HMAC prefix.
+pub fn expansion_compression_input(child_seed: &[u8; 32]) -> ([u64; 8], [u64; 16]) {
+    let mut bytes = [0u8; 128];
+    bytes[..32].copy_from_slice(child_seed);
+    bytes[32] = 0x80;
+    bytes[112..].copy_from_slice(&256u128.to_be_bytes());
+    let mut block = [0u64; 16];
+    for i in 0..16 {
+        block[i] = u64::from_be_bytes(bytes[i * 8..(i + 1) * 8].try_into().unwrap());
+    }
+    (crate::sha512_air::constants::SHA512_IV, block)
+}
+/// Generate the expansion witness; the AIR binds this digest through SHA.
+pub fn generate_slip10_air_witness_private<F: PrimeField64>(
+    child_seed: &[u8; 32],
+) -> Slip10AirWitness<F> {
+    let mut witness = generate_slip10_air_witness::<F>(child_seed);
+    let (iv, block) = expansion_compression_input(child_seed);
+    let mut scratch = vec![0u64; crate::sha512_air::columns::NUM_SHA512_COLS];
+    crate::sha512_air::generation::fill_row_u64(iv, block, &mut scratch);
+    let digest = crate::sha512_air::generation::h_out_bytes_be(&scratch);
+    for row in witness.trace.values.chunks_exact_mut(NUM_SLIP10_AIR_COLS) {
+        let cols: &mut Slip10AirCols<F> = row.borrow_mut();
+        for byte in 0..64 {
+            for bit in 0..8 {
+                cols.expanded_digest_bits[crate::private_links::digest_bit_index(byte, bit)] =
+                    F::from_u32(((digest[byte] >> bit) & 1) as u32);
+            }
+        }
+    }
+    let scalar = clamp_ed25519_scalar(digest[..32].try_into().unwrap());
+    witness.priv_packed = scalar
+        .iter()
+        .map(|&byte| F::from_u32(byte as u32))
+        .collect();
+    witness
 }

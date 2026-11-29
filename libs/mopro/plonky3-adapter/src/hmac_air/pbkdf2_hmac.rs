@@ -67,11 +67,11 @@
 use core::borrow::{Borrow, BorrowMut};
 use core::mem::size_of;
 
+use crate::lookup_compat::LookupAir;
+use crate::lookup_compat::{Direction, Kind, Lookup};
 use p3_air::symbolic::{AirLayout, SymbolicAirBuilder};
 use p3_air::{Air, AirBuilder, BaseAir, SymbolicExpression, WindowAccess};
 use p3_field::{Field, PrimeCharacteristicRing, PrimeField64};
-use crate::lookup_compat::{Direction, Kind, Lookup};
-use crate::lookup_compat::LookupAir;
 use p3_matrix::dense::RowMajorMatrix;
 
 use crate::hmac_air::helpers::{
@@ -144,6 +144,8 @@ pub struct Pbkdf2HmacCols<T> {
     /// are zero-padding bits. For rows ≥ 1 all 512 bits are the
     /// message.
     pub msg_bits: [T; NUM_MSG_BITS],
+    pub ipad_state: [T; 32],
+    pub opad_state: [T; 32],
     /// Compression output in **word-flat** layout matching
     /// `Sha512Cols::h_out` (`h_out_bits[word][bit_in_word]`,
     /// LSB-first within each 64-bit word).
@@ -189,16 +191,17 @@ pub struct Pbkdf2HmacPreprocessedCols<T> {
     /// 1, etc. Currently unused; reserved for the `pbkdf2_outputs`
     /// bus (Phase 3 orchestrator).
     pub iter_index: T,
+    pub is_real: T,
+    pub is_real_transition: T,
+    pub is_other_inner: T,
 }
 
-pub const NUM_PBKDF2_HMAC_PREPROCESSED_COLS: usize =
-    size_of::<Pbkdf2HmacPreprocessedCols<u8>>();
+pub const NUM_PBKDF2_HMAC_PREPROCESSED_COLS: usize = size_of::<Pbkdf2HmacPreprocessedCols<u8>>();
 
 impl<T> Borrow<Pbkdf2HmacPreprocessedCols<T>> for [T] {
     fn borrow(&self) -> &Pbkdf2HmacPreprocessedCols<T> {
         debug_assert_eq!(self.len(), NUM_PBKDF2_HMAC_PREPROCESSED_COLS);
-        let (prefix, shorts, suffix) =
-            unsafe { self.align_to::<Pbkdf2HmacPreprocessedCols<T>>() };
+        let (prefix, shorts, suffix) = unsafe { self.align_to::<Pbkdf2HmacPreprocessedCols<T>>() };
         debug_assert!(prefix.is_empty(), "alignment mismatch");
         debug_assert!(suffix.is_empty(), "alignment mismatch");
         debug_assert_eq!(shorts.len(), 1);
@@ -218,6 +221,7 @@ pub struct Pbkdf2HmacAir {
     /// PBKDF2 iteration count. Production BIP-39 = 2048; tests use 1-4.
     pub num_iterations: usize,
     num_lookups: usize,
+    mode: crate::private_links::LinkMode,
 }
 
 impl Default for Pbkdf2HmacAir {
@@ -225,6 +229,7 @@ impl Default for Pbkdf2HmacAir {
         Self {
             num_iterations: BIP39_DEFAULT_ITERATIONS,
             num_lookups: 0,
+            mode: crate::private_links::LinkMode::PublicValues,
         }
     }
 }
@@ -236,13 +241,22 @@ impl Pbkdf2HmacAir {
         Self {
             num_iterations,
             num_lookups: 0,
+            mode: crate::private_links::LinkMode::PublicValues,
         }
     }
 
     /// Trace height = `2 * num_iterations` (one inner + one outer row
     /// per iteration). Must be ≥ 2.
-    pub const fn trace_height(&self) -> usize {
-        2 * self.num_iterations
+    pub fn new_private(num_iterations: usize) -> Self {
+        Self {
+            mode: crate::private_links::LinkMode::PrivateBus,
+            ..Self::new(num_iterations)
+        }
+    }
+    pub fn trace_height(&self) -> usize {
+        crate::chain_layout::trace_height(
+            crate::chain_layout::checked_product(2, self.num_iterations).expect("PBKDF2 row count"),
+        )
     }
 }
 
@@ -264,9 +278,16 @@ impl<F: PrimeCharacteristicRing + Clone + Send + Sync> BaseAir<F> for Pbkdf2Hmac
     }
 
     fn preprocessed_trace(&self) -> Option<RowMajorMatrix<F>> {
-        let trace_height = 2 * self.num_iterations;
-        let mut values = vec![F::ZERO; trace_height * NUM_PBKDF2_HMAC_PREPROCESSED_COLS];
-        for row_index in 0..trace_height {
+        let trace_height = self.trace_height();
+        let mut values = vec![
+            F::ZERO;
+            crate::chain_layout::checked_product(
+                trace_height,
+                NUM_PBKDF2_HMAC_PREPROCESSED_COLS
+            )
+            .expect("trace allocation size")
+        ];
+        for row_index in 0..2 * self.num_iterations {
             let iter_index = row_index / 2;
             let is_inner = row_index % 2 == 0;
             let role = if is_inner { ROLE_INNER } else { ROLE_OUTER };
@@ -275,6 +296,9 @@ impl<F: PrimeCharacteristicRing + Clone + Send + Sync> BaseAir<F> for Pbkdf2Hmac
             values[base] = F::from_u32(role);
             values[base + 1] = if is_first_inner { F::ONE } else { F::ZERO };
             values[base + 2] = F::from_u32(iter_index as u32);
+            values[base + 3] = F::ONE;
+            values[base + 4] = F::from_bool(row_index + 1 < 2 * self.num_iterations);
+            values[base + 5] = F::from_bool(is_inner && !is_first_inner);
         }
         Some(RowMajorMatrix::new(
             values,
@@ -287,7 +311,11 @@ impl<F: PrimeCharacteristicRing + Clone + Send + Sync> BaseAir<F> for Pbkdf2Hmac
     }
 
     fn num_public_values(&self) -> usize {
-        NUM_PUBLIC_VALUES
+        if self.mode == crate::private_links::LinkMode::PrivateBus {
+            0
+        } else {
+            NUM_PUBLIC_VALUES
+        }
     }
 }
 
@@ -335,7 +363,7 @@ where
         //    The mapping: `local.h_out_bits[word][bit_in_word]` is in
         //    word-flat layout; `next.msg_bits[byte * 8 + bit_in_byte]`
         //    is in byte-flat layout. We translate index-by-index.
-        let mut when_trans = builder.when_transition();
+        let mut when_trans = builder.when(preprocessed_local.is_real_transition);
         for word_index in 0..STATE_WORDS {
             for bit_in_word in 0..WORD_BITS {
                 // word-flat → byte-flat translation (same as the
@@ -351,6 +379,16 @@ where
             }
         }
 
+        if self.mode == crate::private_links::LinkMode::PrivateBus {
+            for i in 0..32 {
+                builder
+                    .when(preprocessed_local.is_real_transition)
+                    .assert_eq(local.ipad_state[i], next.ipad_state[i]);
+                builder
+                    .when(preprocessed_local.is_real_transition)
+                    .assert_eq(local.opad_state[i], next.opad_state[i]);
+            }
+        }
         // 3. First-row boundary: row 0's msg_bits hold salt+INT(1).
         //    BIP-39 v1: salt = "mnemonic" || INT(1) = 12 bytes
         //    (8-byte ASCII + 4-byte big-endian counter).
@@ -392,7 +430,11 @@ impl<F: Field> LookupAir<F> for Pbkdf2HmacAir {
         let symbolic_builder = SymbolicAirBuilder::<F>::new(AirLayout {
             main_width: NUM_PBKDF2_HMAC_COLS,
             preprocessed_width: NUM_PBKDF2_HMAC_PREPROCESSED_COLS,
-            num_public_values: NUM_PUBLIC_VALUES,
+            num_public_values: if self.mode == crate::private_links::LinkMode::PrivateBus {
+                0
+            } else {
+                NUM_PUBLIC_VALUES
+            },
             ..Default::default()
         });
         let main_window = symbolic_builder.main();
@@ -404,20 +446,25 @@ impl<F: Field> LookupAir<F> for Pbkdf2HmacAir {
 
         // h_in_limbs_ipad: 32 limbs from the ipad_state PV input. Used
         // by both inner Lookups. h_in_limbs_opad: same for outer.
-        let mut h_in_limbs_ipad: Vec<SymbolicExpression<F>> =
-            Vec::with_capacity(H_IN_LIMB_COUNT);
+        let mut h_in_limbs_ipad: Vec<SymbolicExpression<F>> = Vec::with_capacity(H_IN_LIMB_COUNT);
         for limb_index in 0..H_IN_LIMB_COUNT {
-            h_in_limbs_ipad.push(public_value_vars[IPAD_PV_OFFSET + limb_index].into());
+            h_in_limbs_ipad.push(if self.mode == crate::private_links::LinkMode::PrivateBus {
+                main_local.ipad_state[limb_index].into()
+            } else {
+                public_value_vars[IPAD_PV_OFFSET + limb_index].into()
+            });
         }
-        let mut h_in_limbs_opad: Vec<SymbolicExpression<F>> =
-            Vec::with_capacity(H_IN_LIMB_COUNT);
+        let mut h_in_limbs_opad: Vec<SymbolicExpression<F>> = Vec::with_capacity(H_IN_LIMB_COUNT);
         for limb_index in 0..H_IN_LIMB_COUNT {
-            h_in_limbs_opad.push(public_value_vars[OPAD_PV_OFFSET + limb_index].into());
+            h_in_limbs_opad.push(if self.mode == crate::private_links::LinkMode::PrivateBus {
+                main_local.opad_state[limb_index].into()
+            } else {
+                public_value_vars[OPAD_PV_OFFSET + limb_index].into()
+            });
         }
 
         // h_out_bits expressions from this row's committed cells.
-        let mut h_out_bits_exprs: Vec<SymbolicExpression<F>> =
-            Vec::with_capacity(H_OUT_BIT_COUNT);
+        let mut h_out_bits_exprs: Vec<SymbolicExpression<F>> = Vec::with_capacity(H_OUT_BIT_COUNT);
         for word_index in 0..STATE_WORDS {
             for bit_in_word in 0..WORD_BITS {
                 h_out_bits_exprs.push(main_local.h_out_bits[word_index][bit_in_word].into());
@@ -432,12 +479,11 @@ impl<F: Field> LookupAir<F> for Pbkdf2HmacAir {
         // = 128` so the length suffix in the padded block encodes the
         // full HMAC input length (FIPS 180-4 §5.1.2 padding rule).
         const HMAC_PRIOR_BLOCK_BYTES: usize = 128;
-        let first_inner_block_bits =
-            inline_block_bits_for_padded_msg::<SymbolicAirBuilder<F>>(
-                &main_local.msg_bits[..FIRST_ITER_MSG_BYTE_LEN * 8],
-                FIRST_ITER_MSG_BYTE_LEN,
-                HMAC_PRIOR_BLOCK_BYTES,
-            );
+        let first_inner_block_bits = inline_block_bits_for_padded_msg::<SymbolicAirBuilder<F>>(
+            &main_local.msg_bits[..FIRST_ITER_MSG_BYTE_LEN * 8],
+            FIRST_ITER_MSG_BYTE_LEN,
+            HMAC_PRIOR_BLOCK_BYTES,
+        );
         debug_assert_eq!(first_inner_block_bits.len(), BLOCK_BIT_COUNT_WORD_FLAT);
         let standard_block_bits = inline_block_bits_for_padded_msg::<SymbolicAirBuilder<F>>(
             &main_local.msg_bits[..STANDARD_MSG_BYTE_LEN * 8],
@@ -451,40 +497,38 @@ impl<F: Field> LookupAir<F> for Pbkdf2HmacAir {
         //   L_other_inner: (1 - role) · (1 - is_first)  (deg 2)
         //   L_outer:        role                         (deg 1)
         let role: SymbolicExpression<F> = preprocessed_local.role.into();
-        let one_minus_role: SymbolicExpression<F> =
-            SymbolicExpression::from(F::ONE) - role.clone();
+        let one_minus_role: SymbolicExpression<F> = SymbolicExpression::from(F::ONE) - role.clone();
         let is_first_inner: SymbolicExpression<F> = preprocessed_local.is_first_inner.into();
         let one_minus_is_first: SymbolicExpression<F> =
             SymbolicExpression::from(F::ONE) - is_first_inner.clone();
 
         let mult_first_inner = is_first_inner;
-        let mult_other_inner = one_minus_role * one_minus_is_first;
+        let mult_other_inner: SymbolicExpression<F> = preprocessed_local.is_other_inner.into();
         let mult_outer = role;
 
-        let tuple_first_inner = compression_tuple::<F>(
-            &h_in_limbs_ipad,
-            &first_inner_block_bits,
-            &h_out_bits_exprs,
-        );
-        let tuple_other_inner = compression_tuple::<F>(
-            &h_in_limbs_ipad,
-            &standard_block_bits,
-            &h_out_bits_exprs,
-        );
-        let tuple_outer = compression_tuple::<F>(
-            &h_in_limbs_opad,
-            &standard_block_bits,
-            &h_out_bits_exprs,
-        );
+        let tuple_first_inner =
+            compression_tuple::<F>(&h_in_limbs_ipad, &first_inner_block_bits, &h_out_bits_exprs);
+        let tuple_other_inner =
+            compression_tuple::<F>(&h_in_limbs_ipad, &standard_block_bits, &h_out_bits_exprs);
+        let tuple_outer =
+            compression_tuple::<F>(&h_in_limbs_opad, &standard_block_bits, &h_out_bits_exprs);
 
         let bus_kind = || Kind::Global(SHA512_COMPRESSIONS_BUS_NAME.to_string());
         let mut lookups: Vec<Lookup<F>> = Vec::with_capacity(4);
 
         let inputs_first_inner = [(tuple_first_inner, mult_first_inner, Direction::Receive)];
-        lookups.push(LookupAir::register_lookup(self, bus_kind(), &inputs_first_inner));
+        lookups.push(LookupAir::register_lookup(
+            self,
+            bus_kind(),
+            &inputs_first_inner,
+        ));
 
         let inputs_other_inner = [(tuple_other_inner, mult_other_inner, Direction::Receive)];
-        lookups.push(LookupAir::register_lookup(self, bus_kind(), &inputs_other_inner));
+        lookups.push(LookupAir::register_lookup(
+            self,
+            bus_kind(),
+            &inputs_other_inner,
+        ));
 
         let inputs_outer = [(tuple_outer, mult_outer.clone(), Direction::Receive)];
         lookups.push(LookupAir::register_lookup(self, bus_kind(), &inputs_outer));
@@ -495,8 +539,7 @@ impl<F: Field> LookupAir<F> for Pbkdf2HmacAir {
         // (the same canonical packing used inside `compression_tuple`'s
         // h_out portion). Multiplicity = role (= 1 only on outer rows).
         // Spec §6.3.2 "Output bus".
-        let mut u_i_packed_inline: Vec<SymbolicExpression<F>> =
-            Vec::with_capacity(H_IN_LIMB_COUNT);
+        let mut u_i_packed_inline: Vec<SymbolicExpression<F>> = Vec::with_capacity(H_IN_LIMB_COUNT);
         for word_index in 0..STATE_WORDS {
             for limb_index in 0..U64_LIMBS {
                 let mut limb_expr: SymbolicExpression<F> = F::ZERO.into();
@@ -525,6 +568,21 @@ impl<F: Field> LookupAir<F> for Pbkdf2HmacAir {
             &inputs_output_bus,
         ));
 
+        if self.mode == crate::private_links::LinkMode::PrivateBus {
+            for (role, state) in [(0u32, h_in_limbs_ipad), (1u32, h_in_limbs_opad)] {
+                let mut tuple = vec![F::from_u32(role).into()];
+                tuple.extend(state);
+                lookups.push(LookupAir::register_lookup(
+                    self,
+                    Kind::Global(crate::private_links::HMAC_KEY_STATES_BUS_NAME.into()),
+                    &[(
+                        tuple,
+                        preprocessed_local.is_first_inner.into(),
+                        Direction::Receive,
+                    )],
+                ));
+            }
+        }
         lookups
     }
 }
@@ -568,8 +626,15 @@ where
 {
     assert!(num_iterations >= 1, "PBKDF2 requires ≥ 1 iteration");
 
-    let trace_height = 2 * num_iterations;
-    let mut trace_values = vec![F::ZERO; trace_height * NUM_PBKDF2_HMAC_COLS];
+    let trace_height = crate::chain_layout::trace_height(
+        crate::chain_layout::checked_product(2, num_iterations).expect("PBKDF2 row count"),
+    );
+    let mut trace_values =
+        vec![
+            F::ZERO;
+            crate::chain_layout::checked_product(trace_height, NUM_PBKDF2_HMAC_COLS)
+                .expect("trace allocation size")
+        ];
     let mut u_digests: Vec<[u8; 64]> = Vec::with_capacity(num_iterations);
 
     // Reusable scratch row for off-circuit SHA-512 compression.
@@ -592,10 +657,7 @@ where
         } else {
             // Subsequent iters: 64-byte U_{iter_index} from the
             // previous outer row's output.
-            (
-                u_digests[iter_index - 1],
-                STANDARD_MSG_BYTE_LEN,
-            )
+            (u_digests[iter_index - 1], STANDARD_MSG_BYTE_LEN)
         };
 
         let inner_padded_block =
@@ -628,6 +690,18 @@ where
         u_digests.push(outer_h_out_bytes);
     }
 
+    for row in 0..2 * num_iterations {
+        let cols: &mut Pbkdf2HmacCols<F> =
+            trace_values[row * NUM_PBKDF2_HMAC_COLS..(row + 1) * NUM_PBKDF2_HMAC_COLS].borrow_mut();
+        for word in 0..8 {
+            for limb in 0..4 {
+                cols.ipad_state[word * 4 + limb] =
+                    F::from_u64((ipad_state_words[word] >> (limb * 16)) & 0xffff);
+                cols.opad_state[word * 4 + limb] =
+                    F::from_u64((opad_state_words[word] >> (limb * 16)) & 0xffff);
+            }
+        }
+    }
     // Build PV vector: [ipad_state_packed || opad_state_packed], both
     // in 16-bit-limbs-low-first order matching `HmacKeyschedAir`.
     let mut public_values = Vec::with_capacity(NUM_PUBLIC_VALUES);

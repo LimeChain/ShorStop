@@ -182,7 +182,7 @@ fn sha512_inputs_for_key(key: &[u8]) -> Vec<([u64; STATE_WORDS], [u64; BLOCK_WOR
 /// `Sha512Air` sender: 2 real compressions → padded to 2 → log2 = 1.
 /// Plus is_zk hiding extension (+1). Same convention as the Ed25519
 /// prove/verify tests.
-const SHA512_EXT_LOG_HEIGHT: usize = 1 + 1;
+const SHA512_EXT_LOG_HEIGHT: usize = 8 + 1;
 
 /// `HmacKeyschedAir`: `KEYSCHED_TRACE_HEIGHT` = 4 → log2 = 2 → ext = 3.
 const KEYSCHED_EXT_LOG_HEIGHT: usize = {

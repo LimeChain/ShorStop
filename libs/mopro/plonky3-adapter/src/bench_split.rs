@@ -74,17 +74,52 @@ macro_rules! sha512_split_test {
     };
 }
 
-sha512_split_test!(sha512_split_prove_1,    sha512_split_verify_1,    1,    "sha512_n1");
-sha512_split_test!(sha512_split_prove_2,    sha512_split_verify_2,    2,    "sha512_n2");
-sha512_split_test!(sha512_split_prove_4,    sha512_split_verify_4,    4,    "sha512_n4");
-sha512_split_test!(sha512_split_prove_8,    sha512_split_verify_8,    8,    "sha512_n8");
-sha512_split_test!(sha512_split_prove_16,   sha512_split_verify_16,   16,   "sha512_n16");
-sha512_split_test!(sha512_split_prove_256,  sha512_split_verify_256,  256,  "sha512_n256");
-sha512_split_test!(sha512_split_prove_1024, sha512_split_verify_1024, 1024, "sha512_n1024");
-sha512_split_test!(sha512_split_prove_2048, sha512_split_verify_2048, 2048, "sha512_n2048");
-sha512_split_test!(sha512_split_prove_4096, sha512_split_verify_4096, 4096, "sha512_n4096");
-sha512_split_test!(sha512_split_prove_4098, sha512_split_verify_4098, 4098, "sha512_n4098");
-sha512_split_test!(sha512_split_prove_8192, sha512_split_verify_8192, 8192, "sha512_n8192");
+sha512_split_test!(sha512_split_prove_1, sha512_split_verify_1, 1, "sha512_n1");
+sha512_split_test!(sha512_split_prove_2, sha512_split_verify_2, 2, "sha512_n2");
+sha512_split_test!(sha512_split_prove_4, sha512_split_verify_4, 4, "sha512_n4");
+sha512_split_test!(sha512_split_prove_8, sha512_split_verify_8, 8, "sha512_n8");
+sha512_split_test!(
+    sha512_split_prove_16,
+    sha512_split_verify_16,
+    16,
+    "sha512_n16"
+);
+sha512_split_test!(
+    sha512_split_prove_256,
+    sha512_split_verify_256,
+    256,
+    "sha512_n256"
+);
+sha512_split_test!(
+    sha512_split_prove_1024,
+    sha512_split_verify_1024,
+    1024,
+    "sha512_n1024"
+);
+sha512_split_test!(
+    sha512_split_prove_2048,
+    sha512_split_verify_2048,
+    2048,
+    "sha512_n2048"
+);
+sha512_split_test!(
+    sha512_split_prove_4096,
+    sha512_split_verify_4096,
+    4096,
+    "sha512_n4096"
+);
+sha512_split_test!(
+    sha512_split_prove_4098,
+    sha512_split_verify_4098,
+    4098,
+    "sha512_n4098"
+);
+sha512_split_test!(
+    sha512_split_prove_8192,
+    sha512_split_verify_8192,
+    8192,
+    "sha512_n8192"
+);
 
 // ── Ed25519 batched (Ed25519 + RangeCheckU16) prove/verify ──────────────
 //
@@ -92,7 +127,7 @@ sha512_split_test!(sha512_split_prove_8192, sha512_split_verify_8192, 8192, "sha
 // captures (public values, encoded BatchProof) so the verifier can be
 // re-run without re-generating the witness trace.
 
-use p3_batch_stark::{prove_batch, verify_batch, BatchProof, Commitment, ProverData, StarkInstance};
+use p3_batch_stark::{prove_batch, verify_batch, BatchProof, StarkInstance};
 use p3_field::{PrimeCharacteristicRing, PrimeField32};
 use serde::{Deserialize, Serialize};
 
@@ -103,30 +138,15 @@ use crate::ed25519_air::prove_verify_tests::{
     ED25519_EXT_TRACE_LOG_HEIGHT, RANGE_CHECK_EXT_TABLE_LOG_HEIGHT,
 };
 use crate::range_check_u16_air::air::RangeCheckU16Air;
-use crate::{Cfg, Val, make_config};
+use crate::{make_config, Cfg, Val};
 
 const ED25519_BENCH_NAME: &str = "ed25519_n1";
 
-/// Self-contained artifact for cross-process Ed25519 batch verification.
-///
-/// `verify_batch` takes a `CommonData` argument (the verification key)
-/// that includes the global preprocessed commitment. With our hiding
-/// MMCS, the preprocessed commit is randomly salted at commit time, so
-/// the verifier process can't reproduce the prover's commitment by
-/// re-running `from_airs_and_degrees`. We serialize the commitment into
-/// the artifact so the verifier can plug it into its reconstructed
-/// `CommonData` and verify without recomputing it.
-///
-/// Lookup metadata in `CommonData` is deterministic from the AIRs and
-/// is reconstructed verbatim on the verifier side; only the salted
-/// preprocessed commitment needs to ride along.
+/// Public component values and native proof; preprocessing is reconstructed locally.
 #[derive(Serialize, Deserialize)]
 struct Ed25519Artifact {
     /// Canonical-u32 public values; `Vec<Val>` rebuilt on the verifier.
     public_values: Vec<u32>,
-    /// Postcard-encoded `Commitment<Cfg>` of the global preprocessed
-    /// trace (Ed25519 base-point multiples + u16 range-check table).
-    preprocessed_commitment: Vec<u8>,
     /// Postcard-encoded `BatchProof<Cfg>`.
     proof_bytes: Vec<u8>,
 }
@@ -151,39 +171,28 @@ fn ed25519_split_prove_1() {
     let mut inputs = build_batched_inputs(&scalar);
 
     let config = make_config();
-    let prover_data = ProverData::from_airs_and_degrees(
-        &config,
-        &mut inputs.airs,
-        &[ED25519_EXT_TRACE_LOG_HEIGHT, RANGE_CHECK_EXT_TABLE_LOG_HEIGHT],
-    ).expect("valid STARK proving inputs");
+    let prover_data = crate::bip39_to_solana::build_public_prover_data(
+        &inputs.airs,
+        &[
+            ED25519_EXT_TRACE_LOG_HEIGHT,
+            RANGE_CHECK_EXT_TABLE_LOG_HEIGHT,
+        ],
+    )
+    .expect("canonical public setup");
     let traces = [&inputs.ed25519_trace, &inputs.range_check_trace];
-    let public_values_per_instance =
-        [inputs.ed25519_public_values.clone(), Vec::<Val>::new()];
+    let public_values_per_instance = [inputs.ed25519_public_values.clone(), Vec::<Val>::new()];
 
-    let instances =
-        StarkInstance::new_multiple(&inputs.airs, &traces, &public_values_per_instance);
+    let instances = StarkInstance::new_multiple(&inputs.airs, &traces, &public_values_per_instance);
     let proof = prove_batch(&config, &instances, &prover_data).expect("valid STARK proving inputs");
 
-    let proof_bytes =
-        postcard::to_allocvec(&proof).expect("postcard serialize BatchProof");
+    let proof_bytes = postcard::to_allocvec(&proof).expect("postcard serialize BatchProof");
     let public_values: Vec<u32> = inputs
         .ed25519_public_values
         .iter()
         .map(|f| f.as_canonical_u32())
         .collect();
-    let preprocessed_commitment = postcard::to_allocvec(
-        &prover_data
-            .common
-            .preprocessed
-            .as_ref()
-            .expect("Ed25519 batch must have preprocessed commitment")
-            .commitment,
-    )
-    .expect("postcard serialize preprocessed Commitment");
-
     let artifact = Ed25519Artifact {
         public_values,
-        preprocessed_commitment,
         proof_bytes,
     };
     let bytes = postcard::to_allocvec(&artifact).expect("postcard serialize artifact");
@@ -207,24 +216,17 @@ fn ed25519_split_verify_1() {
         BatchedAir::RangeCheckU16(RangeCheckU16Air::default()),
     ];
     let config = make_config();
-    let mut prover_data = ProverData::from_airs_and_degrees(
-        &config,
-        &mut airs,
-        &[ED25519_EXT_TRACE_LOG_HEIGHT, RANGE_CHECK_EXT_TABLE_LOG_HEIGHT],
-    ).expect("valid STARK proving inputs");
-    // Override the preprocessed commitment with the prover's: with
-    // hiding MMCS the in-process recommit produces a different (salted)
-    // root, so the verifier loads the prover's root from the artifact.
-    let pp_commit: Commitment<Cfg> = postcard::from_bytes(&artifact.preprocessed_commitment)
-        .expect("postcard deserialize preprocessed Commitment");
-    prover_data
-        .common
-        .preprocessed
-        .as_mut()
-        .expect("Ed25519 batch must have preprocessed commitment")
-        .commitment = pp_commit;
+    let prover_data = crate::bip39_to_solana::build_public_prover_data(
+        &airs,
+        &[
+            ED25519_EXT_TRACE_LOG_HEIGHT,
+            RANGE_CHECK_EXT_TABLE_LOG_HEIGHT,
+        ],
+    )
+    .expect("canonical public setup");
     let common = &prover_data.common;
-
+    assert_eq!(artifact.public_values.len(), 96);
+    assert!(artifact.public_values.iter().all(|&u| u <= 255));
     let ed25519_pvs: Vec<Val> = artifact
         .public_values
         .iter()
@@ -235,7 +237,6 @@ fn ed25519_split_verify_1() {
     verify_batch(&config, &airs, &proof, &public_values, common)
         .expect("verifier rejected the persisted Ed25519 proof");
 }
-
 
 // ── Full BIP-39 → Solana pipeline split bench ─────────────────────────
 //
@@ -255,14 +256,9 @@ const BIP39_TO_SOLANA_BENCH_MNEMONIC: &[u8] =
 #[test]
 #[ignore]
 fn bip39_to_solana_split_prove() {
-    let artifact_bytes = crate::bip39_to_solana::prove(
-        BIP39_TO_SOLANA_BENCH_MNEMONIC,
-        &[0u8; 32],
-        &[0u8; 32],
-        0,
-        0,
-    )
-    .expect("prove must succeed");
+    let artifact_bytes =
+        crate::bip39_to_solana::prove(BIP39_TO_SOLANA_BENCH_MNEMONIC, &[0u8; 32], &[0u8; 32], 0, 0)
+            .expect("prove must succeed");
     write_proof_artifact(BIP39_TO_SOLANA_BENCH_NAME, &artifact_bytes);
 }
 
