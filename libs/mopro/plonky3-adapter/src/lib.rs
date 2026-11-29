@@ -200,23 +200,24 @@ fn generate_trace<F: PrimeField64>(a: u64, b: u64, n: usize) -> RowMajorMatrix<F
 
 fn make_config() -> Cfg {
     // Never use the deterministic public setup configuration for private traces.
-    make_config_with_rngs(fresh_secure_rng(), fresh_secure_rng())
+    make_config_with_rngs(fresh_secure_rng(), fresh_secure_rng(), fresh_secure_rng())
 }
 
-/// Public-only preprocessing profile `shorstop-pp-v2-p3-0.8`.
+/// Public-only preprocessing profile `shorstop-pp-v3-p3-0.8`.
 /// These distinct 32-byte ASCII ChaCha seeds are public domain separators,
-/// not secret entropy. Changing either seed or the construction/clone order
+/// not secret entropy. Changing a seed or the construction order
 /// changes the public setup root and therefore the circuit profile.
-/// Upstream 0.8 MMCS/PCS clones consume deterministic seeds from their parent
-/// streams; always construct a fresh configuration before canonical setup.
+/// Construct the input and FRI MMCS separately so stream separation does not
+/// depend on engine-specific RNG clone behavior. Always use a fresh config.
 fn make_public_preprocessing_config() -> Cfg {
     make_config_with_rngs(
-        SecureRng::from_seed(*b"ShorStop public PP v2 MMCS seed!"),
-        SecureRng::from_seed(*b"ShorStop public PP v2 MASK seed!"),
+        SecureRng::from_seed(*b"ShorStop public PP v3 MMCS seed!"),
+        SecureRng::from_seed(*b"ShorStop public PP v3 FRI  seed!"),
+        SecureRng::from_seed(*b"ShorStop public PP v3 MASK seed!"),
     )
 }
 
-fn make_config_with_rngs(mmcs_rng: SecureRng, mask_rng: SecureRng) -> Cfg {
+fn make_config_with_rngs(mmcs_rng: SecureRng, fri_rng: SecureRng, mask_rng: SecureRng) -> Cfg {
     let byte_hash = ByteHash {};
     let u64_hash = U64Hash::new(KeccakF {});
     let field_hash = FieldHash::new(u64_hash);
@@ -225,8 +226,9 @@ fn make_config_with_rngs(mmcs_rng: SecureRng, mask_rng: SecureRng) -> Cfg {
     // The MMCS RNG salts each Merkle leaf; the PCS RNG masks the trace.
     // Separate ChaCha streams are supplied by the private or public-only
     // constructor above; all protocol parameters stay identical.
-    let val_mmcs = ValMmcs::new(field_hash, compress, 0, mmcs_rng);
-    let challenge_mmcs = ChallengeMmcs::new(val_mmcs.clone());
+    let val_mmcs = ValMmcs::new(field_hash.clone(), compress.clone(), 0, mmcs_rng);
+    let fri_mmcs = ValMmcs::new(field_hash, compress, 0, fri_rng);
+    let challenge_mmcs = ChallengeMmcs::new(fri_mmcs);
     let dft = Dft::default();
     // FRI parameters chosen so the FRI-query soundness term clears
     // 128-bit post-quantum security under two strong interpretations

@@ -142,6 +142,7 @@ List every preprocessed next-row column read by an AIR in `preprocessed_next_row
 Construct preprocessing with a separate deterministic public-only configuration and domain-separated public ChaCha seeds fixed by the versioned circuit/profile.
 Prover and verifier independently run the same native setup against their locally constructed AIRs and degree plan, using that configuration to obtain the same public root and lookup layout.
 Use the resulting public preprocessing prover data with a separately constructed fresh secret-proof configuration whose MMCS salts and PCS masks have independent OS-seeded ChaCha streams.
+Construct the input MMCS and FRI MMCS with separate RNGs rather than cloning one MMCS, since the two engine versions clone RNG state differently.
 Never commit private traces with the deterministic public configuration, expose its derived state as a private RNG seed, or trust a root supplied by the artifact.
 Cache only public setup data keyed by engine, circuit/profile version, iteration count, and layout; proof-private commitment/opening data is single-use.
 
