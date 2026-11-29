@@ -20,14 +20,17 @@
 //! reconstruct the `CommonData`. Proof size ≈ 40 MB for v1
 //! parameters (see `BenchmarksPlonky3.md`).
 
-use p3_air::{Air, AirBuilder, BaseAir};
+use p3_air::{Air, BaseAir};
 use p3_batch_stark::common::{GlobalPreprocessed, PreprocessedInstanceMeta};
 use p3_batch_stark::{
     prove_batch, verify_batch, BatchProof, Commitment, CommonData, ProverData, StarkInstance,
 };
 use p3_field::{Field, PrimeCharacteristicRing, PrimeField32};
-use p3_lookup::lookup_traits::Lookup;
-use p3_lookup::LookupAir;
+use p3_commit::{Pcs, PolynomialSpace};
+use p3_lookup::LogUpGadget;
+use p3_uni_stark::StarkGenericConfig;
+use crate::lookup_compat::Lookup;
+use crate::lookup_compat::LookupAir;
 use p3_matrix::dense::RowMajorMatrix;
 use p3_matrix::Matrix;
 use serde::{Deserialize, Serialize};
@@ -219,6 +222,20 @@ impl<F: PrimeCharacteristicRing + Clone + Send + Sync> BaseAir<F> for ChainAir {
             Self::Bip39ToSolana(x) => <Bip39ToSolanaAir as BaseAir<F>>::max_constraint_degree(x),
         }
     }
+    fn preprocessed_width(&self) -> usize {
+        match self {
+            Self::Sha512(x) => <Sha512Air as BaseAir<F>>::preprocessed_width(x),
+            Self::HmacKeysched(x) => <HmacKeyschedAir as BaseAir<F>>::preprocessed_width(x),
+            Self::Pbkdf2Hmac(x) => <Pbkdf2HmacAir as BaseAir<F>>::preprocessed_width(x),
+            Self::Pbkdf2(x) => <Pbkdf2Air as BaseAir<F>>::preprocessed_width(x),
+            Self::Slip10Hmac(x) => <Slip10HmacAir as BaseAir<F>>::preprocessed_width(x),
+            Self::Slip10(x) => <Slip10Air as BaseAir<F>>::preprocessed_width(x),
+            Self::Ed25519(x) => <Ed25519Air as BaseAir<F>>::preprocessed_width(x),
+            Self::RangeCheckU16(x) => <RangeCheckU16Air as BaseAir<F>>::preprocessed_width(x),
+            Self::Bip39ToSolana(x) => <Bip39ToSolanaAir as BaseAir<F>>::preprocessed_width(x),
+        }
+    }
+
     fn preprocessed_trace(&self) -> Option<RowMajorMatrix<F>> {
         match self {
             Self::Sha512(x) => <Sha512Air as BaseAir<F>>::preprocessed_trace(x),
@@ -274,11 +291,12 @@ impl<F: PrimeCharacteristicRing + Clone + Send + Sync> BaseAir<F> for ChainAir {
     }
 }
 
-impl<AB: AirBuilder> Air<AB> for ChainAir
+impl<AB: p3_lookup::InteractionBuilder> Air<AB> for ChainAir
 where
-    AB::F: Clone + Send + Sync,
+    AB::F: Field + Clone + Send + Sync,
 {
     fn eval(&self, b: &mut AB) {
+        crate::lookup_compat::eval_lookups(self, b);
         match self {
             Self::Sha512(x) => <Sha512Air as Air<AB>>::eval(x, b),
             Self::HmacKeysched(x) => <HmacKeyschedAir as Air<AB>>::eval(x, b),
@@ -680,7 +698,7 @@ pub fn prove_with_iterations(
 
     let config = make_config();
     let prover_data =
-        ProverData::from_airs_and_degrees(&config, &mut airs, &ext_log_heights);
+        ProverData::from_airs_and_degrees(&config, &mut airs, &ext_log_heights).map_err(|e| Plonky3Error::Prove(format!("{e:?}")))?;
 
     let traces = [
         &sha_pbkdf2_trace,
@@ -746,10 +764,9 @@ pub fn prove_with_iterations(
         bip39_to_solana_witness.bip39_to_solana_pv.clone(), // Bip39ToSolana
     ];
 
-    let common = &prover_data.common;
     let instances =
-        StarkInstance::new_multiple(&airs, &traces, &public_values_per_instance, common);
-    let proof = prove_batch(&config, &instances, &prover_data);
+        StarkInstance::new_multiple(&airs, &traces, &public_values_per_instance);
+    let proof = prove_batch(&config, &instances, &prover_data).map_err(|e| Plonky3Error::Prove(format!("{e:?}")))?;
 
     let proof_bytes =
         postcard::to_allocvec(&proof).map_err(|e| Plonky3Error::Encode(e.to_string()))?;
@@ -792,6 +809,7 @@ pub fn prove_with_iterations(
 /// from each AIR. This mirrors what `ProverData::from_airs_and_degrees`
 /// does (see `p3_batch_stark::common`) minus the expensive PCS commit.
 fn build_verify_common_data(
+    config: &Cfg,
     airs: &mut [ChainAir],
     ext_log_heights: &[usize],
     pp_commit: Commitment<Cfg>,
@@ -820,8 +838,31 @@ fn build_verify_common_data(
         next_matrix_index += 1;
     }
 
-    let lookups: Vec<Vec<Lookup<Val>>> =
-        airs.iter_mut().map(|air| air.get_lookups()).collect();
+    // Match 0.8 key generation's deterministic same-bus packing exactly.
+    // Packing uses only the public AIR layout, degrees, and configuration.
+    let is_zk = config.is_zk();
+    let pcs = config.pcs();
+    let gadget = LogUpGadget::new();
+    let lookups = airs.iter().zip(ext_log_heights).map(|(air, &ext_db)| {
+        let domain = Pcs::<crate::Challenge, crate::Challenger>::natural_domain_for_degree(
+            pcs, 1usize << (ext_db - is_zk),
+        );
+        let unpacked = p3_lookup::Lookups::<Val>::from_air::<crate::Challenge, _>(air);
+        let log_chunks = p3_batch_stark::symbolic::get_log_num_quotient_chunks_for_domain::<
+            _, crate::Challenge, _, _,
+        >(
+            air,
+            p3_air::symbolic::AirLayout::from_air::<Val>(air),
+            domain,
+            &unpacked,
+            is_zk,
+            &gadget,
+        );
+        let budget = (1usize << log_chunks) + 1 - is_zk;
+        unpacked.pack_same_bus_with_degree(budget, |lookup| {
+            gadget.constraint_degree_with_transition(lookup, domain.transition_degree_multiple())
+        })
+    }).collect();
 
     CommonData::new(
         Some(GlobalPreprocessed {
@@ -901,7 +942,7 @@ pub fn verify(artifact_bytes: &[u8]) -> Result<([u8; 32], [u8; 32], [u8; 32]), P
     let config = make_config();
     let pp_commit: Commitment<Cfg> = postcard::from_bytes(&artifact.preprocessed_commitment)
         .map_err(|e| Plonky3Error::Decode(e.to_string()))?;
-    let common = build_verify_common_data(&mut airs, &ext_log_heights, pp_commit);
+    let common = build_verify_common_data(&config, &mut airs, &ext_log_heights, pp_commit);
 
     let from_u32 = |xs: &[u32]| -> Vec<Val> {
         xs.iter().map(|&u| Val::from_u32(u)).collect()
@@ -1001,6 +1042,28 @@ pub fn verify(artifact_bytes: &[u8]) -> Result<([u8; 32], [u8; 32], [u8; 32]), P
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn verifier_common_lookups_match_keygen_packing() {
+        let config = make_config();
+        let mut airs = [
+            ChainAir::Ed25519(Ed25519Air::default()),
+            ChainAir::RangeCheckU16(RangeCheckU16Air::default()),
+        ];
+        let heights = [ext_log_for(NUM_ROWS_PER_SCALAR_MUL), ext_log_for(TABLE_HEIGHT)];
+        let prover_data = ProverData::from_airs_and_degrees(&config, &airs, &heights)
+            .expect("valid preprocessing heights");
+        let pp_commit = prover_data.common.preprocessed.as_ref().unwrap().commitment.clone();
+        let verifier_common = build_verify_common_data(&config, &mut airs, &heights, pp_commit);
+        assert_eq!(
+            postcard::to_allocvec(&verifier_common.lookups).unwrap(),
+            postcard::to_allocvec(&prover_data.common.lookups).unwrap(),
+            "verifier must reproduce keygen's packed lookup layout",
+        );
+        let unpacked = p3_lookup::Lookups::<Val>::from_air::<crate::Challenge, _>(&airs[0]);
+        assert!(verifier_common.lookups[0].len() < unpacked.len(),
+            "fixture must exercise same-bus packing");
+    }
 
     /// End-to-end round-trip at PBKDF2 `c = 1` (so it runs in a couple
     /// seconds). The constraint shape is identical to the production

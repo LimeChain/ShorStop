@@ -29,8 +29,8 @@ use core::borrow::Borrow;
 use p3_air::symbolic::{AirLayout, SymbolicAirBuilder};
 use p3_air::{Air, AirBuilder, BaseAir, SymbolicExpression, WindowAccess};
 use p3_field::{Field, PrimeCharacteristicRing};
-use p3_lookup::lookup_traits::{Direction, Kind, Lookup};
-use p3_lookup::LookupAir;
+use crate::lookup_compat::{Direction, Kind, Lookup};
+use crate::lookup_compat::LookupAir;
 use p3_matrix::dense::RowMajorMatrix;
 
 use core::borrow::BorrowMut;
@@ -166,6 +166,10 @@ impl<F: PrimeCharacteristicRing + Clone + Send + Sync> BaseAir<F> for Ed25519Air
         // The existing `p3-batch-stark::prove_batch` +
         // `LogUpGadget` already supports this pattern.
         Some(3)
+    }
+
+    fn preprocessed_width(&self) -> usize {
+        NUM_ED25519_PREPROCESSED_COLS
     }
 
     fn preprocessed_trace(&self) -> Option<RowMajorMatrix<F>> {

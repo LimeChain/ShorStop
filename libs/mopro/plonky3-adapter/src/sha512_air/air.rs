@@ -15,8 +15,8 @@ use core::borrow::Borrow;
 use p3_air::symbolic::{AirLayout, SymbolicAirBuilder};
 use p3_air::{Air, AirBuilder, BaseAir, SymbolicExpression, WindowAccess};
 use p3_field::{Field, PrimeCharacteristicRing};
-use p3_lookup::lookup_traits::{Direction, Kind, Lookup};
-use p3_lookup::LookupAir;
+use crate::lookup_compat::{Direction, Kind, Lookup};
+use crate::lookup_compat::LookupAir;
 use p3_matrix::dense::RowMajorMatrix;
 
 use crate::sha512_air::columns::{
@@ -68,6 +68,10 @@ impl<F: PrimeCharacteristicRing + Clone + Send + Sync> BaseAir<F> for Sha512Air 
     }
     fn max_constraint_degree(&self) -> Option<usize> {
         Some(3)
+    }
+
+    fn preprocessed_width(&self) -> usize {
+        if self.num_real_rows == 0 { 0 } else { NUM_SHA512_PREPROCESSED_COLS }
     }
 
     fn preprocessed_trace(&self) -> Option<RowMajorMatrix<F>> {
@@ -749,7 +753,7 @@ mod tests {
         // The bus name must match the canonical constant; receivers
         // pair on this exact string.
         match &lookup.kind {
-            p3_lookup::lookup_traits::Kind::Global(name) => {
+            crate::lookup_compat::Kind::Global(name) => {
                 assert_eq!(name, SHA512_COMPRESSIONS_BUS_NAME);
             }
             other => panic!("expected Global bus, got {other:?}"),

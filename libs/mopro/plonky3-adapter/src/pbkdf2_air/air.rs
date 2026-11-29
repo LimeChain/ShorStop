@@ -24,8 +24,8 @@ use core::borrow::Borrow;
 use p3_air::symbolic::{AirLayout, SymbolicAirBuilder};
 use p3_air::{Air, AirBuilder, BaseAir, SymbolicExpression, WindowAccess};
 use p3_field::{Field, PrimeCharacteristicRing};
-use p3_lookup::lookup_traits::{Direction, Kind, Lookup};
-use p3_lookup::LookupAir;
+use crate::lookup_compat::{Direction, Kind, Lookup};
+use crate::lookup_compat::LookupAir;
 use p3_matrix::dense::RowMajorMatrix;
 
 use crate::hmac_air::pbkdf2_hmac::{BIP39_DEFAULT_ITERATIONS, PBKDF2_OUTPUTS_BUS_NAME};
@@ -86,6 +86,10 @@ impl<F: PrimeCharacteristicRing + Clone + Send + Sync> BaseAir<F> for Pbkdf2Air 
         // LogUp transition: deg 2 (one outer entry, deg-1 mult).
         // Cap at 3 with headroom.
         Some(3)
+    }
+
+    fn preprocessed_width(&self) -> usize {
+        NUM_PBKDF2_AIR_PREPROCESSED_COLS
     }
 
     fn preprocessed_trace(&self) -> Option<RowMajorMatrix<F>> {

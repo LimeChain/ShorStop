@@ -55,8 +55,8 @@ use core::mem::size_of;
 use p3_air::symbolic::{AirLayout, SymbolicAirBuilder};
 use p3_air::{Air, AirBuilder, BaseAir, SymbolicExpression, WindowAccess};
 use p3_field::{Field, PrimeCharacteristicRing};
-use p3_lookup::lookup_traits::{Direction, Kind, Lookup};
-use p3_lookup::LookupAir;
+use crate::lookup_compat::{Direction, Kind, Lookup};
+use crate::lookup_compat::LookupAir;
 use p3_matrix::dense::RowMajorMatrix;
 
 use crate::hmac_air::constants::{IPAD_BYTE, OPAD_BYTE};
@@ -198,6 +198,10 @@ impl<F: PrimeCharacteristicRing + Clone + Send + Sync> BaseAir<F> for HmacKeysch
         // deg 2 with the two-Lookup, fixed-pad scheme (see
         // `get_lookups`). Cap at 3 for safety.
         Some(3)
+    }
+
+    fn preprocessed_width(&self) -> usize {
+        NUM_HMAC_KEYSCHED_PREPROCESSED_COLS
     }
 
     fn preprocessed_trace(&self) -> Option<RowMajorMatrix<F>> {

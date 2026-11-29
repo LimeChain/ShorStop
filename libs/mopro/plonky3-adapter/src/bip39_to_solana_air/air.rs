@@ -4,8 +4,8 @@ use core::borrow::Borrow;
 
 use p3_air::{Air, AirBuilder, BaseAir, WindowAccess};
 use p3_field::PrimeCharacteristicRing;
-use p3_lookup::lookup_traits::Lookup;
-use p3_lookup::LookupAir;
+use crate::lookup_compat::Lookup;
+use crate::lookup_compat::LookupAir;
 use p3_matrix::dense::RowMajorMatrix;
 
 use crate::bip39_to_solana_air::columns::{
@@ -33,6 +33,10 @@ impl<F: PrimeCharacteristicRing + Clone + Send + Sync> BaseAir<F> for Bip39ToSol
         // Constraints: bool checks (deg 1), per-byte PV-equality gated
         // by `is_extract_row` (deg 2: 1 × 1). Cap at 3 with headroom.
         Some(3)
+    }
+
+    fn preprocessed_width(&self) -> usize {
+        NUM_BIP39_TO_SOLANA_PREPROCESSED_COLS
     }
 
     fn preprocessed_trace(&self) -> Option<RowMajorMatrix<F>> {

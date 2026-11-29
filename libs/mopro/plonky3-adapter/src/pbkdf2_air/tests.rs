@@ -10,11 +10,11 @@
 
 #![cfg(test)]
 
-use p3_air::{Air, AirBuilder, BaseAir};
+use p3_air::{Air, BaseAir};
 use p3_batch_stark::{prove_batch, verify_batch, ProverData, StarkInstance};
 use p3_field::{Field, PrimeCharacteristicRing, PrimeField32};
-use p3_lookup::lookup_traits::Lookup;
-use p3_lookup::LookupAir;
+use crate::lookup_compat::Lookup;
+use crate::lookup_compat::LookupAir;
 use p3_matrix::dense::RowMajorMatrix;
 use sha2::{Digest, Sha512};
 
@@ -64,6 +64,17 @@ impl<F: PrimeCharacteristicRing + Clone + Send + Sync> BaseAir<F> for FullChainA
             Self::Pbkdf2(inner) => <Pbkdf2Air as BaseAir<F>>::max_constraint_degree(inner),
         }
     }
+    fn preprocessed_width(&self) -> usize {
+        match self {
+            Self::Sha512(inner) => <Sha512Air as BaseAir<F>>::preprocessed_width(inner),
+            Self::HmacKeysched(inner) => {
+                <HmacKeyschedAir as BaseAir<F>>::preprocessed_width(inner)
+            }
+            Self::Pbkdf2Hmac(inner) => <Pbkdf2HmacAir as BaseAir<F>>::preprocessed_width(inner),
+            Self::Pbkdf2(inner) => <Pbkdf2Air as BaseAir<F>>::preprocessed_width(inner),
+        }
+    }
+
     fn preprocessed_trace(&self) -> Option<RowMajorMatrix<F>> {
         match self {
             Self::Sha512(inner) => <Sha512Air as BaseAir<F>>::preprocessed_trace(inner),
@@ -102,11 +113,12 @@ impl<F: PrimeCharacteristicRing + Clone + Send + Sync> BaseAir<F> for FullChainA
     }
 }
 
-impl<AB: AirBuilder> Air<AB> for FullChainAir
+impl<AB: p3_lookup::InteractionBuilder> Air<AB> for FullChainAir
 where
-    AB::F: Clone + Send + Sync,
+    AB::F: Field + Clone + Send + Sync,
 {
     fn eval(&self, builder: &mut AB) {
+        crate::lookup_compat::eval_lookups(self, builder);
         match self {
             Self::Sha512(inner) => <Sha512Air as Air<AB>>::eval(inner, builder),
             Self::HmacKeysched(inner) => <HmacKeyschedAir as Air<AB>>::eval(inner, builder),
@@ -275,7 +287,7 @@ fn pbkdf2_air_emits_correct_seed_for_small_chain() {
 
     let config = make_config();
     let prover_data =
-        ProverData::from_airs_and_degrees(&config, &mut airs, &ext_log_heights);
+        ProverData::from_airs_and_degrees(&config, &mut airs, &ext_log_heights).expect("valid STARK proving inputs");
     let traces = [
         &sha_trace,
         &keysched.trace,
@@ -291,8 +303,8 @@ fn pbkdf2_air_emits_correct_seed_for_small_chain() {
 
     let common = &prover_data.common;
     let instances =
-        StarkInstance::new_multiple(&airs, &traces, &public_values_per_instance, common);
-    let proof = prove_batch(&config, &instances, &prover_data);
+        StarkInstance::new_multiple(&airs, &traces, &public_values_per_instance);
+    let proof = prove_batch(&config, &instances, &prover_data).expect("valid STARK proving inputs");
 
     let public_values_for_verify = vec![
         Vec::<Val>::new(),
