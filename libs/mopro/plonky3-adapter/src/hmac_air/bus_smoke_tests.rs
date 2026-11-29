@@ -348,7 +348,7 @@ fn assert_mirror_bus_balances(
     corrupt_receiver: bool,
 ) {
     let num_compressions = inputs.len();
-    let ext_log_height = num_compressions.next_power_of_two().ilog2() as usize + 1;
+    let ext_log_height = crate::chain_layout::trace_height(num_compressions).ilog2() as usize + 1;
     let sha_trace = generate_sha512_trace::<Val>(&inputs);
     let mut mirror_trace = build_mirror_trace_from_sha_trace(&sha_trace);
     if corrupt_receiver {
@@ -357,7 +357,7 @@ fn assert_mirror_bus_balances(
     }
 
     let mut airs = [
-        BusBatchedAir::Sha512(Sha512Air::new(num_compressions)),
+        BusBatchedAir::Sha512(Sha512Air::new(sha_trace.height())),
         BusBatchedAir::MirrorConsumer(Sha512MirrorConsumerAir),
     ];
 

@@ -4,16 +4,16 @@ use core::borrow::{Borrow, BorrowMut};
 use core::mem::size_of;
 
 /// Number of 8-bit-limb cells exposing the Solana address (= Ed25519
-/// `y_A` coordinate, 32 bytes). Solana addresses are the base58
+/// canonical compressed Edwards encoding, 32 bytes). Solana addresses are the base58
 /// encoding of this 32-byte form.
 pub const NUM_SOLANA_ADDRESS_BYTES: usize = 32;
 pub const NUM_PQ_DESTINATION_BYTES: usize = 32;
 pub const NUM_RECENT_BLOCKHASH_BYTES: usize = 32;
 
-/// Trace height: 2 rows (FRI's minimum). Row 0 holds the address
+/// Trace height: 256 rows for the hiding PCS opening budget. Row 0 holds the address
 /// cells; row 1 is padding gated out of any future bus interaction
 /// by `is_extract_row`.
-pub const BIP39_TO_SOLANA_TRACE_HEIGHT: usize = 2;
+pub const BIP39_TO_SOLANA_TRACE_HEIGHT: usize = 256;
 
 #[repr(C)]
 pub struct Bip39ToSolanaCols<T> {
@@ -52,7 +52,7 @@ impl<T> BorrowMut<Bip39ToSolanaCols<T>> for [T] {
 
 #[repr(C)]
 pub struct Bip39ToSolanaPreprocessedCols<T> {
-    /// 1 on row 0, 0 on row 1. Gates the PV-equality constraint
+    /// 1 on row 0, 0 throughout padding. Gates the PV-equality constraint
     /// (`solana_address[i] = PV[i]`) to fire on row 0 only.
     pub is_extract_row: T,
 }

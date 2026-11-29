@@ -61,10 +61,15 @@ fn sha512_verify() {
 #[ignore]
 fn pipeline_prove() {
     let start = Instant::now();
-    let bytes = crate::bip39_to_solana::prove_with_iterations(
-        b"abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
-        &[0; 32], &[0; 32], 0, 0, number("SHORSTOP_ITERATIONS", 2048),
-    ).expect("prove pipeline");
+    let mnemonic = b"abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
+    let iterations = number("SHORSTOP_ITERATIONS", 2048);
+    let bytes = if iterations == 2048 {
+        crate::bip39_to_solana::prove(mnemonic, &[0; 32], &[0; 32], 0, 0)
+    } else {
+        crate::bip39_to_solana::prove_with_iterations(
+            mnemonic, &[0; 32], &[0; 32], 0, 0, iterations,
+        )
+    }.expect("prove pipeline");
     save(&bytes, start);
 }
 
@@ -73,7 +78,13 @@ fn pipeline_prove() {
 fn pipeline_verify() {
     let bytes = fs::read(path()).expect("read artifact");
     let start = Instant::now();
-    let (address, destination, blockhash) = crate::bip39_to_solana::verify(&bytes).expect("verify pipeline");
+    let iterations = number("SHORSTOP_ITERATIONS", 2048);
+    let verified = if iterations == 2048 {
+        crate::bip39_to_solana::verify(&bytes)
+    } else {
+        crate::bip39_to_solana::verify_with_iterations(&bytes, iterations)
+    };
+    let (address, destination, blockhash) = verified.expect("verify pipeline");
     let seconds = start.elapsed().as_secs_f64();
     assert_eq!(destination, [0; 32]);
     assert_eq!(blockhash, [0; 32]);

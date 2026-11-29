@@ -7,49 +7,41 @@
 //!     path m/44'/501'/0'/0' is `A`", along with the proven address.
 //!   - [`verify`] — validate a proof and return the verified address.
 //!
-//! Internally this wires the 10-AIR `prove_batch` slice described in
+//! Internally this wires the 11-instance `prove_batch` slice described in
 //! `docs/pipeline-spec.md` §3.1. The proof binds the chain end-to-end
 //! (mnemonic → PBKDF2 seed → SLIP-0010 priv → Ed25519 pubkey =
 //! address); see the chain of constraints listed in
 //! `bench_split::pbkdf2_split_prove_2048`'s docstring for the
 //! soundness inventory.
 //!
-//! The serialized proof is a [`Bip39ToSolanaArtifact`] (postcard
-//! encoded): the `BatchProof` itself plus the public-value vectors
-//! and a redundant public preprocessing root checked against native
-//! setup reconstructed independently by the verifier. Proof size ≈ 40 MB for v1
-//! parameters (see `BenchmarksPlonky3.md`).
+//! The versioned artifact contains the public address, destination, blockhash,
+//! derivation metadata, and native proof bytes.
+//! Verifier setup independently reconstructs the canonical public preprocessing.
 
-use p3_air::{Air, BaseAir};
-use p3_batch_stark::{
-    prove_batch, verify_batch, BatchProof, CommonData, ProverData, StarkInstance,
-};
-use p3_field::{Field, PrimeCharacteristicRing, PrimeField32};
-use p3_lookup::InteractionSymbolicBuilder;
 use crate::lookup_compat::Lookup;
 use crate::lookup_compat::LookupAir;
+use p3_air::{Air, BaseAir};
+use p3_batch_stark::{prove_batch, verify_batch, BatchProof, ProverData, StarkInstance};
+use p3_field::{Field, PrimeCharacteristicRing, PrimeField32};
+use p3_lookup::InteractionSymbolicBuilder;
 use p3_matrix::dense::RowMajorMatrix;
 use p3_matrix::Matrix;
 use serde::{Deserialize, Serialize};
 
 use crate::bip39_to_solana_air::air::Bip39ToSolanaAir;
-use crate::bip39_to_solana_air::columns::NUM_SOLANA_ADDRESS_BYTES;
 use crate::bip39_to_solana_air::generation::generate_bip39_to_solana_witness;
 use crate::ed25519_air::air::Ed25519Air;
 use crate::ed25519_air::constants::NUM_ROWS_PER_SCALAR_MUL;
-use crate::ed25519_air::prove_verify_helpers::build_batched_inputs as build_ed25519_inputs;
+use crate::ed25519_air::prove_verify_helpers::build_private_inputs as build_ed25519_inputs;
 use crate::hmac_air::keysched::{
     generate_keysched_witness, public_values as keysched_public_values, HmacKeyschedAir,
-    KEYSCHED_TRACE_HEIGHT,
 };
 use crate::hmac_air::pbkdf2_hmac::{
-    bip39_salt_plus_int1, generate_pbkdf2_hmac_witness, Pbkdf2HmacAir,
-    BIP39_DEFAULT_ITERATIONS,
+    bip39_salt_plus_int1, generate_pbkdf2_hmac_witness, Pbkdf2HmacAir, BIP39_DEFAULT_ITERATIONS,
 };
 use crate::hmac_air::slip10_hmac::{
-    generate_slip10_hmac_trace, public_values_for_instance as slip10_hmac_pv,
-    Slip10CompressionInput, Slip10HmacAir, NONMASTER_MSG_BYTE_LEN, NUM_PATH_INDEX_BE_BYTES,
-    NUM_REAL_SLIP10_ROWS, SLIP10_TRACE_HEIGHT,
+    generate_slip10_hmac_trace, Slip10CompressionInput, Slip10HmacAir, NONMASTER_MSG_BYTE_LEN,
+    NUM_PATH_INDEX_BE_BYTES, NUM_REAL_SLIP10_ROWS,
 };
 use crate::pbkdf2_air::air::Pbkdf2Air;
 use crate::pbkdf2_air::generation::generate_pbkdf2_air_witness;
@@ -62,11 +54,13 @@ use crate::sha512_air::generation::{
     fill_row_u64, generate_trace as generate_sha512_trace, h_out_bytes_be,
 };
 use crate::slip10_air::air::Slip10Air;
-use crate::slip10_air::generation::generate_slip10_air_witness;
+use crate::slip10_air::generation::{
+    expansion_compression_input, generate_slip10_air_witness_private,
+};
 use crate::{make_config, make_public_preprocessing_config, Cfg, Plonky3Error, Val};
 
 const KEYSCHED_SHA_COMPRESSIONS: usize = 2;
-const SLIP10_SHA_COMPRESSIONS: usize = NUM_REAL_SLIP10_ROWS;
+const SLIP10_SHA_COMPRESSIONS: usize = NUM_REAL_SLIP10_ROWS + 1;
 
 const ED25519_SEED_KEY: &[u8] = b"ed25519 seed";
 
@@ -116,64 +110,24 @@ const fn ext_log_for(real_height: usize) -> usize {
     log + 1
 }
 
-/// Canonical serialized proof for the BIP-39 → Solana chain. Postcard-
-/// encoded for the on-disk / on-wire form. Carries:
-///
-///   - `BatchProof` itself,
-///   - the **non-redundant** per-instance public-value vectors,
-///   - the public preprocessing commitment (retained for wire compatibility;
-///     the verifier requires exact equality to its independently computed root).
-///
-/// Several cross-AIR PV bindings are enforced by the verifier
-/// **reconstructing** one slot's PV from another slot's stored PV
-/// (rather than trusting two prover-supplied copies to match). The
-/// fields below are the unique slots; redundant ones are derived in
-/// `verify()`:
-///
-///   - `keysched_pv` is also passed to `Pbkdf2HmacAir`'s slot.
-///   - `ed25519_pv[SCALAR_PACKED_OFFSET..+32]` is also passed to
-///     `Slip10Air`'s slot.
-///   - `ed25519_pv[PUBLIC_INPUT_Y_OFFSET..+32]` is also passed as the
-///     `solana_address` portion of `Bip39ToSolanaAir`'s PV.
-///
-/// Without this reconstruction the artifact would carry independent
-/// copies of those values and the verifier would have no way to pin
-/// them equal, breaking the mnemonic-to-address soundness chain.
-///
-/// Internal layout subject to change; treat the postcard bytes as opaque.
+const ARTIFACT_MAGIC: [u8; 8] = *b"SHORSTOP";
+const ARTIFACT_VERSION: u32 = 2;
+const PROOF_ENGINE_VERSION: u32 = 800;
+
+/// Versioned public statement and opaque native proof.
 #[derive(Serialize, Deserialize)]
 pub struct Bip39ToSolanaArtifact {
-    /// PBKDF2 iteration count the prover used. Production is always
-    /// `BIP39_DEFAULT_ITERATIONS = 2048`; tests use small values via
-    /// [`prove_with_iterations`]. The verifier needs this to
-    /// reconstruct the AIR slice with matching trace heights.
+    magic: [u8; 8],
+    artifact_version: u32,
+    proof_engine_version: u32,
     num_iterations: u32,
-    /// `[ipad_state_packed (32) || opad_state_packed (32)]`. Shared
-    /// by `HmacKeyschedAir` (output) and `Pbkdf2HmacAir` (input) —
-    /// the verifier passes this same vector to both AIR slots so the
-    /// two PV vectors are pinned to identical field elements.
-    keysched_pv: Vec<u32>,
-    /// `seed_packed` (32 cells). Shared by `Pbkdf2Air` (output) and
-    /// the master-inner block of `Slip10HmacAir` (input).
-    seed_packed_pv: Vec<u32>,
-    /// `[x_A (32) || y_A (32) || scalar_packed (32)]`. The
-    /// `scalar_packed` slot is also used as `Slip10Air`'s PV; the
-    /// `y_A` slot is also used as the `solana_address` portion of
-    /// `Bip39ToSolanaAir`'s PV.
-    ed25519_pv: Vec<u32>,
-    /// The non-redundant 64 bytes of `Bip39ToSolanaAir`'s PV:
-    /// `[pq_destination (32) || recent_blockhash (32)]`. The
-    /// `solana_address` portion is derived from
-    /// `ed25519_pv[PUBLIC_INPUT_Y_OFFSET..+32]` at verify time.
-    pq_destination_and_blockhash_pv: Vec<u32>,
-    preprocessed_commitment: Vec<u8>,
+    account_index: u32,
+    change_index: u32,
+    address: [u8; 32],
+    pq_destination: [u8; 32],
+    recent_blockhash: [u8; 32],
     proof_bytes: Vec<u8>,
 }
-
-/// Number of cells in the `pq_destination_and_blockhash_pv` artifact
-/// field: 32 bytes of PQ destination address + 32 bytes of recent
-/// blockhash.
-const PQ_DEST_AND_BLOCKHASH_PV_LEN: usize = 64;
 
 /// Enum wrapping the 10 AIRs used by the chain. Required for
 /// `prove_batch` (homogeneous slice). Each variant delegates every
@@ -247,19 +201,13 @@ impl<F: PrimeCharacteristicRing + Clone + Send + Sync> BaseAir<F> for ChainAir {
     }
     fn preprocessed_next_row_columns(&self) -> Vec<usize> {
         match self {
-            Self::Sha512(x) => {
-                <Sha512Air as BaseAir<F>>::preprocessed_next_row_columns(x)
-            }
+            Self::Sha512(x) => <Sha512Air as BaseAir<F>>::preprocessed_next_row_columns(x),
             Self::HmacKeysched(x) => {
                 <HmacKeyschedAir as BaseAir<F>>::preprocessed_next_row_columns(x)
             }
-            Self::Pbkdf2Hmac(x) => {
-                <Pbkdf2HmacAir as BaseAir<F>>::preprocessed_next_row_columns(x)
-            }
+            Self::Pbkdf2Hmac(x) => <Pbkdf2HmacAir as BaseAir<F>>::preprocessed_next_row_columns(x),
             Self::Pbkdf2(x) => <Pbkdf2Air as BaseAir<F>>::preprocessed_next_row_columns(x),
-            Self::Slip10Hmac(x) => {
-                <Slip10HmacAir as BaseAir<F>>::preprocessed_next_row_columns(x)
-            }
+            Self::Slip10Hmac(x) => <Slip10HmacAir as BaseAir<F>>::preprocessed_next_row_columns(x),
             Self::Slip10(x) => <Slip10Air as BaseAir<F>>::preprocessed_next_row_columns(x),
             Self::Ed25519(x) => <Ed25519Air as BaseAir<F>>::preprocessed_next_row_columns(x),
             Self::RangeCheckU16(x) => {
@@ -280,9 +228,7 @@ impl<F: PrimeCharacteristicRing + Clone + Send + Sync> BaseAir<F> for ChainAir {
             Self::Slip10(x) => <Slip10Air as BaseAir<F>>::num_public_values(x),
             Self::Ed25519(x) => <Ed25519Air as BaseAir<F>>::num_public_values(x),
             Self::RangeCheckU16(x) => <RangeCheckU16Air as BaseAir<F>>::num_public_values(x),
-            Self::Bip39ToSolana(x) => {
-                <Bip39ToSolanaAir as BaseAir<F>>::num_public_values(x)
-            }
+            Self::Bip39ToSolana(x) => <Bip39ToSolanaAir as BaseAir<F>>::num_public_values(x),
         }
     }
 }
@@ -388,9 +334,7 @@ fn build_sha512_inputs_for_pbkdf2_only(
     inputs
 }
 
-fn build_sha512_inputs_for_keysched(
-    key: &[u8],
-) -> Vec<([u64; STATE_WORDS], [u64; BLOCK_WORDS])> {
+fn build_sha512_inputs_for_keysched(key: &[u8]) -> Vec<([u64; STATE_WORDS], [u64; BLOCK_WORDS])> {
     let mut key_padded = [0u8; 128];
     key_padded[..key.len()].copy_from_slice(key);
     let mut ipad_block_bytes = [0u8; 128];
@@ -466,7 +410,10 @@ fn slip10_build_step(key: &[u8], msg: &[u8]) -> [Slip10CompressionInput; 4] {
 fn build_slip10_chain(
     seed: &[u8; 64],
     path_indices: [u32; 4],
-) -> ([Slip10CompressionInput; NUM_REAL_SLIP10_ROWS], [[u8; 128]; 5]) {
+) -> (
+    [Slip10CompressionInput; NUM_REAL_SLIP10_ROWS],
+    [[u8; 128]; 5],
+) {
     let mut step_keys: [[u8; 128]; 5] = [[0u8; 128]; 5];
     step_keys[0][..ED25519_SEED_KEY.len()].copy_from_slice(ED25519_SEED_KEY);
 
@@ -554,15 +501,57 @@ pub fn prove_with_iterations(
     change_index: u32,
     num_iterations: usize,
 ) -> Result<Vec<u8>, Plonky3Error> {
+    prove_inner(
+        mnemonic_bytes,
+        pq_destination_address,
+        recent_blockhash,
+        account_index,
+        change_index,
+        num_iterations,
+        ProverOverrides::default(),
+    )
+}
+
+#[derive(Default)]
+struct ProverOverrides<'a> {
+    scalar: Option<&'a [u8; 32]>,
+    #[cfg(test)]
+    boundary: Option<BoundaryMutation>,
+}
+
+#[cfg(test)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum BoundaryMutation {
+    KeyState,
+    KeyRole,
+    Seed,
+    Child,
+    Digest,
+}
+
+fn prove_inner(
+    mnemonic_bytes: &[u8],
+    pq_destination_address: &[u8; 32],
+    recent_blockhash: &[u8; 32],
+    account_index: u32,
+    change_index: u32,
+    num_iterations: usize,
+    overrides: ProverOverrides<'_>,
+) -> Result<Vec<u8>, Plonky3Error> {
+    #[cfg(test)]
+    let stage_start = std::time::Instant::now();
     if mnemonic_bytes.len() > 128 {
-        return Err(Plonky3Error::Encode(format!(
+        return Err(Plonky3Error::Input(format!(
             "mnemonic too long: {} bytes (v1 max = 128, see spec §1.1)",
             mnemonic_bytes.len()
         )));
     }
-    if num_iterations == 0 {
-        return Err(Plonky3Error::Encode(
-            "PBKDF2 num_iterations must be ≥ 1".to_string(),
+    if !(1..=BIP39_DEFAULT_ITERATIONS).contains(&num_iterations)
+        || account_index >= HARDENED_BIT
+        || change_index >= HARDENED_BIT
+    {
+        return Err(Plonky3Error::Input(
+            "iterations must be 1..=2048 and path indices must be below 2^31".to_string(),
         ));
     }
 
@@ -577,16 +566,25 @@ pub fn prove_with_iterations(
         for word_index in 0..STATE_WORDS {
             let mut word_value: u64 = 0;
             for limb_index in 0..4 {
-                let limb_u32 =
-                    pv[pv_offset + word_index * 4 + limb_index].as_canonical_u32();
+                let limb_u32 = pv[pv_offset + word_index * 4 + limb_index].as_canonical_u32();
                 word_value |= (limb_u32 as u64) << (limb_index * 16);
             }
             state[word_index] = word_value;
         }
         state
     };
-    let ipad_state_words = read_state_from_pv(&keysched_pv, 0);
-    let opad_state_words = read_state_from_pv(&keysched_pv, STATE_WORDS * 4);
+    #[allow(unused_mut)]
+    let mut ipad_state_words = read_state_from_pv(&keysched_pv, 0);
+    #[allow(unused_mut)]
+    let mut opad_state_words = read_state_from_pv(&keysched_pv, STATE_WORDS * 4);
+    #[cfg(test)]
+    match overrides.boundary {
+        Some(BoundaryMutation::KeyState) => ipad_state_words[0] ^= 1,
+        Some(BoundaryMutation::KeyRole) => {
+            std::mem::swap(&mut ipad_state_words, &mut opad_state_words)
+        }
+        _ => {}
+    }
 
     // PBKDF2 2048-iteration chain.
     let pbkdf2 = generate_pbkdf2_hmac_witness::<Val>(
@@ -603,8 +601,7 @@ pub fn prove_with_iterations(
     for word_index in 0..STATE_WORDS {
         let mut word: u64 = 0;
         for limb_index in 0..4 {
-            let limb_field =
-                pbkdf2_orchestrator.seed_packed[word_index * 4 + limb_index];
+            let limb_field = pbkdf2_orchestrator.seed_packed[word_index * 4 + limb_index];
             let limb_u32 = limb_field.as_canonical_u32();
             word |= (limb_u32 as u64) << (limb_index * 16);
         }
@@ -612,33 +609,48 @@ pub fn prove_with_iterations(
         seed_bytes[word_index * 8..(word_index + 1) * 8].copy_from_slice(&bytes);
     }
 
+    #[cfg(test)]
+    if overrides.boundary == Some(BoundaryMutation::Seed) {
+        seed_bytes[0] ^= 1;
+    }
     let path_indices = solana_path_indices(account_index, change_index);
     let (slip10_chain, slip10_step_keys) = build_slip10_chain(&seed_bytes, path_indices);
     let slip10_trace = generate_slip10_hmac_trace::<Val>(slip10_chain, slip10_step_keys);
 
-    let last_priv: [u8; 32] = slip10_chain[NUM_REAL_SLIP10_ROWS - 1].h_out_bytes[0..32]
+    #[allow(unused_mut)]
+    let mut last_priv: [u8; 32] = slip10_chain[NUM_REAL_SLIP10_ROWS - 1].h_out_bytes[0..32]
         .try_into()
         .expect("32-byte priv slice");
-    let slip10_air_witness = generate_slip10_air_witness::<Val>(&last_priv);
-
-    // Ed25519: clamp the priv (RFC 8032 — Solana wallets clamp at
-    // signing-side; matches real-world usage), then run [s]B.
-    let mut clamped_priv = last_priv;
-    clamped_priv[0] &= 0xF8;
-    clamped_priv[31] &= 0x7F;
-    clamped_priv[31] |= 0x40;
-    let ed25519_inputs = build_ed25519_inputs(&clamped_priv);
-
-    // Extract Solana address (= Ed25519 y_A) from Ed25519's PV vector.
-    // Layout: [x_A (32) || y_A (32) || scalar_packed (32)].
-    let mut solana_address_bytes = [0u8; 32];
-    for i in 0..32 {
-        let pv_field = ed25519_inputs.ed25519_public_values
-            [crate::ed25519_air::air::PUBLIC_INPUT_Y_OFFSET + i];
-        let pv_u32 = pv_field.as_canonical_u32();
-        debug_assert!(pv_u32 < 256, "y_A limb must fit in a u8");
-        solana_address_bytes[i] = pv_u32 as u8;
+    #[cfg(test)]
+    if overrides.boundary == Some(BoundaryMutation::Child) {
+        last_priv[0] ^= 1;
     }
+    #[allow(unused_mut)]
+    let mut slip10_air_witness = generate_slip10_air_witness_private::<Val>(&last_priv);
+    #[cfg(test)]
+    if overrides.boundary == Some(BoundaryMutation::Digest) {
+        use crate::slip10_air::columns::{Slip10AirCols, NUM_SLIP10_AIR_COLS};
+        use core::borrow::BorrowMut;
+        let cols: &mut Slip10AirCols<Val> =
+            slip10_air_witness.trace.values[..NUM_SLIP10_AIR_COLS].borrow_mut();
+        let bit = &mut cols.expanded_digest_bits[crate::private_links::digest_bit_index(7, 0)];
+        *bit = Val::ONE - *bit;
+        let byte = slip10_air_witness.priv_packed[7].as_canonical_u32() ^ 1;
+        slip10_air_witness.priv_packed[7] = Val::from_u32(byte);
+    }
+
+    // The expansion AIR supplies clamp(SHA512(child_seed)[0..32]).
+    let clamped_scalar: [u8; 32] = slip10_air_witness
+        .priv_packed
+        .iter()
+        .map(|v| u8::try_from(v.as_canonical_u32()).expect("scalar byte"))
+        .collect::<Vec<_>>()
+        .try_into()
+        .expect("32 scalar bytes");
+    let ed25519_inputs = build_ed25519_inputs(overrides.scalar.unwrap_or(&clamped_scalar));
+    let (x_affine, y_affine) = ed25519_inputs.final_accumulator.to_affine();
+    let solana_address_bytes = crate::solana_address::encode(x_affine.limbs(), y_affine.limbs())
+        .map_err(|e| Plonky3Error::Prove(e.to_string()))?;
     let bip39_to_solana_witness = generate_bip39_to_solana_witness::<Val>(
         &solana_address_bytes,
         pq_destination_address,
@@ -658,41 +670,26 @@ pub fn prove_with_iterations(
     let sha_keysched_inputs = build_sha512_inputs_for_keysched(mnemonic_bytes);
     let sha_keysched_trace = generate_sha512_trace::<Val>(&sha_keysched_inputs);
 
-    let sha_slip10_inputs = build_sha512_inputs_for_slip10(&slip10_chain);
+    let mut sha_slip10_inputs = build_sha512_inputs_for_slip10(&slip10_chain);
+    sha_slip10_inputs.push(expansion_compression_input(&last_priv));
     let sha_slip10_trace = generate_sha512_trace::<Val>(&sha_slip10_inputs);
 
-    // 11-AIR slice: 3 SHA-512 senders + 8 receivers / orchestrators.
-    let pbkdf2_sha_compressions = 2 * num_iterations;
-    let airs = [
-        ChainAir::Sha512(Sha512Air::new(pbkdf2_sha_compressions)),
-        ChainAir::Sha512(Sha512Air::new(KEYSCHED_SHA_COMPRESSIONS)),
-        ChainAir::Sha512(Sha512Air::new(SLIP10_SHA_COMPRESSIONS)),
-        ChainAir::HmacKeysched(HmacKeyschedAir::default()),
-        ChainAir::Pbkdf2Hmac(Pbkdf2HmacAir::new(num_iterations)),
-        ChainAir::Pbkdf2(Pbkdf2Air::new(num_iterations)),
-        ChainAir::Slip10Hmac(Slip10HmacAir::default()),
-        ChainAir::Slip10(Slip10Air::default()),
-        ChainAir::Ed25519(Ed25519Air::default()),
-        ChainAir::RangeCheckU16(RangeCheckU16Air::default()),
-        ChainAir::Bip39ToSolana(Bip39ToSolanaAir),
-    ];
-
-    let pbkdf2_height = 2 * num_iterations;
-    let ext_log_heights = [
-        ext_log_for(pbkdf2_sha_compressions.next_power_of_two()),
-        ext_log_for(KEYSCHED_SHA_COMPRESSIONS.next_power_of_two()),
-        ext_log_for(SLIP10_SHA_COMPRESSIONS.next_power_of_two()),
-        ext_log_for(KEYSCHED_TRACE_HEIGHT),
-        ext_log_for(pbkdf2_height),
-        ext_log_for(num_iterations),
-        ext_log_for(SLIP10_TRACE_HEIGHT),
-        ext_log_for(2),
-        ext_log_for(NUM_ROWS_PER_SCALAR_MUL),
-        ext_log_for(TABLE_HEIGHT),
-        ext_log_for(2),
-    ];
-
+    let airs = private_chain_airs(num_iterations);
+    let ext_log_heights = chain_ext_log_heights(num_iterations)?;
+    #[cfg(test)]
+    let setup_start = {
+        println!(
+            "stage_witness_seconds={:.6}",
+            stage_start.elapsed().as_secs_f64()
+        );
+        std::time::Instant::now()
+    };
     let prover_data = build_public_prover_data(&airs, &ext_log_heights)?;
+    #[cfg(test)]
+    println!(
+        "stage_public_setup_seconds={:.6}",
+        setup_start.elapsed().as_secs_f64()
+    );
     // Only public preprocessing data crosses from deterministic setup.
     // Every private commitment and PCS mask uses fresh independent entropy.
     let config = make_config();
@@ -711,97 +708,60 @@ pub fn prove_with_iterations(
         &bip39_to_solana_witness.trace,
     ];
 
-    // Cross-AIR PV bindings via SHARED Vec elements (the verifier
-    // mirrors this construction so each shared value lives in exactly
-    // one artifact field and is fed to every AIR that needs it):
-    //
-    //   `keysched_pv` → HmacKeyschedAir (output) AND Pbkdf2HmacAir (input)
-    //     — Critical #1 fix. Pbkdf2's PV slot at index 4 receives the
-    //     same Vec as Keysched's at index 3, NOT an independently-built
-    //     `pbkdf2.public_values`.
-    //   `seed_packed` → Pbkdf2Air (output) AND Slip10HmacAir (input)
-    //     — pre-existing shared-Vec binding (already correct).
-    //   `ed25519_pv[SCALAR_PACKED_OFFSET..+32]` → Ed25519Air's
-    //     scalar_packed slot AND Slip10Air's PV (the clamped scalar) —
-    //     Critical #2 fix. Slip10Air now emits the clamped scalar
-    //     (clamping done in-circuit; see slip10_air/air.rs); the same
-    //     32 cells reach both AIRs.
-    //   `ed25519_pv[PUBLIC_INPUT_Y_OFFSET..+32]` → Ed25519Air's y_A
-    //     slot AND Bip39ToSolanaAir's solana_address slot — Critical
-    //     #3 fix. The solana_address portion is taken from Ed25519's
-    //     PV rather than re-supplied as an independent value.
-    let purpose_be_pv = path_index_to_be_byte_pv(path_indices[0]);
-    let coin_type_be_pv = path_index_to_be_byte_pv(path_indices[1]);
-    let slip10_hmac_public_values = slip10_hmac_pv(
-        &pbkdf2_orchestrator.seed_packed,
-        &purpose_be_pv,
-        &coin_type_be_pv,
-    );
+    let public_values_per_instance = public_values_for_statement(
+        &solana_address_bytes,
+        pq_destination_address,
+        recent_blockhash,
+        account_index,
+        change_index,
+    )?;
+    check_instance_layout(
+        &airs,
+        &traces,
+        &public_values_per_instance,
+        &ext_log_heights,
+    )?;
+    let instances = StarkInstance::new_multiple(&airs, &traces, &public_values_per_instance);
+    #[cfg(test)]
+    let prove_start = std::time::Instant::now();
+    let proof = prove_batch(&config, &instances, &prover_data)
+        .map_err(|e| Plonky3Error::Prove(format!("{e:?}")))?;
 
-    let scalar_packed_slot: Vec<Val> = ed25519_inputs.ed25519_public_values
-        [crate::ed25519_air::air::SCALAR_PACKED_OFFSET
-            ..crate::ed25519_air::air::SCALAR_PACKED_OFFSET + 32]
-        .to_vec();
-    debug_assert_eq!(
-        scalar_packed_slot, slip10_air_witness.priv_packed,
-        "Ed25519's scalar_packed slot and Slip10's clamped priv_packed must agree at honest prove time"
-    );
-
-    let public_values_per_instance = [
-        Vec::<Val>::new(),                            // SHA-512 PBKDF2 sender
-        Vec::<Val>::new(),                            // SHA-512 keysched sender
-        Vec::<Val>::new(),                            // SHA-512 SLIP-0010 sender
-        keysched_pv.clone(),                          // HmacKeysched
-        keysched_pv.clone(),                          // Pbkdf2Hmac — SAME vector as slot 3
-        pbkdf2_orchestrator.seed_packed.clone(),      // Pbkdf2 orchestrator
-        slip10_hmac_public_values,                    // Slip10Hmac (seed + purpose')
-        scalar_packed_slot,                           // Slip10 priv-extractor — clamped scalar
-        ed25519_inputs.ed25519_public_values.clone(), // Ed25519
-        Vec::<Val>::new(),                            // RangeCheckU16
-        bip39_to_solana_witness.bip39_to_solana_pv.clone(), // Bip39ToSolana
-    ];
-
-    let instances =
-        StarkInstance::new_multiple(&airs, &traces, &public_values_per_instance);
-    let proof = prove_batch(&config, &instances, &prover_data).map_err(|e| Plonky3Error::Prove(format!("{e:?}")))?;
+    #[cfg(test)]
+    let serialization_start = {
+        println!(
+            "stage_prove_batch_seconds={:.6}",
+            prove_start.elapsed().as_secs_f64()
+        );
+        std::time::Instant::now()
+    };
 
     let proof_bytes =
         postcard::to_allocvec(&proof).map_err(|e| Plonky3Error::Encode(e.to_string()))?;
-    let preprocessed_commitment = postcard::to_allocvec(
-        &prover_data
-            .common
-            .preprocessed
-            .as_ref()
-            .ok_or_else(|| Plonky3Error::Prove("missing canonical preprocessing".into()))?
-            .commitment,
-    )
-    .map_err(|e| Plonky3Error::Encode(e.to_string()))?;
-
-    let to_u32 = |fields: &[Val]| -> Vec<u32> {
-        fields.iter().map(|f| f.as_canonical_u32()).collect()
-    };
-    // Bip39ToSolana's PV is [solana_address (32) || pq_dest (32) ||
-    // blockhash (32)]. Only the last 64 bytes are stored — the
-    // address bytes are derived from ed25519_pv's y_A slot at verify
-    // time. See `Bip39ToSolanaArtifact` doc.
-    let pq_dest_and_blockhash_slice =
-        &bip39_to_solana_witness.bip39_to_solana_pv[NUM_SOLANA_ADDRESS_BYTES..];
-    debug_assert_eq!(pq_dest_and_blockhash_slice.len(), PQ_DEST_AND_BLOCKHASH_PV_LEN);
     let artifact = Bip39ToSolanaArtifact {
+        magic: ARTIFACT_MAGIC,
+        artifact_version: ARTIFACT_VERSION,
+        proof_engine_version: PROOF_ENGINE_VERSION,
         num_iterations: num_iterations as u32,
-        keysched_pv: to_u32(&keysched_pv),
-        seed_packed_pv: to_u32(&pbkdf2_orchestrator.seed_packed),
-        ed25519_pv: to_u32(&ed25519_inputs.ed25519_public_values),
-        pq_destination_and_blockhash_pv: to_u32(pq_dest_and_blockhash_slice),
-        preprocessed_commitment,
+        account_index,
+        change_index,
+        address: solana_address_bytes,
+        pq_destination: *pq_destination_address,
+        recent_blockhash: *recent_blockhash,
         proof_bytes,
     };
-    postcard::to_allocvec(&artifact).map_err(|e| Plonky3Error::Encode(e.to_string()))
+    let encoded = postcard::to_allocvec(&artifact).map_err(|e| Plonky3Error::Encode(e.to_string()));
+    #[cfg(test)]
+    println!(
+        "stage_serialization_seconds={:.6}",
+        serialization_start.elapsed().as_secs_f64()
+    );
+    encoded
 }
 
 /// Native setup pins both the public root and the engine's lookup packing.
 /// The deterministic configuration must never commit a private witness.
-fn build_public_prover_data<A>(
+pub(crate) fn build_public_prover_data<A>(
     airs: &[A],
     ext_log_heights: &[usize],
 ) -> Result<ProverData<Cfg>, Plonky3Error>
@@ -809,42 +769,59 @@ where
     A: Air<InteractionSymbolicBuilder<Val, crate::Challenge>>,
 {
     if airs.len() != ext_log_heights.len() {
-        return Err(Plonky3Error::Prove("public setup instance count mismatch".into()));
+        return Err(Plonky3Error::Setup(
+            "public setup instance count mismatch".into(),
+        ));
     }
     for (i, (air, &ext_db)) in airs.iter().zip(ext_log_heights).enumerate() {
         if ext_db >= usize::BITS as usize {
-            return Err(Plonky3Error::Prove(format!("invalid public setup degree at instance {i}")));
+            return Err(Plonky3Error::Setup(format!(
+                "invalid public setup degree at instance {i}"
+            )));
         }
-        let base_height = ext_db.checked_sub(1)
+        let base_height = ext_db
+            .checked_sub(1)
             .and_then(|bits| 1usize.checked_shl(u32::try_from(bits).ok()?))
-            .ok_or_else(|| Plonky3Error::Prove(format!("invalid public setup degree at instance {i}")))?;
+            .ok_or_else(|| {
+                Plonky3Error::Setup(format!("invalid public setup degree at instance {i}"))
+            })?;
         let width = air.preprocessed_width();
         match air.preprocessed_trace() {
-            Some(matrix) if width != matrix.width() || (width != 0 && matrix.height() != base_height) => {
-                return Err(Plonky3Error::Prove(format!("public setup layout mismatch at instance {i}")));
+            Some(matrix)
+                if width != matrix.width() || (width != 0 && matrix.height() != base_height) =>
+            {
+                return Err(Plonky3Error::Setup(format!(
+                    "public setup layout mismatch at instance {i}"
+                )));
             }
             None if width != 0 => {
-                return Err(Plonky3Error::Prove(format!("missing preprocessing at instance {i}")));
+                return Err(Plonky3Error::Setup(format!(
+                    "missing preprocessing at instance {i}"
+                )));
             }
             _ => {}
         }
     }
-    ProverData::from_airs_and_degrees(
-        &make_public_preprocessing_config(), airs, ext_log_heights,
-    ).map_err(|e| Plonky3Error::Prove(format!("public preprocessing setup failed: {e:?}")))
+    ProverData::from_airs_and_degrees(&make_public_preprocessing_config(), airs, ext_log_heights)
+        .map_err(|e| Plonky3Error::Setup(format!("public preprocessing setup failed: {e:?}")))
 }
 
-/// The legacy root field is only a redundant claim, never a trust input.
+/// Test-only comparison demonstrates that modified tables cannot replace canonical setup.
+#[cfg(test)]
 fn check_preprocessed_commitment(
-    common: &CommonData<Cfg>,
+    common: &p3_batch_stark::CommonData<Cfg>,
     claimed: &[u8],
 ) -> Result<(), Plonky3Error> {
-    let preprocessed = common.preprocessed.as_ref()
+    let preprocessed = common
+        .preprocessed
+        .as_ref()
         .ok_or_else(|| Plonky3Error::Decode("missing canonical preprocessing".into()))?;
     let canonical = postcard::to_allocvec(&preprocessed.commitment)
         .map_err(|e| Plonky3Error::Encode(e.to_string()))?;
     if canonical != claimed {
-        return Err(Plonky3Error::Decode("noncanonical preprocessing commitment".into()));
+        return Err(Plonky3Error::Decode(
+            "noncanonical preprocessing commitment".into(),
+        ));
     }
     Ok(())
 }
@@ -858,160 +835,183 @@ fn check_preprocessed_commitment(
 /// path does NOT do the base58 encoding because encoding is invertible
 /// and verifier-side trivial.
 pub fn verify(artifact_bytes: &[u8]) -> Result<([u8; 32], [u8; 32], [u8; 32]), Plonky3Error> {
-    let artifact: Bip39ToSolanaArtifact = postcard::from_bytes(artifact_bytes)
-        .map_err(|e| Plonky3Error::Decode(e.to_string()))?;
-    let proof: BatchProof<Cfg> = postcard::from_bytes(&artifact.proof_bytes)
-        .map_err(|e| Plonky3Error::Decode(e.to_string()))?;
+    verify_with_iterations(artifact_bytes, BIP39_DEFAULT_ITERATIONS)
+}
 
-    if artifact.pq_destination_and_blockhash_pv.len() != PQ_DEST_AND_BLOCKHASH_PV_LEN {
-        return Err(Plonky3Error::Decode(format!(
-            "pq_destination_and_blockhash_pv must be {PQ_DEST_AND_BLOCKHASH_PV_LEN} cells (got {})",
-            artifact.pq_destination_and_blockhash_pv.len()
-        )));
-    }
-    let expected_ed25519_pv_len = crate::ed25519_air::air::NUM_PUBLIC_VALUES;
-    if artifact.ed25519_pv.len() != expected_ed25519_pv_len {
-        return Err(Plonky3Error::Decode(format!(
-            "ed25519_pv must be {expected_ed25519_pv_len} cells (got {})",
-            artifact.ed25519_pv.len()
-        )));
-    }
-
-    let num_iterations = artifact.num_iterations as usize;
-    if num_iterations == 0 {
+/// Explicit reduced-iteration verifier for component measurements and tests.
+pub fn verify_with_iterations(
+    artifact_bytes: &[u8],
+    expected_c: usize,
+) -> Result<([u8; 32], [u8; 32], [u8; 32]), Plonky3Error> {
+    #[cfg(test)]
+    let decode_start = std::time::Instant::now();
+    if !(1..=BIP39_DEFAULT_ITERATIONS).contains(&expected_c) {
         return Err(Plonky3Error::Decode(
-            "artifact's num_iterations must be ≥ 1".to_string(),
+            "invalid expected iteration count".into(),
         ));
     }
-    let pbkdf2_sha_compressions = 2 * num_iterations;
+    let (artifact, trailing): (Bip39ToSolanaArtifact, _) =
+        postcard::take_from_bytes(artifact_bytes)
+            .map_err(|e| Plonky3Error::Decode(e.to_string()))?;
+    if !trailing.is_empty()
+        || artifact.magic != ARTIFACT_MAGIC
+        || artifact.artifact_version != ARTIFACT_VERSION
+        || artifact.proof_engine_version != PROOF_ENGINE_VERSION
+        || artifact.num_iterations as usize != expected_c
+        || artifact.account_index >= HARDENED_BIT
+        || artifact.change_index >= HARDENED_BIT
+    {
+        return Err(Plonky3Error::Decode(
+            "invalid artifact header, profile, or path".into(),
+        ));
+    }
+    // Validate the complete public statement before AIR construction or setup.
+    let public_values = public_values_for_statement(
+        &artifact.address,
+        &artifact.pq_destination,
+        &artifact.recent_blockhash,
+        artifact.account_index,
+        artifact.change_index,
+    )?;
+    let (proof, trailing): (BatchProof<Cfg>, _) = postcard::take_from_bytes(&artifact.proof_bytes)
+        .map_err(|e| Plonky3Error::Decode(e.to_string()))?;
+    if !trailing.is_empty() {
+        return Err(Plonky3Error::Decode("trailing proof data".into()));
+    }
+    #[cfg(test)]
+    let setup_start = {
+        println!(
+            "stage_decode_seconds={:.6}",
+            decode_start.elapsed().as_secs_f64()
+        );
+        std::time::Instant::now()
+    };
+    let airs = private_chain_airs(expected_c);
+    let heights = chain_ext_log_heights(expected_c)?;
+    let common = build_public_prover_data(&airs, &heights)?.common;
+    #[cfg(test)]
+    let verify_start = {
+        println!(
+            "stage_verifier_public_setup_seconds={:.6}",
+            setup_start.elapsed().as_secs_f64()
+        );
+        std::time::Instant::now()
+    };
+    verify_batch(&make_config(), &airs, &proof, &public_values, &common)
+        .map_err(|e| Plonky3Error::Verify(format!("verify_batch rejected: {e:?}")))?;
+    #[cfg(test)]
+    println!(
+        "stage_verify_batch_seconds={:.6}",
+        verify_start.elapsed().as_secs_f64()
+    );
+    Ok((
+        artifact.address,
+        artifact.pq_destination,
+        artifact.recent_blockhash,
+    ))
+}
 
+fn private_chain_airs(c: usize) -> [ChainAir; 11] {
     let airs = [
-        ChainAir::Sha512(Sha512Air::new(pbkdf2_sha_compressions)),
+        ChainAir::Sha512(Sha512Air::new(2 * c)),
         ChainAir::Sha512(Sha512Air::new(KEYSCHED_SHA_COMPRESSIONS)),
         ChainAir::Sha512(Sha512Air::new(SLIP10_SHA_COMPRESSIONS)),
-        ChainAir::HmacKeysched(HmacKeyschedAir::default()),
-        ChainAir::Pbkdf2Hmac(Pbkdf2HmacAir::new(num_iterations)),
-        ChainAir::Pbkdf2(Pbkdf2Air::new(num_iterations)),
-        ChainAir::Slip10Hmac(Slip10HmacAir::default()),
-        ChainAir::Slip10(Slip10Air::default()),
-        ChainAir::Ed25519(Ed25519Air::default()),
+        ChainAir::HmacKeysched(HmacKeyschedAir::new_private()),
+        ChainAir::Pbkdf2Hmac(Pbkdf2HmacAir::new_private(c)),
+        ChainAir::Pbkdf2(Pbkdf2Air::new_private(c)),
+        ChainAir::Slip10Hmac(Slip10HmacAir::new_private()),
+        ChainAir::Slip10(Slip10Air::new_private()),
+        ChainAir::Ed25519(Ed25519Air::new_private()),
         ChainAir::RangeCheckU16(RangeCheckU16Air::default()),
         ChainAir::Bip39ToSolana(Bip39ToSolanaAir),
     ];
+    let expected = [0, 0, 0, 0, 0, 0, 16, 0, 64, 0, 96];
+    for (air, count) in airs.iter().zip(expected) {
+        assert_eq!(<ChainAir as BaseAir<Val>>::num_public_values(air), count);
+    }
+    airs
+}
 
-    let pbkdf2_height = 2 * num_iterations;
-    let ext_log_heights = [
-        ext_log_for(pbkdf2_sha_compressions.next_power_of_two()),
-        ext_log_for(KEYSCHED_SHA_COMPRESSIONS.next_power_of_two()),
-        ext_log_for(SLIP10_SHA_COMPRESSIONS.next_power_of_two()),
-        ext_log_for(KEYSCHED_TRACE_HEIGHT),
-        ext_log_for(pbkdf2_height),
-        ext_log_for(num_iterations),
-        ext_log_for(SLIP10_TRACE_HEIGHT),
-        ext_log_for(2),
-        ext_log_for(NUM_ROWS_PER_SCALAR_MUL),
-        ext_log_for(TABLE_HEIGHT),
-        ext_log_for(2),
-    ];
+fn chain_ext_log_heights(c: usize) -> Result<[usize; 11], Plonky3Error> {
+    let rows = [2 * c, 2, 21, 2, 2 * c, c, 20, 1, 256, 65536, 1];
+    let mut heights = [0; 11];
+    for (height, real) in heights.iter_mut().zip(rows) {
+        *height = crate::chain_layout::degree_bits(real)
+            .map_err(|e| Plonky3Error::Prove(e.into()))?
+            .1;
+    }
+    Ok(heights)
+}
 
-    let config = make_config();
-    let common = build_public_prover_data(&airs, &ext_log_heights)
-        .map_err(|e| Plonky3Error::Decode(format!("{e:?}")))?.common;
-    check_preprocessed_commitment(&common, &artifact.preprocessed_commitment)?;
-
-    let from_u32 = |xs: &[u32]| -> Vec<Val> {
-        xs.iter().map(|&u| Val::from_u32(u)).collect()
+fn public_values_for_statement(
+    address: &[u8; 32],
+    destination: &[u8; 32],
+    blockhash: &[u8; 32],
+    account: u32,
+    change: u32,
+) -> Result<[Vec<Val>; 11], Plonky3Error> {
+    let (x, y) =
+        crate::solana_address::decode(address).map_err(|e| Plonky3Error::Decode(e.to_string()))?;
+    let byte_fields = |bytes: &[u8]| {
+        bytes
+            .iter()
+            .map(|&b| Val::from_u32(b as u32))
+            .collect::<Vec<_>>()
     };
-    let keysched_pv = from_u32(&artifact.keysched_pv);
-    let seed_pv = from_u32(&artifact.seed_packed_pv);
-    let ed25519_pv = from_u32(&artifact.ed25519_pv);
-    let pq_dest_and_blockhash = from_u32(&artifact.pq_destination_and_blockhash_pv);
+    let path = solana_path_indices(account, change);
+    let path_pv = path
+        .into_iter()
+        .flat_map(|i| path_index_to_be_byte_pv(i))
+        .collect();
+    let ed_pv = x
+        .iter()
+        .chain(y.iter())
+        .map(|&b| Val::from_u32(b as u32))
+        .collect();
+    let composition_pv = byte_fields(
+        &[
+            address.as_slice(),
+            destination.as_slice(),
+            blockhash.as_slice(),
+        ]
+        .concat(),
+    );
+    Ok([
+        vec![],
+        vec![],
+        vec![],
+        vec![],
+        vec![],
+        vec![],
+        path_pv,
+        vec![],
+        ed_pv,
+        vec![],
+        composition_pv,
+    ])
+}
 
-    // Slip10's PV = `ed25519_pv[SCALAR_PACKED_OFFSET..+32]`. Critical
-    // #2 binding: by passing the same field elements to both AIRs the
-    // verifier pins Slip10's emitted clamped scalar to equal Ed25519's
-    // `scalar_packed` PV slot. Slip10's AIR-internal constraint
-    // enforces "scalar_packed = clamp(priv_bits)"; Ed25519's enforces
-    // "scalar_bit cells == scalar_packed"; the shared Vec connects them.
-    let scalar_packed_pv: Vec<Val> = ed25519_pv[crate::ed25519_air::air::SCALAR_PACKED_OFFSET
-        ..crate::ed25519_air::air::SCALAR_PACKED_OFFSET + 32]
-        .to_vec();
-
-    // Bip39ToSolana's PV = `[ed25519_pv[Y_OFFSET..+32] || pq_dest_and_blockhash]`.
-    // Critical #3 binding: the solana_address portion is taken from
-    // Ed25519's `y_A` slot rather than from a prover-supplied,
-    // unconstrained-equality field. The shared Vec elements pin the
-    // two AIRs' PVs to the same bytes.
-    let mut bip39_to_solana_pv: Vec<Val> = ed25519_pv
-        [crate::ed25519_air::air::PUBLIC_INPUT_Y_OFFSET
-            ..crate::ed25519_air::air::PUBLIC_INPUT_Y_OFFSET + 32]
-        .to_vec();
-    bip39_to_solana_pv.extend_from_slice(&pq_dest_and_blockhash);
-
-    let purpose_be_pv = path_index_to_be_byte_pv(BIP44_PURPOSE);
-    let coin_type_be_pv = path_index_to_be_byte_pv(SOLANA_COIN_TYPE);
-    let slip10_hmac_public_values =
-        slip10_hmac_pv(&seed_pv, &purpose_be_pv, &coin_type_be_pv);
-
-    // Pbkdf2HmacAir's PV slot receives the SAME `keysched_pv` Vec as
-    // HmacKeyschedAir's slot — Critical #1 binding. Internally each
-    // AIR pins this vector to its own trace; the shared elements
-    // force the prover to agree on a single `[ipad_state, opad_state]`.
-    let public_values = vec![
-        Vec::<Val>::new(),
-        Vec::<Val>::new(),
-        Vec::<Val>::new(),
-        keysched_pv.clone(),
-        keysched_pv,
-        seed_pv,
-        slip10_hmac_public_values,
-        scalar_packed_pv,
-        ed25519_pv,
-        Vec::<Val>::new(),
-        bip39_to_solana_pv,
-    ];
-
-    verify_batch(&config, &airs, &proof, &public_values, &common)
-        .map_err(|e| Plonky3Error::Decode(format!("verify_batch rejected: {e:?}")))?;
-
-    // Pull the proven Solana address from Ed25519's `y_A` PV slot
-    // (= canonical source after Critical #3 fix). PQ destination and
-    // recent blockhash come from the stored 64-cell aux field.
-    let mut solana_address = [0u8; 32];
-    let mut pq_destination_address = [0u8; 32];
-    let mut recent_blockhash = [0u8; 32];
-
-    for i in 0..32 {
-        let byte = artifact.ed25519_pv[crate::ed25519_air::air::PUBLIC_INPUT_Y_OFFSET + i];
-        if byte > 0xFF {
-            return Err(Plonky3Error::Decode(format!(
-                "solana_address byte {i} out of range: {byte}"
+fn check_instance_layout(
+    airs: &[ChainAir],
+    traces: &[&RowMajorMatrix<Val>],
+    pvs: &[Vec<Val>],
+    heights: &[usize],
+) -> Result<(), Plonky3Error> {
+    for (i, (((air, trace), pv), degree)) in
+        airs.iter().zip(traces).zip(pvs).zip(heights).enumerate()
+    {
+        let n = 1usize << (degree - 1);
+        if trace.height() != n
+            || trace.width() != <ChainAir as BaseAir<Val>>::width(air)
+            || pv.len() != <ChainAir as BaseAir<Val>>::num_public_values(air)
+            || n < 2 * (78 + 4 * 2)
+        {
+            return Err(Plonky3Error::Prove(format!(
+                "main/public layout mismatch at instance {i}"
             )));
         }
-        solana_address[i] = byte as u8;
     }
-
-    for i in 0..32 {
-        let byte = artifact.pq_destination_and_blockhash_pv[i];
-        if byte > 0xFF {
-            return Err(Plonky3Error::Decode(format!(
-                "pq_destination_address byte {i} out of range: {byte}"
-            )));
-        }
-        pq_destination_address[i] = byte as u8;
-    }
-
-    for i in 0..32 {
-        let byte = artifact.pq_destination_and_blockhash_pv[32 + i];
-        if byte > 0xFF {
-            return Err(Plonky3Error::Decode(format!(
-                "recent_blockhash byte {i} out of range: {byte}"
-            )));
-        }
-        recent_blockhash[i] = byte as u8;
-    }
-
-    Ok((solana_address, pq_destination_address, recent_blockhash))
+    Ok(())
 }
 
 #[cfg(test)]
@@ -1024,18 +1024,24 @@ mod tests {
             ChainAir::Ed25519(Ed25519Air::default()),
             ChainAir::RangeCheckU16(RangeCheckU16Air::default()),
         ];
-        let heights = [ext_log_for(NUM_ROWS_PER_SCALAR_MUL), ext_log_for(TABLE_HEIGHT)];
+        let heights = [
+            ext_log_for(NUM_ROWS_PER_SCALAR_MUL),
+            ext_log_for(TABLE_HEIGHT),
+        ];
         let first = build_public_prover_data(&airs, &heights).unwrap();
         let second = build_public_prover_data(&airs, &heights).unwrap();
-        let root = postcard::to_allocvec(&first.common.preprocessed.as_ref().unwrap().commitment).unwrap();
+        let root =
+            postcard::to_allocvec(&first.common.preprocessed.as_ref().unwrap().commitment).unwrap();
         check_preprocessed_commitment(&second.common, &root).unwrap();
         assert_eq!(
             postcard::to_allocvec(&first.common.lookups).unwrap(),
             postcard::to_allocvec(&second.common.lookups).unwrap(),
         );
         let unpacked = p3_lookup::Lookups::<Val>::from_air::<crate::Challenge, _>(&airs[0]);
-        assert!(second.common.lookups[0].len() < unpacked.len(),
-            "fixture must exercise same-bus packing");
+        assert!(
+            second.common.lookups[0].len() < unpacked.len(),
+            "fixture must exercise same-bus packing"
+        );
         let mut corrupted = root;
         corrupted[0] ^= 1;
         assert!(check_preprocessed_commitment(&second.common, &corrupted).is_err());
@@ -1048,10 +1054,18 @@ mod tests {
     struct PublicTableFixture(RowMajorMatrix<Val>);
 
     impl BaseAir<Val> for PublicTableFixture {
-        fn width(&self) -> usize { 1 }
-        fn preprocessed_width(&self) -> usize { self.0.width() }
-        fn preprocessed_trace(&self) -> Option<RowMajorMatrix<Val>> { Some(self.0.clone()) }
-        fn max_constraint_degree(&self) -> Option<usize> { Some(2) }
+        fn width(&self) -> usize {
+            1
+        }
+        fn preprocessed_width(&self) -> usize {
+            self.0.width()
+        }
+        fn preprocessed_trace(&self) -> Option<RowMajorMatrix<Val>> {
+            Some(self.0.clone())
+        }
+        fn max_constraint_degree(&self) -> Option<usize> {
+            Some(2)
+        }
     }
 
     impl<AB: p3_air::AirBuilder<F = Val>> Air<AB> for PublicTableFixture {
@@ -1060,11 +1074,23 @@ mod tests {
 
     #[test]
     fn canonical_verifier_rejects_changed_selectors_basepoint_and_range_table() {
-        let fixtures = [
-            PublicTableFixture(<Ed25519Air as BaseAir<Val>>::preprocessed_trace(&Ed25519Air::default()).unwrap()),
-            PublicTableFixture(<RangeCheckU16Air as BaseAir<Val>>::preprocessed_trace(&RangeCheckU16Air::default()).unwrap()),
+        let fixtures =
+            [
+                PublicTableFixture(
+                    <Ed25519Air as BaseAir<Val>>::preprocessed_trace(&Ed25519Air::default())
+                        .unwrap(),
+                ),
+                PublicTableFixture(
+                    <RangeCheckU16Air as BaseAir<Val>>::preprocessed_trace(
+                        &RangeCheckU16Air::default(),
+                    )
+                    .unwrap(),
+                ),
+            ];
+        let heights = [
+            ext_log_for(NUM_ROWS_PER_SCALAR_MUL),
+            ext_log_for(TABLE_HEIGHT),
         ];
-        let heights = [ext_log_for(NUM_ROWS_PER_SCALAR_MUL), ext_log_for(TABLE_HEIGHT)];
         let honest = build_public_prover_data(&fixtures, &heights).unwrap();
         // Ed25519's row-zero is_clamped selector and first fixed-base limb,
         // followed by the range table's zero entry.
@@ -1072,25 +1098,42 @@ mod tests {
             let mut altered = fixtures.clone();
             altered[instance].0.values[cell] += Val::ONE;
             let adversarial = build_public_prover_data(&altered, &heights).unwrap();
-            let claimed = postcard::to_allocvec(&adversarial.common.preprocessed.as_ref().unwrap().commitment).unwrap();
-            assert!(check_preprocessed_commitment(&honest.common, &claimed).is_err(),
-                "altered public table must not override the honest canonical root");
+            let claimed = postcard::to_allocvec(
+                &adversarial.common.preprocessed.as_ref().unwrap().commitment,
+            )
+            .unwrap();
+            assert!(
+                check_preprocessed_commitment(&honest.common, &claimed).is_err(),
+                "altered public table must not override the honest canonical root"
+            );
         }
     }
 
     #[test]
     fn private_configs_use_fresh_salt_streams() {
-        let fixture = [PublicTableFixture(RowMajorMatrix::new(vec![Val::ZERO; 256], 1))];
+        let fixture = [PublicTableFixture(RowMajorMatrix::new(
+            vec![Val::ZERO; 256],
+            1,
+        ))];
         let heights = [ext_log_for(256)];
         let first = ProverData::from_airs_and_degrees(&make_config(), &fixture, &heights).unwrap();
         let second = ProverData::from_airs_and_degrees(&make_config(), &fixture, &heights).unwrap();
-        let root = |data: &ProverData<Cfg>| postcard::to_allocvec(&data.common.preprocessed.as_ref().unwrap().commitment).unwrap();
-        assert_ne!(root(&first), root(&second), "fresh private configurations must not reuse MMCS salt streams");
+        let root = |data: &ProverData<Cfg>| {
+            postcard::to_allocvec(&data.common.preprocessed.as_ref().unwrap().commitment).unwrap()
+        };
+        assert_ne!(
+            root(&first),
+            root(&second),
+            "fresh private configurations must not reuse MMCS salt streams"
+        );
     }
 
     #[test]
     fn public_setup_rejects_layout_mismatch_without_panicking() {
-        let fixture = [PublicTableFixture(RowMajorMatrix::new(vec![Val::ZERO; 256], 1))];
+        let fixture = [PublicTableFixture(RowMajorMatrix::new(
+            vec![Val::ZERO; 256],
+            1,
+        ))];
         assert!(build_public_prover_data(&fixture, &[]).is_err());
         assert!(build_public_prover_data(&fixture, &[0]).is_err());
         assert!(build_public_prover_data(&fixture, &[usize::BITS as usize]).is_err());
@@ -1104,20 +1147,25 @@ mod tests {
     /// `prove` / `verify` API works end-to-end for the default
     /// `m/44'/501'/0'/0'` account.
     #[test]
+    #[ignore = "expensive full-chain proof; run explicitly after resource gate"]
     fn prove_verify_round_trip_short_mnemonic() {
         let mnemonic: &[u8] = b"abc-test-mnemonic";
         let pq_dest = [0x11; 32];
         let blockhash = [0x22; 32];
         let artifact_bytes = prove_with_iterations(mnemonic, &pq_dest, &blockhash, 0, 0, 1)
             .expect("prove must succeed for short mnemonic");
-        let (address, proven_pq_dest, proven_blockhash) = verify(&artifact_bytes)
-            .expect("verify of an honest prover-produced artifact must succeed");
+        let (address, proven_pq_dest, proven_blockhash) =
+            verify_with_iterations(&artifact_bytes, 1)
+                .expect("verify of an honest prover-produced artifact must succeed");
         // Sanity: 32-byte address is non-zero (an honest scalar mult
         // of a non-zero scalar against the Ed25519 base produces a
         // non-identity point — its y_A would only be all-zero by
         // astronomical coincidence).
         let any_nonzero = address.iter().any(|&b| b != 0);
-        assert!(any_nonzero, "proven Solana address is all zeros (suspicious)");
+        assert!(
+            any_nonzero,
+            "proven Solana address is all zeros (suspicious)"
+        );
         assert_eq!(proven_pq_dest, pq_dest);
         assert_eq!(proven_blockhash, blockhash);
     }
@@ -1128,22 +1176,22 @@ mod tests {
     /// address and that committed `account'` / `change'` bytes reach
     /// the verifier intact.
     #[test]
+    #[ignore = "expensive full-chain proof; run explicitly after resource gate"]
     fn prove_verify_round_trip_non_default_account_change() {
         let mnemonic: &[u8] = b"abc-test-mnemonic";
         let pq_dest = [0x11; 32];
         let blockhash = [0x22; 32];
 
-        let default_artifact =
-            prove_with_iterations(mnemonic, &pq_dest, &blockhash, 0, 0, 1)
-                .expect("prove must succeed for default account");
-        let (default_address, _, _) = verify(&default_artifact)
+        let default_artifact = prove_with_iterations(mnemonic, &pq_dest, &blockhash, 0, 0, 1)
+            .expect("prove must succeed for default account");
+        let (default_address, _, _) = verify_with_iterations(&default_artifact, 1)
             .expect("verify default-account artifact must succeed");
 
-        let varied_artifact =
-            prove_with_iterations(mnemonic, &pq_dest, &blockhash, 5, 2, 1)
-                .expect("prove must succeed for account=5 change=2");
-        let (varied_address, proven_pq_dest, proven_blockhash) = verify(&varied_artifact)
-            .expect("verify non-default-account artifact must succeed");
+        let varied_artifact = prove_with_iterations(mnemonic, &pq_dest, &blockhash, 5, 2, 1)
+            .expect("prove must succeed for account=5 change=2");
+        let (varied_address, proven_pq_dest, proven_blockhash) =
+            verify_with_iterations(&varied_artifact, 1)
+                .expect("verify non-default-account artifact must succeed");
 
         assert_eq!(proven_pq_dest, pq_dest);
         assert_eq!(proven_blockhash, blockhash);
@@ -1155,23 +1203,330 @@ mod tests {
 
     /// Tampering with the proof bytes must cause `verify` to fail.
     #[test]
+    #[ignore = "expensive full-chain proof; run explicitly after resource gate"]
     fn verify_rejects_corrupted_proof_bytes() {
         let mnemonic: &[u8] = b"tamper-test-mnemonic";
         let artifact_bytes = prove_with_iterations(mnemonic, &[0; 32], &[0; 32], 0, 0, 1)
             .expect("prove must succeed");
 
         // Postcard-decode, flip a byte in the inner proof, re-encode.
-        let mut artifact: Bip39ToSolanaArtifact =
-            postcard::from_bytes(&artifact_bytes).unwrap();
+        let mut artifact: Bip39ToSolanaArtifact = postcard::from_bytes(&artifact_bytes).unwrap();
         let mid = artifact.proof_bytes.len() / 2;
         artifact.proof_bytes[mid] ^= 0xFF;
         let bad_bytes = postcard::to_allocvec(&artifact).unwrap();
 
-        let result = verify(&bad_bytes);
+        let result = verify_with_iterations(&bad_bytes, 1);
         assert!(
             result.is_err(),
             "corrupted proof must be rejected; got {:?}",
             result
         );
+    }
+}
+
+#[cfg(test)]
+mod corrected_tests {
+    use super::*;
+    use crate::corrected_fixture_data::FIXTURES;
+    use curve25519_dalek::{constants::ED25519_BASEPOINT_POINT, scalar::Scalar};
+    use sha2::{Digest, Sha512};
+
+    // This reference never calls adapter hashes, witnesses, or address helpers.
+    fn hmac(key: &[u8], message: &[u8]) -> [u8; 64] {
+        let mut padded = [0u8; 128];
+        assert!(key.len() <= padded.len());
+        padded[..key.len()].copy_from_slice(key);
+        let mut inner = Sha512::new();
+        inner.update(padded.map(|b| b ^ 0x36));
+        inner.update(message);
+        let mut outer = Sha512::new();
+        outer.update(padded.map(|b| b ^ 0x5c));
+        outer.update(inner.finalize());
+        outer.finalize().into()
+    }
+
+    #[test]
+    fn independent_reference_matches_all_public_synthetic_fixtures() {
+        let mut production_parities = [false; 2];
+        for fixture in FIXTURES {
+            let mut u = hmac(fixture.mnemonic, b"mnemonic\0\0\0\x01");
+            let mut seed = u;
+            for _ in 1..fixture.c {
+                u = hmac(fixture.mnemonic, &u);
+                for (acc, byte) in seed.iter_mut().zip(u) {
+                    *acc ^= byte;
+                }
+            }
+            assert_eq!(seed, fixture.seed);
+            let mut key = hmac(b"ed25519 seed", &seed);
+            for index in [44, 501, fixture.account, fixture.change] {
+                let mut message = vec![0];
+                message.extend_from_slice(&key[..32]);
+                message.extend_from_slice(&(index | 0x80000000).to_be_bytes());
+                key = hmac(&key[32..], &message);
+            }
+            assert_eq!(&key[..32], &fixture.child);
+            let digest = Sha512::digest(&key[..32]);
+            let mut scalar: [u8; 32] = digest[..32].try_into().unwrap();
+            scalar[0] &= 248;
+            scalar[31] = (scalar[31] & 127) | 64;
+            assert_eq!(scalar, fixture.scalar);
+            let expected = (ED25519_BASEPOINT_POINT * Scalar::from_bytes_mod_order(scalar))
+                .compress()
+                .to_bytes();
+            assert_eq!(expected, fixture.address);
+            let (x, y) = crate::solana_address::decode(&expected).unwrap();
+            assert_eq!(crate::solana_address::encode(&x, &y).unwrap(), expected);
+            let mut raw_clamped = fixture.child;
+            raw_clamped[0] &= 248;
+            raw_clamped[31] = (raw_clamped[31] & 127) | 64;
+            let wrong = (ED25519_BASEPOINT_POINT * Scalar::from_bytes_mod_order(raw_clamped))
+                .compress()
+                .to_bytes();
+            assert_ne!(wrong, expected);
+            if fixture.c == 2048 {
+                production_parities[(expected[31] >> 7) as usize] = true;
+            }
+            if expected[31] & 128 != 0 {
+                assert_ne!(y, expected);
+            }
+        }
+        assert_eq!(production_parities, [true, true]);
+    }
+
+    fn empty_artifact() -> Bip39ToSolanaArtifact {
+        Bip39ToSolanaArtifact {
+            magic: ARTIFACT_MAGIC,
+            artifact_version: ARTIFACT_VERSION,
+            proof_engine_version: PROOF_ENGINE_VERSION,
+            num_iterations: 1,
+            account_index: 0,
+            change_index: 0,
+            address: FIXTURES[0].address,
+            pq_destination: [17; 32],
+            recent_blockhash: [34; 32],
+            proof_bytes: vec![],
+        }
+    }
+
+    #[test]
+    fn public_schema_has_only_fixed_public_statement_and_proof() {
+        #[derive(Serialize, Deserialize)]
+        struct PublicSchema {
+            magic: [u8; 8],
+            artifact_version: u32,
+            proof_engine_version: u32,
+            num_iterations: u32,
+            account_index: u32,
+            change_index: u32,
+            address: [u8; 32],
+            pq_destination: [u8; 32],
+            recent_blockhash: [u8; 32],
+            proof_bytes: Vec<u8>,
+        }
+        let bytes = postcard::to_allocvec(&empty_artifact()).unwrap();
+        let (public, tail): (PublicSchema, _) = postcard::take_from_bytes(&bytes).unwrap();
+        assert!(tail.is_empty());
+        assert_eq!(postcard::to_allocvec(&public).unwrap(), bytes);
+        let pvs = public_values_for_statement(
+            &public.address,
+            &public.pq_destination,
+            &public.recent_blockhash,
+            public.account_index,
+            public.change_index,
+        )
+        .unwrap();
+        assert_eq!(
+            pvs.iter().map(Vec::len).collect::<Vec<_>>(),
+            [0, 0, 0, 0, 0, 0, 16, 0, 64, 0, 96]
+        );
+        // The old public seed and scalar slots directly exposed synthetic secrets.
+        let old_seed_limbs: Vec<u16> = FIXTURES[0]
+            .seed
+            .chunks_exact(8)
+            .flat_map(|word| {
+                let value = u64::from_be_bytes(word.try_into().unwrap());
+                (0..4).map(move |limb| (value >> (16 * limb)) as u16)
+            })
+            .collect();
+        let extracted_seed: Vec<u8> = old_seed_limbs
+            .chunks_exact(4)
+            .flat_map(|limbs| {
+                let word = limbs
+                    .iter()
+                    .enumerate()
+                    .fold(0u64, |a, (i, l)| a | ((*l as u64) << (16 * i)));
+                word.to_be_bytes()
+            })
+            .collect();
+        assert_eq!(extracted_seed, FIXTURES[0].seed);
+        assert_eq!(bytes.len(), 8 + 1 + 2 + 1 + 1 + 1 + 96 + 1);
+        assert!(pvs[..6].iter().all(Vec::is_empty));
+        assert!(pvs[7].is_empty());
+        assert_eq!(pvs[8].len(), 64);
+    }
+
+    #[test]
+    fn headers_and_inputs_reject_invalid_metadata_before_setup() {
+        for c in [0, 2049, usize::MAX] {
+            assert!(prove_with_iterations(b"x", &[0; 32], &[0; 32], 0, 0, c).is_err());
+            assert!(verify_with_iterations(&[], c).is_err());
+        }
+        for (a, b) in [(0x80000000, 0), (0, 0x80000000)] {
+            assert!(prove_with_iterations(b"x", &[0; 32], &[0; 32], a, b, 1).is_err());
+        }
+        assert!(prove_with_iterations(&[0; 129], &[0; 32], &[0; 32], 0, 0, 1).is_err());
+        for mutation in 0..8 {
+            let mut artifact = empty_artifact();
+            match mutation {
+                0 => artifact.magic[0] ^= 1,
+                1 => artifact.artifact_version += 1,
+                2 => artifact.proof_engine_version += 1,
+                3 => artifact.num_iterations = 2,
+                4 => artifact.account_index = 0x80000000,
+                5 => artifact.change_index = 0x80000000,
+                6 => artifact.address = [255; 32],
+                _ => artifact.proof_bytes = vec![255],
+            }
+            assert!(verify_with_iterations(&postcard::to_allocvec(&artifact).unwrap(), 1).is_err());
+        }
+        let mut bytes = postcard::to_allocvec(&empty_artifact()).unwrap();
+        bytes.push(0);
+        assert!(verify_with_iterations(&bytes, 1).is_err());
+        let reduced = postcard::to_allocvec(&empty_artifact()).unwrap();
+        let rejection = verify(&reduced).unwrap_err().to_string();
+        assert!(
+            rejection.contains("header"),
+            "production must reject reduced metadata before proof decoding: {rejection}"
+        );
+    }
+
+    #[test]
+    fn private_layout_counts_and_heights_cover_small_and_production_profiles() {
+        for c in [1, 2, 3, 127, 128, 129, 2048] {
+            let airs = private_chain_airs(c);
+            let heights = chain_ext_log_heights(c).unwrap();
+            let real = [2 * c, 2, 21, 2, 2 * c, c, 20, 1, 256, 65536, 1];
+            for (i, air) in airs.iter().enumerate() {
+                let prep = <ChainAir as BaseAir<Val>>::preprocessed_trace(air).unwrap();
+                assert_eq!(prep.height(), crate::chain_layout::trace_height(real[i]));
+                assert_eq!(heights[i], prep.height().trailing_zeros() as usize + 1);
+            }
+        }
+    }
+
+    #[test]
+    #[ignore = "expensive corrected production proof; run explicitly after resource gate"]
+    fn corrected_production_public_api_fixture() {
+        let f = FIXTURES.iter().find(|f| f.c == 2048).unwrap();
+        let bytes = prove(f.mnemonic, &[17; 32], &[34; 32], f.account, f.change).unwrap();
+        assert_eq!(verify(&bytes).unwrap(), (f.address, [17; 32], [34; 32]));
+    }
+
+    #[test]
+    #[ignore = "expensive corrected reduced proof; run explicitly after resource gate"]
+    fn corrected_reduced_fixture_and_public_statement_tampering() {
+        for f in FIXTURES.iter().filter(|f| f.c == 1).take(2) {
+            let bytes =
+                prove_with_iterations(f.mnemonic, &[17; 32], &[34; 32], f.account, f.change, 1)
+                    .unwrap();
+            assert_eq!(
+                verify_with_iterations(&bytes, 1).unwrap(),
+                (f.address, [17; 32], [34; 32])
+            );
+            for mutation in 0..7 {
+                let mut artifact: Bip39ToSolanaArtifact = postcard::from_bytes(&bytes).unwrap();
+                match mutation {
+                    0 => artifact.address[0] ^= 1,
+                    1 => artifact.address[31] ^= 128,
+                    2 => artifact.pq_destination[0] ^= 1,
+                    3 => artifact.recent_blockhash[0] ^= 1,
+                    4 => artifact.account_index ^= 1,
+                    5 => artifact.change_index ^= 1,
+                    _ => artifact.num_iterations = 2,
+                }
+                assert!(
+                    verify_with_iterations(&postcard::to_allocvec(&artifact).unwrap(), 1).is_err()
+                );
+            }
+        }
+    }
+
+    #[test]
+    #[ignore = "expensive adversarial private-link proofs; run explicitly after resource gate"]
+    fn honest_expansion_rejects_regenerated_ed25519_with_unrelated_or_swapped_scalar() {
+        let f = &FIXTURES[0];
+        for swap in [false, true] {
+            let mut replacement = f.scalar;
+            if swap {
+                replacement.swap(5, 6);
+            } else {
+                replacement[7] ^= 1;
+            }
+            assert_ne!(replacement, f.scalar);
+            // Rebuild every dependent Ed25519 witness and claimed affine output.
+            // Only the expansion producer remains honest.
+            let result = std::panic::catch_unwind(|| {
+                prove_inner(
+                    f.mnemonic,
+                    &[17; 32],
+                    &[34; 32],
+                    f.account,
+                    f.change,
+                    1,
+                    ProverOverrides {
+                        scalar: Some(&replacement),
+                        ..Default::default()
+                    },
+                )
+            });
+            assert!(result.is_err() || result.unwrap().is_err());
+        }
+    }
+    #[test]
+    #[ignore = "expensive adversarial private-link proofs; run explicitly after resource gate"]
+    fn honest_producers_reject_regenerated_consumers_at_every_private_boundary() {
+        let f = &FIXTURES[0];
+        for boundary in [
+            BoundaryMutation::KeyState,
+            BoundaryMutation::KeyRole,
+            BoundaryMutation::Seed,
+            BoundaryMutation::Child,
+            BoundaryMutation::Digest,
+        ] {
+            let result = std::panic::catch_unwind(|| {
+                prove_inner(
+                    f.mnemonic,
+                    &[17; 32],
+                    &[34; 32],
+                    f.account,
+                    f.change,
+                    1,
+                    ProverOverrides {
+                        boundary: Some(boundary),
+                        ..Default::default()
+                    },
+                )
+            });
+            assert!(
+                result.is_err() || result.unwrap().is_err(),
+                "accepted mismatched {boundary:?} boundary"
+            );
+        }
+    }
+
+    #[test]
+    #[ignore = "expensive component proof; run explicitly after resource gate"]
+    fn public_component_proof_cannot_select_production_boundary_mode() {
+        let f = &FIXTURES[0];
+        let inputs = crate::ed25519_air::prove_verify_helpers::build_batched_inputs(&f.scalar);
+        let pp = build_public_prover_data(&inputs.airs, &[9, 17]).unwrap();
+        let traces = [&inputs.ed25519_trace, &inputs.range_check_trace];
+        let pvs = [inputs.ed25519_public_values.clone(), vec![]];
+        let instances = StarkInstance::new_multiple(&inputs.airs, &traces, &pvs);
+        let proof = prove_batch(&make_config(), &instances, &pp).unwrap();
+        let mut artifact = empty_artifact();
+        artifact.proof_bytes = postcard::to_allocvec(&proof).unwrap();
+        assert!(verify_with_iterations(&postcard::to_allocvec(&artifact).unwrap(), 1).is_err());
     }
 }

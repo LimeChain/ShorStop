@@ -288,8 +288,12 @@ pub fn generate_trace<F: PrimeField64>(
         !inputs.is_empty(),
         "generate_trace: at least one input required"
     );
-    let n = inputs.len().next_power_of_two();
-    let mut values = vec![F::ZERO; n * NUM_SHA512_COLS];
+    let n = crate::chain_layout::trace_height(inputs.len());
+    let mut values = vec![
+        F::ZERO;
+        crate::chain_layout::checked_product(n, NUM_SHA512_COLS)
+            .expect("trace allocation size")
+    ];
     for (i, (h_in, block)) in inputs.iter().enumerate() {
         let row = &mut values[i * NUM_SHA512_COLS..(i + 1) * NUM_SHA512_COLS];
         fill_row::<F>(*h_in, *block, row);

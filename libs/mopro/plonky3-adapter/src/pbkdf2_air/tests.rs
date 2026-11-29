@@ -191,9 +191,9 @@ fn reference_pbkdf2_seed(
     seed
 }
 
-const fn ext_log_for(real_height: usize) -> usize {
+fn ext_log_for(real_height: usize) -> usize {
     let mut log = 0;
-    let mut x = real_height;
+    let mut x = crate::chain_layout::trace_height(real_height);
     while x > 1 {
         x >>= 1;
         log += 1;

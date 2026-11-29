@@ -14,6 +14,7 @@
 use core::borrow::Borrow;
 
 use p3_field::{PrimeCharacteristicRing, PrimeField32};
+use p3_matrix::dense::RowMajorMatrix;
 use p3_matrix::Matrix;
 
 use crate::batched_air::BatchedAir;
@@ -69,16 +70,34 @@ pub(crate) fn extract_all_range_check_send_events(
     final_accumulator: &PointRepresentation,
     scalar_bytes: &[u8; 32],
 ) -> Vec<u16> {
+    extract_range_check_send_events(trace, final_accumulator, Some(scalar_bytes))
+}
+
+/// Private mode has only the affine-coordinate public range events.
+pub(crate) fn extract_private_range_check_send_events(
+    trace: &RowMajorMatrix<Val>,
+    final_accumulator: &PointRepresentation,
+) -> Vec<u16> {
+    extract_range_check_send_events(trace, final_accumulator, None)
+}
+
+fn extract_range_check_send_events(
+    trace: &RowMajorMatrix<Val>,
+    final_accumulator: &PointRepresentation,
+    scalar_bytes: Option<&[u8; 32]>,
+) -> Vec<u16> {
+    let public_value_count = 64 + if scalar_bytes.is_some() { 32 } else { 0 };
     let row_count = trace.height();
-    let mut events: Vec<u16> = Vec::with_capacity(
-        row_count * TOTAL_RANGE_CHECK_SENDS_PER_ROW + 2 * NUM_PUBLIC_VALUES,
-    );
+    let mut events: Vec<u16> =
+        Vec::with_capacity(row_count * TOTAL_RANGE_CHECK_SENDS_PER_ROW + 2 * public_value_count);
 
     // Checked conversion is required in release builds too: truncating a
     // malformed field value would build a different receive-side multiset.
     let push_u16_cell = |events: &mut Vec<u16>, val: Val| {
-        events.push(u16::try_from(val.as_canonical_u32())
-            .expect("range-check event is outside the u16 table"));
+        events.push(
+            u16::try_from(val.as_canonical_u32())
+                .expect("range-check event is outside the u16 table"),
+        );
     };
     let push_limb_cell = |events: &mut Vec<u16>, val: Val| {
         push_u16_cell(events, val);
@@ -194,12 +213,12 @@ pub(crate) fn extract_all_range_check_send_events(
     for &limb_value in y_affine.limbs().iter() {
         push_limb_cell(&mut events, Val::from_u64(limb_value as u64));
     }
-    for &byte_value in scalar_bytes.iter() {
+    for &byte_value in scalar_bytes.into_iter().flatten() {
         push_limb_cell(&mut events, Val::from_u64(byte_value as u64));
     }
     debug_assert_eq!(
         events.len(),
-        row_count * TOTAL_RANGE_CHECK_SENDS_PER_ROW + 2 * NUM_PUBLIC_VALUES,
+        row_count * TOTAL_RANGE_CHECK_SENDS_PER_ROW + 2 * public_value_count,
         "total event count must include raw and scaled sends for 96 public bytes"
     );
 
@@ -209,9 +228,20 @@ pub(crate) fn extract_all_range_check_send_events(
 /// Build the two STARK instances for a batched ed25519 + range-check
 /// proof of one fixed-base scalar multiplication.
 pub(crate) fn build_batched_inputs(scalar_bytes: &[u8; 32]) -> BatchedInputs {
+    build_inputs(scalar_bytes, false)
+}
+
+pub(crate) fn build_private_inputs(scalar_bytes: &[u8; 32]) -> BatchedInputs {
+    build_inputs(scalar_bytes, true)
+}
+
+fn build_inputs(scalar_bytes: &[u8; 32], private: bool) -> BatchedInputs {
     let (ed25519_trace, final_accumulator) = generate_ed25519_trace::<Val>(scalar_bytes);
-    let send_events =
-        extract_all_range_check_send_events(&ed25519_trace, &final_accumulator, scalar_bytes);
+    let send_events = if private {
+        extract_private_range_check_send_events(&ed25519_trace, &final_accumulator)
+    } else {
+        extract_all_range_check_send_events(&ed25519_trace, &final_accumulator, scalar_bytes)
+    };
     let range_check_trace = generate_range_check_trace::<Val>(&send_events);
 
     // Public values for the Ed25519 instance: laid out as
@@ -227,13 +257,22 @@ pub(crate) fn build_batched_inputs(scalar_bytes: &[u8; 32]) -> BatchedInputs {
     for &limb_value in y_affine.limbs().iter() {
         ed25519_public_values.push(Val::from_u64(limb_value as u64));
     }
-    for &byte_value in scalar_bytes.iter() {
-        ed25519_public_values.push(Val::from_u64(byte_value as u64));
+    if !private {
+        for &byte_value in scalar_bytes.iter() {
+            ed25519_public_values.push(Val::from_u64(byte_value as u64));
+        }
     }
-    debug_assert_eq!(ed25519_public_values.len(), NUM_PUBLIC_VALUES);
+    assert_eq!(
+        ed25519_public_values.len(),
+        if private { 64 } else { NUM_PUBLIC_VALUES }
+    );
 
     let airs = [
-        BatchedAir::Ed25519(Ed25519Air::default()),
+        BatchedAir::Ed25519(if private {
+            Ed25519Air::new_private()
+        } else {
+            Ed25519Air::default()
+        }),
         BatchedAir::RangeCheckU16(RangeCheckU16Air::default()),
     ];
     BatchedInputs {
@@ -248,10 +287,10 @@ pub(crate) fn build_batched_inputs(scalar_bytes: &[u8; 32]) -> BatchedInputs {
 #[cfg(test)]
 mod byte_range_tests {
     use super::*;
+    use crate::lookup_compat::LookupAir;
     use core::borrow::BorrowMut;
     use p3_air::{BaseEntry, BaseLeaf, SymbolicExpression};
     use p3_matrix::dense::RowMajorMatrix;
-    use crate::lookup_compat::LookupAir;
 
     fn evaluate(expr: &SymbolicExpression<Val>, main: &[Val], public: &[Val]) -> Val {
         match expr {
@@ -263,16 +302,25 @@ mod byte_range_tests {
                 BaseEntry::Preprocessed { offset: 0 } => Val::ONE,
                 _ => panic!("unexpected lookup variable"),
             },
-            SymbolicExpression::Add { x, y, .. } => evaluate(x, main, public) + evaluate(y, main, public),
-            SymbolicExpression::Sub { x, y, .. } => evaluate(x, main, public) - evaluate(y, main, public),
-            SymbolicExpression::Mul { x, y, .. } => evaluate(x, main, public) * evaluate(y, main, public),
+            SymbolicExpression::Add { x, y, .. } => {
+                evaluate(x, main, public) + evaluate(y, main, public)
+            }
+            SymbolicExpression::Sub { x, y, .. } => {
+                evaluate(x, main, public) - evaluate(y, main, public)
+            }
+            SymbolicExpression::Mul { x, y, .. } => {
+                evaluate(x, main, public) * evaluate(y, main, public)
+            }
             SymbolicExpression::Neg { x, .. } => -evaluate(x, main, public),
             _ => panic!("unexpected lookup expression"),
         }
     }
 
     fn single_row(value: u32) -> RowMajorMatrix<Val> {
-        RowMajorMatrix::new(vec![Val::from_u32(value); NUM_ED25519_COLS], NUM_ED25519_COLS)
+        RowMajorMatrix::new(
+            vec![Val::from_u32(value); NUM_ED25519_COLS],
+            NUM_ED25519_COLS,
+        )
     }
 
     // Inspect the actual registered lookup expressions, rather than a separate
@@ -285,30 +333,54 @@ mod byte_range_tests {
         let mut trace = single_row(255);
         let columns: &mut Ed25519Cols<Val> = trace.values.as_mut_slice().borrow_mut();
         for carry_cells in [
-            &mut columns.mul_a_carry, &mut columns.mul_b_carry,
-            &mut columns.mul_c_carry, &mut columns.mul_xprime_carry,
-            &mut columns.mul_yprime_carry, &mut columns.mul_zprime_carry,
+            &mut columns.mul_a_carry,
+            &mut columns.mul_b_carry,
+            &mut columns.mul_c_carry,
+            &mut columns.mul_xprime_carry,
+            &mut columns.mul_yprime_carry,
+            &mut columns.mul_zprime_carry,
             &mut columns.mul_tprime_carry,
         ] {
             carry_cells.fill(Val::from_u32(65535));
         }
         for carry_cells in [
-            &mut columns.linear_y_minus_x_carry, &mut columns.linear_y_plus_x_carry,
-            &mut columns.linear_d_carry, &mut columns.linear_e_carry,
-            &mut columns.linear_f_carry, &mut columns.linear_g_carry,
+            &mut columns.linear_y_minus_x_carry,
+            &mut columns.linear_y_plus_x_carry,
+            &mut columns.linear_d_carry,
+            &mut columns.linear_e_carry,
+            &mut columns.linear_f_carry,
+            &mut columns.linear_g_carry,
             &mut columns.linear_h_carry,
         ] {
             carry_cells.fill(Val::from_u32(65535));
         }
         let public = vec![Val::from_u32(255); NUM_PUBLIC_VALUES];
-        let expressions: Vec<_> = lookups.iter().map(|lookup| &lookup.element_exprs[0][0]).collect();
-        let values: Vec<_> = expressions.iter().map(|expr| evaluate(expr, &trace.values, &public).as_canonical_u32()).collect();
-        assert_eq!(values.len(), TOTAL_RANGE_CHECK_SENDS_PER_ROW + 2 * NUM_PUBLIC_VALUES);
+        let expressions: Vec<_> = lookups
+            .iter()
+            .map(|lookup| &lookup.element_exprs[0][0])
+            .collect();
+        let values: Vec<_> = expressions
+            .iter()
+            .map(|expr| evaluate(expr, &trace.values, &public).as_canonical_u32())
+            .collect();
+        assert_eq!(
+            values.len(),
+            TOTAL_RANGE_CHECK_SENDS_PER_ROW + 2 * NUM_PUBLIC_VALUES
+        );
         let byte_cells = 24 * NUM_LIMBS + NUM_PUBLIC_VALUES;
         let carry_cells = 7 * (NUM_MUL_CARRY_CELLS + NUM_LINEAR_CARRY_CELLS);
-        assert_eq!(values.iter().filter(|&&value| value == 255).count(), byte_cells);
-        assert_eq!(values.iter().filter(|&&value| value == 65280).count(), byte_cells);
-        assert_eq!(values.iter().filter(|&&value| value == 65535).count(), carry_cells);
+        assert_eq!(
+            values.iter().filter(|&&value| value == 255).count(),
+            byte_cells
+        );
+        assert_eq!(
+            values.iter().filter(|&&value| value == 65280).count(),
+            byte_cells
+        );
+        assert_eq!(
+            values.iter().filter(|&&value| value == 65535).count(),
+            carry_cells
+        );
         assert!(values.iter().all(|&value| value <= 65535));
 
         // Under the previous raw-only relation, 256 was a valid table member.
@@ -316,9 +388,18 @@ mod byte_range_tests {
         // fails while the raw sends (including every carry) still fit.
         let tampered = single_row(256);
         let public = vec![Val::from_u32(256); NUM_PUBLIC_VALUES];
-        let values: Vec<_> = expressions.iter().map(|expr| evaluate(expr, &tampered.values, &public).as_canonical_u32()).collect();
-        assert_eq!(values.iter().filter(|&&value| value == 256).count(), byte_cells + carry_cells);
-        assert_eq!(values.iter().filter(|&&value| value > 65535).count(), byte_cells);
+        let values: Vec<_> = expressions
+            .iter()
+            .map(|expr| evaluate(expr, &tampered.values, &public).as_canonical_u32())
+            .collect();
+        assert_eq!(
+            values.iter().filter(|&&value| value == 256).count(),
+            byte_cells + carry_cells
+        );
+        assert_eq!(
+            values.iter().filter(|&&value| value > 65535).count(),
+            byte_cells
+        );
         assert!(256u64 * 65535 < Val::ORDER_U32 as u64);
     }
 
@@ -335,20 +416,36 @@ mod byte_range_tests {
         let final_point = PointRepresentation::IDENTITY;
         let events = extract_all_range_check_send_events(&trace, &final_point, &scalar);
         let (x, y) = final_point.to_affine();
-        let public: Vec<_> = x.limbs().iter().chain(y.limbs()).chain(scalar.iter())
-            .map(|&byte| Val::from_u32(byte as u32)).collect();
+        let public: Vec<_> = x
+            .limbs()
+            .iter()
+            .chain(y.limbs())
+            .chain(scalar.iter())
+            .map(|&byte| Val::from_u32(byte as u32))
+            .collect();
         let mut air = Ed25519Air::default();
         let lookups = <Ed25519Air as LookupAir<Val>>::get_lookups(&mut air);
-        let expected: Vec<_> = lookups.iter().map(|lookup| {
-            u16::try_from(evaluate(&lookup.element_exprs[0][0], &trace.values, &public).as_canonical_u32()).unwrap()
-        }).collect();
+        let expected: Vec<_> = lookups
+            .iter()
+            .map(|lookup| {
+                u16::try_from(
+                    evaluate(&lookup.element_exprs[0][0], &trace.values, &public)
+                        .as_canonical_u32(),
+                )
+                .unwrap()
+            })
+            .collect();
         assert_eq!(events, expected);
     }
 
     #[test]
     #[should_panic(expected = "range-check event is outside the u16 table")]
     fn byte_256_is_rejected_during_event_extraction() {
-        extract_all_range_check_send_events(&single_row(256), &PointRepresentation::IDENTITY, &[0; 32]);
+        extract_all_range_check_send_events(
+            &single_row(256),
+            &PointRepresentation::IDENTITY,
+            &[0; 32],
+        );
     }
 
     #[test]
@@ -363,6 +460,91 @@ mod byte_range_tests {
     #[test]
     #[should_panic(expected = "range-check event is outside the u16 table")]
     fn invalid_raw_field_value_is_not_truncated_to_u16() {
-        extract_all_range_check_send_events(&single_row(65536), &PointRepresentation::IDENTITY, &[0; 32]);
+        extract_all_range_check_send_events(
+            &single_row(65536),
+            &PointRepresentation::IDENTITY,
+            &[0; 32],
+        );
+    }
+}
+
+#[cfg(test)]
+mod private_boundary_tests {
+    use super::*;
+    use crate::lookup_compat::{Kind, LookupAir};
+    use crate::private_links::ED25519_SCALAR_BYTES_BUS;
+    use p3_air::{BaseAir, BaseEntry, BaseLeaf, SymbolicExpression};
+
+    fn eval(e: &SymbolicExpression<Val>, main: &[Val], prep: &[Val]) -> Val {
+        match e {
+            SymbolicExpression::Leaf(BaseLeaf::Constant(v)) => *v,
+            SymbolicExpression::Leaf(BaseLeaf::Variable(v)) => match v.entry {
+                BaseEntry::Main { offset: 0 } => main[v.index],
+                BaseEntry::Preprocessed { offset: 0 } => prep[v.index],
+                _ => panic!("private link must not read public values or next rows"),
+            },
+            SymbolicExpression::Add { x, y, .. } => eval(x, main, prep) + eval(y, main, prep),
+            SymbolicExpression::Sub { x, y, .. } => eval(x, main, prep) - eval(y, main, prep),
+            SymbolicExpression::Mul { x, y, .. } => eval(x, main, prep) * eval(y, main, prep),
+            SymbolicExpression::Neg { x, .. } => -eval(x, main, prep),
+            _ => panic!("unexpected scalar link expression"),
+        }
+    }
+
+    #[test]
+    fn private_mode_receives_32_unit_indexed_bytes_and_has_coordinate_only_ranges() {
+        let mut scalar = [0u8; 32];
+        for (i, b) in scalar.iter_mut().enumerate() {
+            *b = (i * 7) as u8;
+        }
+        scalar[0] &= 248;
+        scalar[31] = (scalar[31] & 127) | 64;
+        let (trace, point) = generate_ed25519_trace::<Val>(&scalar);
+        let private_events = extract_private_range_check_send_events(&trace, &point);
+        let public_events = extract_all_range_check_send_events(&trace, &point, &scalar);
+        assert_eq!(
+            private_events.len(),
+            trace.height() * TOTAL_RANGE_CHECK_SENDS_PER_ROW + 128
+        );
+        assert_eq!(public_events.len(), private_events.len() + 64);
+        assert_eq!(&public_events[..private_events.len()], &private_events);
+        let mut private = Ed25519Air::new_private();
+        assert_eq!(
+            <Ed25519Air as BaseAir<Val>>::num_public_values(&private),
+            64
+        );
+        assert_eq!(
+            <Ed25519Air as BaseAir<Val>>::num_public_values(&Ed25519Air::default()),
+            96
+        );
+        let lookups = <Ed25519Air as LookupAir<Val>>::get_lookups(&mut private);
+        assert_eq!(lookups.len(), TOTAL_RANGE_CHECK_SENDS_PER_ROW + 128 + 32);
+        let links: Vec<_> = lookups
+            .iter()
+            .filter(|l| matches!(&l.kind,Kind::Global(name) if name == ED25519_SCALAR_BYTES_BUS))
+            .collect();
+        assert_eq!(links.len(), 32);
+        let prep = <Ed25519Air as BaseAir<Val>>::preprocessed_trace(&private).unwrap();
+        let mut received = vec![];
+        for row in 0..256 {
+            let main = &trace.values[row * trace.width..(row + 1) * trace.width];
+            let fixed = &prep.values[row * prep.width..(row + 1) * prep.width];
+            for link in &links {
+                let count = eval(&link.multiplicities_exprs[0], main, fixed);
+                if count != Val::ZERO {
+                    assert_eq!(count, Val::ONE);
+                    let index =
+                        eval(&link.element_exprs[0][0], main, fixed).as_canonical_u32() as usize;
+                    let byte =
+                        eval(&link.element_exprs[0][1], main, fixed).as_canonical_u32() as u8;
+                    assert_eq!(row, 8 * index + 7);
+                    received.push((index, byte));
+                }
+            }
+        }
+        assert_eq!(
+            received,
+            scalar.iter().copied().enumerate().collect::<Vec<_>>()
+        );
     }
 }
