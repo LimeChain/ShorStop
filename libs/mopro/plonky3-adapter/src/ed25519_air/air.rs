@@ -1033,10 +1033,11 @@ fn evaluate_linear_modular_chain<AB: AirBuilder>(builder: &mut AB, local: &Ed255
 //
 // Every committed witness whose values must lie in `[0, LIMB_BASE)` (or in
 // the offset-shifted carry range `[0, 2^MUL_CARRY_RANGE_BITS)` for carry
-// cells) sends each cell as its own single-tuple LogUp Lookup to the
+// cells) sends raw and scaled byte limbs, or raw carries, as separate
+// single-tuple LogUp Lookups to the
 // global `u16_range` bus. The receiving side is
 // [`crate::range_check_u16_air::air::RangeCheckU16Air`]. One `Lookup` per
-// cell (k = 1 tuple per `Lookup`) per the degree-3 ceiling decision in
+// event (k = 1 tuple per `Lookup`) per the degree-3 ceiling decision in
 // [`Ed25519Air::max_constraint_degree`].
 
 /// $(X, Y, Z, T)$ — extended-Edwards accumulator coordinates per row.
@@ -1046,6 +1047,9 @@ const NUM_ACCUMULATOR_COORDINATES: usize = 4;
 /// field elements committed to feed the mul constraints with non-negative
 /// inputs.
 const NUM_PRE_MUL_REDUCED_OPERANDS: usize = 2;
+
+/// Boolean-selected preprocessed point operands used by A, B, and C.
+const NUM_MUXED_TABLE_OPERANDS: usize = 3;
 
 /// $A, B, C, D, E, F, G, H$ — the eight HWCD mixed-add intermediates.
 const NUM_HWCD_INTERMEDIATES: usize = 8;
@@ -1090,6 +1094,7 @@ pub const SCALAR_PACKED_OFFSET: usize = 2 * NUM_LIMBS;
 /// Total cells sent per row whose limbs must fit in `[0, LIMB_BASE)`.
 const TOTAL_LIMB_RANGE_SENDS_PER_ROW: usize = (NUM_ACCUMULATOR_COORDINATES
     + NUM_PRE_MUL_REDUCED_OPERANDS
+    + NUM_MUXED_TABLE_OPERANDS
     + NUM_HWCD_INTERMEDIATES
     + NUM_NONNATIVE_MULS)
     * NUM_LIMBS;
@@ -1105,7 +1110,7 @@ const TOTAL_LINEAR_CARRY_SENDS_PER_ROW: usize = NUM_LINEAR_MOD_OPS * NUM_LINEAR_
 /// Sum of all range-check sends per row. Public so tests / downstream
 /// code that builds the receive-side range-check trace can size their
 /// event vectors precisely.
-pub const TOTAL_RANGE_CHECK_SENDS_PER_ROW: usize = TOTAL_LIMB_RANGE_SENDS_PER_ROW
+pub const TOTAL_RANGE_CHECK_SENDS_PER_ROW: usize = 2 * TOTAL_LIMB_RANGE_SENDS_PER_ROW
     + TOTAL_MUL_CARRY_SENDS_PER_ROW
     + TOTAL_LINEAR_CARRY_SENDS_PER_ROW;
 
@@ -1142,7 +1147,7 @@ impl<F: Field> LookupAir<F> for Ed25519Air {
 
         let one_multiplicity = SymbolicExpression::from(F::ONE);
         let mut lookups: Vec<Lookup<F>> =
-            Vec::with_capacity(TOTAL_RANGE_CHECK_SENDS_PER_ROW + NUM_PUBLIC_VALUES);
+            Vec::with_capacity(TOTAL_RANGE_CHECK_SENDS_PER_ROW + 2 * NUM_PUBLIC_VALUES);
 
         // Each helper closure pushes one (or many) range-check Lookup(s)
         // to the bus. We send each cell as its own single-tuple Lookup
@@ -1159,6 +1164,16 @@ impl<F: Field> LookupAir<F> for Ed25519Air {
             ));
         };
 
+        // A raw u16 lookup bounds x before scaling, so 256*x cannot wrap in
+        // BabyBear: 256*65535 < 2013265921. The second u16 lookup then
+        // forces x <= 255. Carries deliberately retain only the raw lookup.
+        let send_byte_cell = |lookups: &mut Vec<Lookup<F>>,
+                              air_self: &mut Self,
+                              cell_expr: SymbolicExpression<F>| {
+            send_one_cell(lookups, air_self, cell_expr.clone());
+            send_one_cell(lookups, air_self, cell_expr * F::from_u64(LIMB_BASE));
+        };
+
         // ---------- Accumulator coordinate limbs (always in [0, LIMB_BASE)) ----------
         for limb_index in 0..NUM_LIMBS {
             for coordinate_limbs in [
@@ -1167,19 +1182,30 @@ impl<F: Field> LookupAir<F> for Ed25519Air {
                 &main_local.accumulator_z,
                 &main_local.accumulator_t,
             ] {
-                send_one_cell(&mut lookups, self, coordinate_limbs[limb_index].into());
+                send_byte_cell(&mut lookups, self, coordinate_limbs[limb_index].into());
+            }
+        }
+
+        // ---------- Selected table operands (byte limbs, also bound by the mux) ----------
+        for limb_index in 0..NUM_LIMBS {
+            for operand_limbs in [
+                &main_local.muxed_table_y_minus_x,
+                &main_local.muxed_table_y_plus_x,
+                &main_local.muxed_table_two_d_xy,
+            ] {
+                send_byte_cell(&mut lookups, self, operand_limbs[limb_index].into());
             }
         }
 
         // ---------- HWCD intermediate-result limbs (in [0, LIMB_BASE)) ----------
         // Pre-mul reduced sub-operands.
         for limb_index in 0..NUM_LIMBS {
-            send_one_cell(
+            send_byte_cell(
                 &mut lookups,
                 self,
                 main_local.y_minus_x_reduced[limb_index].into(),
             );
-            send_one_cell(
+            send_byte_cell(
                 &mut lookups,
                 self,
                 main_local.y_plus_x_reduced[limb_index].into(),
@@ -1197,7 +1223,7 @@ impl<F: Field> LookupAir<F> for Ed25519Air {
                 &main_local.hwcd_g,
                 &main_local.hwcd_h,
             ] {
-                send_one_cell(&mut lookups, self, hwcd_limbs[limb_index].into());
+                send_byte_cell(&mut lookups, self, hwcd_limbs[limb_index].into());
             }
         }
 
@@ -1212,7 +1238,7 @@ impl<F: Field> LookupAir<F> for Ed25519Air {
                 &main_local.mul_zprime_quotient,
                 &main_local.mul_tprime_quotient,
             ] {
-                send_one_cell(&mut lookups, self, quotient_limbs[limb_index].into());
+                send_byte_cell(&mut lookups, self, quotient_limbs[limb_index].into());
             }
         }
 
@@ -1266,11 +1292,11 @@ impl<F: Field> LookupAir<F> for Ed25519Air {
         // (`src/gadgets/`), and halo2-ecc-bigint (`carry_mod.rs`) all
         // range-check every participant for this reason.
         //
-        // We send each of the 64 public-value cells (32 for `x_A`, 32
-        // for `y_A`) to the `u16_range` bus exactly once per proof,
+        // We send raw and scaled forms of all 96 public bytes (x_A, y_A,
+        // and scalar_packed) to the `u16_range` bus once per proof,
         // gated by the preprocessed indicator
         // `is_public_value_send_row` (= 1 only at row `LAST_ROW_INDEX`,
-        // 0 elsewhere). The receive side counts these 64 events into
+        // 0 elsewhere). The receive side counts these 192 events into
         // its multiplicity column; the multiset-equality of the LogUp
         // bus pins each public-value cell to a value in
         // `[0, LIMB_BASE)`.
@@ -1279,21 +1305,26 @@ impl<F: Field> LookupAir<F> for Ed25519Air {
         for public_value_index in 0..NUM_PUBLIC_VALUES {
             let public_value_cell: SymbolicExpression<F> =
                 public_value_vars[public_value_index].into();
-            let lookup_inputs = [(
-                vec![public_value_cell],
-                public_value_send_gate.clone(),
-                Direction::Send,
-            )];
-            lookups.push(LookupAir::register_lookup(
-                self,
-                Kind::Global(U16_RANGE_BUS_NAME.to_string()),
-                &lookup_inputs,
-            ));
+            for byte_expr in [
+                public_value_cell.clone(),
+                public_value_cell * F::from_u64(LIMB_BASE),
+            ] {
+                let lookup_inputs = [(
+                    vec![byte_expr],
+                    public_value_send_gate.clone(),
+                    Direction::Send,
+                )];
+                lookups.push(LookupAir::register_lookup(
+                    self,
+                    Kind::Global(U16_RANGE_BUS_NAME.to_string()),
+                    &lookup_inputs,
+                ));
+            }
         }
 
         debug_assert_eq!(
             lookups.len(),
-            TOTAL_RANGE_CHECK_SENDS_PER_ROW + NUM_PUBLIC_VALUES,
+            TOTAL_RANGE_CHECK_SENDS_PER_ROW + 2 * NUM_PUBLIC_VALUES,
             "lookup count must match per-row sends + once-per-proof public-value sends"
         );
         lookups
