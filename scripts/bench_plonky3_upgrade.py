@@ -144,8 +144,9 @@ def cleanup_group(process):
 def run_attempt(binary, cwd, test, env, prefix):
     stdout_path = prefix.with_suffix(".stdout.log")
     stderr_path = prefix.with_suffix(".stderr.log")
-    command = ["/usr/bin/time", "-l", str(binary), "--ignored", "--exact",
-               "--nocapture", "--test-threads=1", "upgrade_bench::" + test]
+    exact_test = test if "::" in test else "upgrade_bench::" + test
+    command = ["/usr/bin/time", "-l", str(binary), "--include-ignored", "--exact",
+               "--nocapture", "--test-threads=1", exact_test]
     record = {"command": command, "stdout_log": str(stdout_path),
               "stderr_log": str(stderr_path), "timeout_seconds": TIMEOUT,
               "rss_limit_bytes": RSS_LIMIT, "physical_footprint_limit_bytes": RSS_LIMIT
