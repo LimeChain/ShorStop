@@ -155,15 +155,14 @@ fn ed25519_split_prove_1() {
         &config,
         &mut inputs.airs,
         &[ED25519_EXT_TRACE_LOG_HEIGHT, RANGE_CHECK_EXT_TABLE_LOG_HEIGHT],
-    );
+    ).expect("valid STARK proving inputs");
     let traces = [&inputs.ed25519_trace, &inputs.range_check_trace];
     let public_values_per_instance =
         [inputs.ed25519_public_values.clone(), Vec::<Val>::new()];
 
-    let common = &prover_data.common;
     let instances =
-        StarkInstance::new_multiple(&inputs.airs, &traces, &public_values_per_instance, common);
-    let proof = prove_batch(&config, &instances, &prover_data);
+        StarkInstance::new_multiple(&inputs.airs, &traces, &public_values_per_instance);
+    let proof = prove_batch(&config, &instances, &prover_data).expect("valid STARK proving inputs");
 
     let proof_bytes =
         postcard::to_allocvec(&proof).expect("postcard serialize BatchProof");
@@ -212,7 +211,7 @@ fn ed25519_split_verify_1() {
         &config,
         &mut airs,
         &[ED25519_EXT_TRACE_LOG_HEIGHT, RANGE_CHECK_EXT_TABLE_LOG_HEIGHT],
-    );
+    ).expect("valid STARK proving inputs");
     // Override the preprocessed commitment with the prover's: with
     // hiding MMCS the in-process recommit produces a different (salted)
     // root, so the verifier loads the prover's root from the artifact.

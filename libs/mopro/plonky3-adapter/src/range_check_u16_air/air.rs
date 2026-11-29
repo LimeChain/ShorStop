@@ -8,8 +8,8 @@
 use p3_air::symbolic::{AirLayout, SymbolicAirBuilder};
 use p3_air::{Air, AirBuilder, BaseAir, SymbolicExpression, WindowAccess};
 use p3_field::{Field, PrimeCharacteristicRing};
-use p3_lookup::lookup_traits::{Direction, Kind, Lookup};
-use p3_lookup::LookupAir;
+use crate::lookup_compat::{Direction, Kind, Lookup};
+use crate::lookup_compat::LookupAir;
 use p3_matrix::dense::RowMajorMatrix;
 
 use crate::range_check_u16_air::columns::{
@@ -37,6 +37,10 @@ impl<F: PrimeCharacteristicRing + Clone + Send + Sync> BaseAir<F> for RangeCheck
         // No `eval` constraints; LogUp constraints (handled separately by
         // the gadget) are degree ≤ 3 for our usage. Cap at 3.
         Some(3)
+    }
+
+    fn preprocessed_width(&self) -> usize {
+        NUM_RANGE_CHECK_U16_PREPROCESSED_COLS
     }
 
     fn preprocessed_trace(&self) -> Option<RowMajorMatrix<F>> {

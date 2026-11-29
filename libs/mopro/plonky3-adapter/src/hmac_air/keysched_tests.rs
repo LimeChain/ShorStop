@@ -27,11 +27,11 @@
 
 use core::borrow::Borrow;
 
-use p3_air::{Air, AirBuilder, BaseAir};
+use p3_air::{Air, BaseAir};
 use p3_batch_stark::{prove_batch, verify_batch, ProverData, StarkInstance};
 use p3_field::{Field, PrimeCharacteristicRing, PrimeField32};
-use p3_lookup::lookup_traits::Lookup;
-use p3_lookup::LookupAir;
+use crate::lookup_compat::Lookup;
+use crate::lookup_compat::LookupAir;
 use p3_matrix::dense::RowMajorMatrix;
 
 use crate::hmac_air::constants::{IPAD_BYTE, OPAD_BYTE};
@@ -75,6 +75,15 @@ impl<F: PrimeCharacteristicRing + Clone + Send + Sync> BaseAir<F> for KeyschedBa
         }
     }
 
+    fn preprocessed_width(&self) -> usize {
+        match self {
+            Self::Sha512(inner) => <Sha512Air as BaseAir<F>>::preprocessed_width(inner),
+            Self::HmacKeysched(inner) => {
+                <HmacKeyschedAir as BaseAir<F>>::preprocessed_width(inner)
+            }
+        }
+    }
+
     fn preprocessed_trace(&self) -> Option<RowMajorMatrix<F>> {
         match self {
             Self::Sha512(inner) => <Sha512Air as BaseAir<F>>::preprocessed_trace(inner),
@@ -105,11 +114,12 @@ impl<F: PrimeCharacteristicRing + Clone + Send + Sync> BaseAir<F> for KeyschedBa
     }
 }
 
-impl<AB: AirBuilder> Air<AB> for KeyschedBatchedAir
+impl<AB: p3_lookup::InteractionBuilder> Air<AB> for KeyschedBatchedAir
 where
-    AB::F: Clone + Send + Sync,
+    AB::F: Field + Clone + Send + Sync,
 {
     fn eval(&self, builder: &mut AB) {
+        crate::lookup_compat::eval_lookups(self, builder);
         match self {
             Self::Sha512(inner) => <Sha512Air as Air<AB>>::eval(inner, builder),
             Self::HmacKeysched(inner) => <HmacKeyschedAir as Air<AB>>::eval(inner, builder),
@@ -218,14 +228,14 @@ fn hmac_keysched_paired_with_sha512_passes_batched_verify() {
         &config,
         &mut airs,
         &[SHA512_EXT_LOG_HEIGHT, KEYSCHED_EXT_LOG_HEIGHT],
-    );
+    ).expect("valid STARK proving inputs");
     let traces = [&sha_trace, &keysched_witness.trace];
     let public_values_per_instance = [Vec::<Val>::new(), pv_vector.clone()];
 
     let common = &prover_data.common;
     let instances =
-        StarkInstance::new_multiple(&airs, &traces, &public_values_per_instance, common);
-    let proof = prove_batch(&config, &instances, &prover_data);
+        StarkInstance::new_multiple(&airs, &traces, &public_values_per_instance);
+    let proof = prove_batch(&config, &instances, &prover_data).expect("valid STARK proving inputs");
 
     let public_values_for_verify = vec![Vec::<Val>::new(), pv_vector];
     verify_batch(&config, &airs, &proof, &public_values_for_verify, common)

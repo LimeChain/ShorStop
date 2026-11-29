@@ -4,10 +4,10 @@
 //! `prove_batch` requires a homogeneous AIR slice; this enum delegates
 //! every `BaseAir`, `Air`, and `LookupAir` method to the active variant.
 
-use p3_air::{Air, AirBuilder, BaseAir};
+use p3_air::{Air, BaseAir};
 use p3_field::{Field, PrimeCharacteristicRing};
-use p3_lookup::lookup_traits::Lookup;
-use p3_lookup::LookupAir;
+use crate::lookup_compat::Lookup;
+use crate::lookup_compat::LookupAir;
 use p3_matrix::dense::RowMajorMatrix;
 
 use crate::ed25519_air::air::Ed25519Air;
@@ -33,6 +33,15 @@ impl<F: PrimeCharacteristicRing + Clone + Send + Sync> BaseAir<F> for BatchedAir
             Self::Ed25519(inner) => <Ed25519Air as BaseAir<F>>::max_constraint_degree(inner),
             Self::RangeCheckU16(inner) => {
                 <RangeCheckU16Air as BaseAir<F>>::max_constraint_degree(inner)
+            }
+        }
+    }
+
+    fn preprocessed_width(&self) -> usize {
+        match self {
+            Self::Ed25519(inner) => <Ed25519Air as BaseAir<F>>::preprocessed_width(inner),
+            Self::RangeCheckU16(inner) => {
+                <RangeCheckU16Air as BaseAir<F>>::preprocessed_width(inner)
             }
         }
     }
@@ -67,11 +76,12 @@ impl<F: PrimeCharacteristicRing + Clone + Send + Sync> BaseAir<F> for BatchedAir
     }
 }
 
-impl<AB: AirBuilder> Air<AB> for BatchedAir
+impl<AB: p3_lookup::InteractionBuilder> Air<AB> for BatchedAir
 where
-    AB::F: Clone + Send + Sync,
+    AB::F: Field + Clone + Send + Sync,
 {
     fn eval(&self, builder: &mut AB) {
+        crate::lookup_compat::eval_lookups(self, builder);
         match self {
             Self::Ed25519(inner) => <Ed25519Air as Air<AB>>::eval(inner, builder),
             Self::RangeCheckU16(inner) => <RangeCheckU16Air as Air<AB>>::eval(inner, builder),

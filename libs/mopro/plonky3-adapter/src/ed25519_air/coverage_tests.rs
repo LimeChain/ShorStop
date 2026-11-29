@@ -83,14 +83,14 @@ fn prove_and_verify_verdict(mut inputs: BatchedInputs) -> Result<(), String> {
         &config,
         &mut inputs.airs,
         &[ED25519_EXT_TRACE_LOG_HEIGHT, RANGE_CHECK_EXT_TABLE_LOG_HEIGHT],
-    );
+    ).expect("valid STARK proving inputs");
     let traces = [&inputs.ed25519_trace, &inputs.range_check_trace];
     let public_values_per_instance =
         [inputs.ed25519_public_values.clone(), Vec::<Val>::new()];
 
     let common = &prover_data.common;
     let instances =
-        StarkInstance::new_multiple(&inputs.airs, &traces, &public_values_per_instance, common);
+        StarkInstance::new_multiple(&inputs.airs, &traces, &public_values_per_instance);
 
     let previous_panic_hook = std::panic::take_hook();
     std::panic::set_hook(Box::new(|_| {}));
@@ -101,7 +101,8 @@ fn prove_and_verify_verdict(mut inputs: BatchedInputs) -> Result<(), String> {
 
     match prove_result {
         Err(_panic_payload) => Err("prove_batch panicked (debug check)".to_string()),
-        Ok(proof) => {
+        Ok(Err(err)) => Err(format!("prove_batch rejected: {err:?}")),
+        Ok(Ok(proof)) => {
             let public_values = vec![inputs.ed25519_public_values, Vec::<Val>::new()];
             match verify_batch(&config, &inputs.airs, &proof, &public_values, common) {
                 Ok(()) => Ok(()),

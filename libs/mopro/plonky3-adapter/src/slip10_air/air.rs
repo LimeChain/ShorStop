@@ -25,8 +25,8 @@ use core::borrow::Borrow;
 use p3_air::symbolic::{AirLayout, SymbolicAirBuilder};
 use p3_air::{Air, AirBuilder, BaseAir, SymbolicExpression, WindowAccess};
 use p3_field::{Field, PrimeCharacteristicRing};
-use p3_lookup::lookup_traits::{Direction, Kind, Lookup};
-use p3_lookup::LookupAir;
+use crate::lookup_compat::{Direction, Kind, Lookup};
+use crate::lookup_compat::LookupAir;
 use p3_matrix::dense::RowMajorMatrix;
 
 use crate::hmac_air::slip10_hmac::{NUM_PRIV_BITS, SLIP10_PRIV_OUTPUTS_BUS_NAME};
@@ -71,6 +71,10 @@ impl<F: PrimeCharacteristicRing + Clone + Send + Sync> BaseAir<F> for Slip10Air 
         // is deg 2. Cap 3 with headroom.
         Some(3)
     }
+    fn preprocessed_width(&self) -> usize {
+        NUM_SLIP10_AIR_PREPROCESSED_COLS
+    }
+
     fn preprocessed_trace(&self) -> Option<RowMajorMatrix<F>> {
         let mut values = vec![F::ZERO; SLIP10_AIR_TRACE_HEIGHT * NUM_SLIP10_AIR_PREPROCESSED_COLS];
         // Row 0: is_extract_row = 1. Row 1: padding (= 0).

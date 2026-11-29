@@ -25,6 +25,12 @@ pub mod slip10_air;
 #[cfg(test)]
 mod bench_split;
 
+#[cfg(test)]
+#[path = "../../../../scripts/plonky3_upgrade_bench.rs"]
+mod upgrade_bench;
+
+mod lookup_compat;
+
 use core::borrow::Borrow;
 
 use p3_air::{Air, AirBuilder, BaseAir, WindowAccess};
@@ -231,6 +237,7 @@ fn make_config() -> Cfg {
         max_log_arity: 1,
         num_queries: 78,
         commit_proof_of_work_bits: 0,
+        batch_proof_of_work_bits: 0,
         query_proof_of_work_bits: 24,
         mmcs: challenge_mmcs,
     };
@@ -252,6 +259,8 @@ struct EncodedProof {
 pub enum Plonky3Error {
     #[error("num_steps must be a power of two and >= 4")]
     BadStepCount,
+    #[error("prove error: {0}")]
+    Prove(String),
     #[error("encode error: {0}")]
     Encode(String),
     #[error("decode error: {0}")]
@@ -274,7 +283,7 @@ pub fn prove_fibonacci(num_steps: u32) -> Result<Vec<u8>, Plonky3Error> {
     let pis = vec![Val::ZERO, Val::ONE, final_right];
 
     let config = make_config();
-    let proof = prove(&config, &FibonacciAir, trace, &pis);
+    let proof = prove(&config, &FibonacciAir, trace, &pis).map_err(|e| Plonky3Error::Prove(format!("{e:?}")))?;
 
     let proof_bytes =
         postcard::to_allocvec(&proof).map_err(|e| Plonky3Error::Encode(e.to_string()))?;
@@ -306,7 +315,7 @@ pub fn prove_keccak_perms(num_perms: u32) -> Result<Vec<u8>, Plonky3Error> {
     let trace = generate_trace_rows::<Val>(inputs, 1);
 
     let config = make_config();
-    let proof = prove(&config, &KeccakAir {}, trace, &[]);
+    let proof = prove(&config, &KeccakAir {}, trace, &[]).map_err(|e| Plonky3Error::Prove(format!("{e:?}")))?;
     postcard::to_allocvec(&proof).map_err(|e| Plonky3Error::Encode(e.to_string()))
 }
 
@@ -336,7 +345,7 @@ pub fn prove_sha512_compressions(num_compressions: u32) -> Result<Vec<u8>, Plonk
     let trace = sha512_air::generation::generate_trace::<Val>(&inputs);
 
     let config = make_config();
-    let proof = prove(&config, &sha512_air::air::Sha512Air::default(), trace, &[]);
+    let proof = prove(&config, &sha512_air::air::Sha512Air::default(), trace, &[]).map_err(|e| Plonky3Error::Prove(format!("{e:?}")))?;
     postcard::to_allocvec(&proof).map_err(|e| Plonky3Error::Encode(e.to_string()))
 }
 
@@ -348,7 +357,7 @@ pub fn prove_sha512_compressions(num_compressions: u32) -> Result<Vec<u8>, Plonk
 fn prove_sha512_one_fixed(input: ([u64; 8], [u64; 16])) -> Result<Vec<u8>, Plonky3Error> {
     let trace = sha512_air::generation::generate_trace::<Val>(&[input]);
     let config = make_config();
-    let proof = prove(&config, &sha512_air::air::Sha512Air::default(), trace, &[]);
+    let proof = prove(&config, &sha512_air::air::Sha512Air::default(), trace, &[]).map_err(|e| Plonky3Error::Prove(format!("{e:?}")))?;
     postcard::to_allocvec(&proof).map_err(|e| Plonky3Error::Encode(e.to_string()))
 }
 
