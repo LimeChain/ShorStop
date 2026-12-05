@@ -65,7 +65,14 @@ Bitcoin and Ethereum are in scope for the off-chain benchmarks but not for the o
 
 ## The investigation across four backends
 
-All benchmarks were measured on a 16 GB Apple M2 Pro. Each cell is a single proof execution under `/usr/bin/time -l` in a fresh process. Single-threaded numbers approximate flagship-smartphone performance for short workloads, since both ARM platforms share NEON optimisations and neither thermal-throttles within tens of seconds.
+Current adapter contracts and tests are described in [Chain adapters](docs/chain-adapters.md).
+The newer experiment records cover [the corrected Plonky3 version comparison](docs/plonky3-corrected-comparison.md), [the Binius upgrade](docs/binius-upgrade-comparison.md), [Plonky3 circuit experiments](docs/plonky3-circuit-experiments.md), and [why some recovery proofs omit PBKDF2](docs/recovery-proof-scope.md).
+The tables below are historical and include earlier derivation and proving profiles.
+Use the corrected comparison for measurements of the fixed Solana computation.
+
+The historical benchmarks in this section were measured on a 16 GB Apple M2 Pro.
+Each cell is a single proof execution under `/usr/bin/time -l` in a fresh process.
+Single-threaded numbers approximate flagship-smartphone performance for short workloads, since both ARM platforms share NEON optimisations and neither thermal-throttles within tens of seconds.
 
 ### Binius
 
@@ -106,7 +113,11 @@ The available optimisation levers are `LOG_INV_RATE` (held at 1, the fastest FRI
 
 ### Plonky3
 
-Plonky3 was the engine the project invested most heavily in, because it was the only candidate that completed the full BIP-39 to Solana pipeline end to end on the target hardware. The adapter pins `p3-* = 0.5.2` and runs over the BabyBear field. Each cell below is one complete pipeline (mnemonic, PBKDF2 with 2048 iterations, SLIP-0010 down to `m/44'/501'/0'/0'`, Ed25519 scalar multiplication, Solana base58 address) measured in a fresh subprocess. The verifier runs in a separate process loading only the persisted proof, so its measured RSS is not polluted by the prover's heap.
+Plonky3 was the engine the project invested most heavily in.
+The historical build below pinned `p3-* = 0.5.2` and ran over the BabyBear field; the current adapter pins exact version `0.8.0`.
+These historical pipeline measurements predate the corrected address derivation and encoding.
+Each cell covers mnemonic derivation, PBKDF2 with 2048 iterations, SLIP-0010, Ed25519 multiplication, and address encoding in a fresh subprocess.
+The verifier runs in a separate process loading only the persisted proof, so its measured RSS is not polluted by the prover's heap.
 
 Three orthogonal toggles steer the measurement:
 

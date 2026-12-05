@@ -1,0 +1,160 @@
+--- a/libs/mopro/plonky3-adapter/src/bip39_to_solana.rs
++++ b/libs/mopro/plonky3-adapter/src/bip39_to_solana.rs
+@@ -111,7 +111,8 @@
+ }
+ 
+ const ARTIFACT_MAGIC: [u8; 8] = *b"SHORSTOP";
+-const ARTIFACT_VERSION: u32 = 2;
++// Experiment profile: p3-0.8-sha-current-only-v1; incompatible with baseline and variant A.
++const ARTIFACT_VERSION: u32 = 4;
+ const PROOF_ENGINE_VERSION: u32 = 800;
+ 
+ /// Versioned public statement and opaque native proof.
+@@ -157,6 +158,19 @@
+             Self::Ed25519(x) => <Ed25519Air as BaseAir<F>>::width(x),
+             Self::RangeCheckU16(x) => <RangeCheckU16Air as BaseAir<F>>::width(x),
+             Self::Bip39ToSolana(x) => <Bip39ToSolanaAir as BaseAir<F>>::width(x),
++        }
++    }
++    fn main_next_row_columns(&self) -> Vec<usize> {
++        match self {
++            Self::Sha512(x) => <Sha512Air as BaseAir<F>>::main_next_row_columns(x),
++            Self::HmacKeysched(x) => <HmacKeyschedAir as BaseAir<F>>::main_next_row_columns(x),
++            Self::Pbkdf2Hmac(x) => <Pbkdf2HmacAir as BaseAir<F>>::main_next_row_columns(x),
++            Self::Pbkdf2(x) => <Pbkdf2Air as BaseAir<F>>::main_next_row_columns(x),
++            Self::Slip10Hmac(x) => <Slip10HmacAir as BaseAir<F>>::main_next_row_columns(x),
++            Self::Slip10(x) => <Slip10Air as BaseAir<F>>::main_next_row_columns(x),
++            Self::Ed25519(x) => <Ed25519Air as BaseAir<F>>::main_next_row_columns(x),
++            Self::RangeCheckU16(x) => <RangeCheckU16Air as BaseAir<F>>::main_next_row_columns(x),
++            Self::Bip39ToSolana(x) => <Bip39ToSolanaAir as BaseAir<F>>::main_next_row_columns(x),
+         }
+     }
+     fn max_constraint_degree(&self) -> Option<usize> {
+@@ -1367,6 +1381,18 @@
+     }
+ 
+     #[test]
++    fn experiment_profile_rejects_other_artifacts_before_native_decoding() {
++        for version in [2, 3] {
++            let mut artifact = empty_artifact();
++            artifact.artifact_version = version;
++            artifact.proof_bytes = vec![255];
++            let bytes = postcard::to_allocvec(&artifact).unwrap();
++            let error = verify_with_iterations(&bytes, 1).unwrap_err().to_string();
++            assert!(error.contains("header"), "{error}");
++        }
++    }
++
++    #[test]
+     fn headers_and_inputs_reject_invalid_metadata_before_setup() {
+         for c in [0, 2049, usize::MAX] {
+             assert!(prove_with_iterations(b"x", &[0; 32], &[0; 32], 0, 0, c).is_err());
+@@ -1399,6 +1425,26 @@
+             rejection.contains("header"),
+             "production must reject reduced metadata before proof decoding: {rejection}"
+         );
++    }
++
++    #[test]
++    fn chain_preserves_main_next_row_declarations() {
++        for air in private_chain_airs(2048) {
++            let declared = <ChainAir as BaseAir<Val>>::main_next_row_columns(&air);
++            let expected = match &air {
++                ChainAir::Sha512(_) => Vec::new(),
++                ChainAir::HmacKeysched(x) => <HmacKeyschedAir as BaseAir<Val>>::main_next_row_columns(x),
++                ChainAir::Pbkdf2Hmac(x) => <Pbkdf2HmacAir as BaseAir<Val>>::main_next_row_columns(x),
++                ChainAir::Pbkdf2(x) => <Pbkdf2Air as BaseAir<Val>>::main_next_row_columns(x),
++                ChainAir::Slip10Hmac(x) => <Slip10HmacAir as BaseAir<Val>>::main_next_row_columns(x),
++                ChainAir::Slip10(x) => <Slip10Air as BaseAir<Val>>::main_next_row_columns(x),
++                ChainAir::Ed25519(x) => <Ed25519Air as BaseAir<Val>>::main_next_row_columns(x),
++                ChainAir::RangeCheckU16(x) => <RangeCheckU16Air as BaseAir<Val>>::main_next_row_columns(x),
++                ChainAir::Bip39ToSolana(x) => <Bip39ToSolanaAir as BaseAir<Val>>::main_next_row_columns(x),
++            };
++            assert_eq!(declared, expected);
++        }
++        assert_eq!(<Sha512Air as BaseAir<Val>>::main_next_row_columns(&Sha512Air::new(21)), Vec::<usize>::new());
+     }
+ 
+     #[test]
+--- a/libs/mopro/plonky3-adapter/src/hmac_air/bus_smoke_tests.rs
++++ b/libs/mopro/plonky3-adapter/src/hmac_air/bus_smoke_tests.rs
+@@ -177,6 +177,15 @@
+             Self::Sha512(inner) => <Sha512Air as BaseAir<F>>::width(inner),
+             Self::MirrorConsumer(inner) => {
+                 <Sha512MirrorConsumerAir as BaseAir<F>>::width(inner)
++            }
++        }
++    }
++
++    fn main_next_row_columns(&self) -> Vec<usize> {
++        match self {
++            Self::Sha512(inner) => <Sha512Air as BaseAir<F>>::main_next_row_columns(inner),
++            Self::MirrorConsumer(inner) => {
++                <Sha512MirrorConsumerAir as BaseAir<F>>::main_next_row_columns(inner)
+             }
+         }
+     }
+--- a/libs/mopro/plonky3-adapter/src/hmac_air/keysched_tests.rs
++++ b/libs/mopro/plonky3-adapter/src/hmac_air/keysched_tests.rs
+@@ -66,6 +66,13 @@
+         }
+     }
+ 
++    fn main_next_row_columns(&self) -> Vec<usize> {
++        match self {
++            Self::Sha512(inner) => <Sha512Air as BaseAir<F>>::main_next_row_columns(inner),
++            Self::HmacKeysched(inner) => <HmacKeyschedAir as BaseAir<F>>::main_next_row_columns(inner),
++        }
++    }
++
+     fn max_constraint_degree(&self) -> Option<usize> {
+         match self {
+             Self::Sha512(inner) => <Sha512Air as BaseAir<F>>::max_constraint_degree(inner),
+--- a/libs/mopro/plonky3-adapter/src/pbkdf2_air/tests.rs
++++ b/libs/mopro/plonky3-adapter/src/pbkdf2_air/tests.rs
+@@ -52,6 +52,14 @@
+             Self::Pbkdf2(inner) => <Pbkdf2Air as BaseAir<F>>::width(inner),
+         }
+     }
++    fn main_next_row_columns(&self) -> Vec<usize> {
++        match self {
++            Self::Sha512(inner) => <Sha512Air as BaseAir<F>>::main_next_row_columns(inner),
++            Self::HmacKeysched(inner) => <HmacKeyschedAir as BaseAir<F>>::main_next_row_columns(inner),
++            Self::Pbkdf2Hmac(inner) => <Pbkdf2HmacAir as BaseAir<F>>::main_next_row_columns(inner),
++            Self::Pbkdf2(inner) => <Pbkdf2Air as BaseAir<F>>::main_next_row_columns(inner),
++        }
++    }
+     fn max_constraint_degree(&self) -> Option<usize> {
+         match self {
+             Self::Sha512(inner) => <Sha512Air as BaseAir<F>>::max_constraint_degree(inner),
+--- a/libs/mopro/plonky3-adapter/src/sha512_air/air.rs
++++ b/libs/mopro/plonky3-adapter/src/sha512_air/air.rs
+@@ -66,6 +66,12 @@
+     fn width(&self) -> usize {
+         NUM_SHA512_COLS
+     }
++    // Compression constraints use only the current main row.
++    // Lookup permutation transitions remain managed by the batch prover.
++    fn main_next_row_columns(&self) -> Vec<usize> {
++        Vec::new()
++    }
++
+     fn max_constraint_degree(&self) -> Option<usize> {
+         Some(3)
+     }
+--- a/libs/mopro/plonky3-adapter/src/slip10_air/tests.rs
++++ b/libs/mopro/plonky3-adapter/src/slip10_air/tests.rs
+@@ -41,6 +41,13 @@
+             Self::Sha512(inner) => <Sha512Air as BaseAir<F>>::width(inner),
+             Self::Slip10Hmac(inner) => <Slip10HmacAir as BaseAir<F>>::width(inner),
+             Self::Slip10(inner) => <Slip10Air as BaseAir<F>>::width(inner),
++        }
++    }
++    fn main_next_row_columns(&self) -> Vec<usize> {
++        match self {
++            Self::Sha512(inner) => <Sha512Air as BaseAir<F>>::main_next_row_columns(inner),
++            Self::Slip10Hmac(inner) => <Slip10HmacAir as BaseAir<F>>::main_next_row_columns(inner),
++            Self::Slip10(inner) => <Slip10Air as BaseAir<F>>::main_next_row_columns(inner),
+         }
+     }
+     fn max_constraint_degree(&self) -> Option<usize> {
