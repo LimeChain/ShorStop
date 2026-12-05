@@ -1,0 +1,1741 @@
+--- a/libs/mopro/Cargo.lock
++++ b/libs/mopro/Cargo.lock
+@@ -172,7 +172,7 @@
+  "hex-literal 0.4.1",
+  "hmac",
+  "k256",
+- "num-bigint 0.4.6",
++ "num-bigint",
+  "pbkdf2",
+  "rand 0.9.4",
+  "sha2 0.10.9",
+@@ -188,7 +188,7 @@
+  "binius-core",
+  "binius-frontend",
+  "hex-literal 1.1.0",
+- "num-bigint 0.4.6",
++ "num-bigint",
+  "num-integer",
+  "rand 0.9.4",
+  "sha2 0.11.0",
+@@ -228,7 +228,7 @@
+  "binius-core",
+  "cranelift-entity",
+  "hex-literal 1.1.0",
+- "num-bigint 0.4.6",
++ "num-bigint",
+  "petgraph",
+  "rand 0.9.4",
+  "rustc-hash",
+@@ -249,7 +249,7 @@
+  "bytemuck",
+  "bytes",
+  "digest 0.11.2",
+- "itertools 0.14.0",
++ "itertools",
+  "sha2 0.11.0",
+  "thiserror 2.0.18",
+  "tracing",
+@@ -269,7 +269,7 @@
+  "bytes",
+  "digest 0.11.2",
+  "getset",
+- "itertools 0.14.0",
++ "itertools",
+  "thiserror 2.0.18",
+  "tracing",
+ ]
+@@ -291,7 +291,7 @@
+  "derive_more",
+  "digest 0.11.2",
+  "getset",
+- "itertools 0.14.0",
++ "itertools",
+  "rand 0.9.4",
+  "thiserror 2.0.18",
+  "tracing",
+@@ -320,7 +320,7 @@
+  "binius-transcript",
+  "binius-utils",
+  "either",
+- "itertools 0.14.0",
++ "itertools",
+  "thiserror 2.0.18",
+  "tracing",
+ ]
+@@ -334,7 +334,7 @@
+  "binius-utils",
+  "bytemuck",
+  "getset",
+- "itertools 0.14.0",
++ "itertools",
+  "rand 0.9.4",
+  "thiserror 2.0.18",
+  "tracing",
+@@ -365,7 +365,7 @@
+  "digest 0.11.2",
+  "either",
+  "getset",
+- "itertools 0.14.0",
++ "itertools",
+  "rand 0.9.4",
+  "thiserror 2.0.18",
+  "tracing",
+@@ -380,7 +380,7 @@
+  "binius-utils",
+  "bytemuck",
+  "getset",
+- "itertools 0.14.0",
++ "itertools",
+  "smallvec",
+ ]
+ 
+@@ -401,7 +401,7 @@
+  "binius-transcript",
+  "binius-utils",
+  "digest 0.11.2",
+- "itertools 0.14.0",
++ "itertools",
+  "rand 0.9.4",
+  "thiserror 2.0.18",
+  "tracing",
+@@ -450,7 +450,7 @@
+  "bytes",
+  "cfg-if",
+  "hybrid-array",
+- "itertools 0.14.0",
++ "itertools",
+  "rand 0.9.4",
+  "rayon",
+  "thiserror 2.0.18",
+@@ -476,7 +476,7 @@
+  "bytes",
+  "digest 0.11.2",
+  "getset",
+- "itertools 0.14.0",
++ "itertools",
+  "thiserror 2.0.18",
+  "tracing",
+ ]
+@@ -596,17 +596,6 @@
+ version = "1.0.4"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "9330f8b2ff13f34540b44e946ef35111825727b38d33286ef986142615121801"
+-
+-[[package]]
+-name = "chacha20"
+-version = "0.10.2"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "65c35e4b699c7e15ccbe7ee35c005e4fc0a278d22238a2857e6ce2dadeda1b06"
+-dependencies = [
+- "cfg-if",
+- "cpufeatures 0.3.0",
+- "rand_core 0.10.1",
+-]
+ 
+ [[package]]
+ name = "cobs"
+@@ -1254,9 +1243,9 @@
+ 
+ [[package]]
+ name = "hashbrown"
+-version = "0.17.2"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "735eaa21a6a5ffb2e84362faaeb90c05ba8e19797ca30428478cb6ea3a4921bc"
++version = "0.16.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "841d1cc9bed7f9236f321df977030373f4a4163ae1a7dbfe1a51a2c1a51d9100"
+ dependencies = [
+  "allocator-api2",
+  "equivalent",
+@@ -1264,6 +1253,12 @@
+ ]
+ 
+ [[package]]
++name = "hashbrown"
++version = "0.17.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "4f467dd6dccf739c208452f8014c75c18bb8301b050ad1cfb27153803edb0f51"
++
++[[package]]
+ name = "heapless"
+ version = "0.7.17"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+@@ -1344,7 +1339,7 @@
+ checksum = "d466e9454f08e4a911e14806c24e16fba1b4c121d1ea474396f396069cf949d9"
+ dependencies = [
+  "equivalent",
+- "hashbrown 0.17.2",
++ "hashbrown 0.17.0",
+  "serde",
+  "serde_core",
+ ]
+@@ -1354,15 +1349,6 @@
+ version = "0.14.0"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "2b192c782037fadd9cfa75548310488aabdbf3d2da73885b31bd0abd03351285"
+-dependencies = [
+- "either",
+-]
+-
+-[[package]]
+-name = "itertools"
+-version = "0.15.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "8b4baf93f58d4425749ca49a51c50ebab072c5df6994d08fed93541c331481dc"
+ dependencies = [
+  "either",
+ ]
+@@ -1431,12 +1417,6 @@
+ version = "0.2.186"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "68ab91017fe16c622486840e4c83c9a37afeff978bd239b5293d61ece587de66"
+-
+-[[package]]
+-name = "libm"
+-version = "0.2.16"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "b6d2cec3eae94f9f509c767b45932f1ada8350c4bdb85af2fcab4a3c14807981"
+ 
+ [[package]]
+ name = "lock_api"
+@@ -1559,16 +1539,6 @@
+ ]
+ 
+ [[package]]
+-name = "num-bigint"
+-version = "0.5.1"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "93e7820bc0a80a0238e650327316f929ba18d5be054b647490a3a6a339f3e7c0"
+-dependencies = [
+- "num-integer",
+- "num-traits",
+-]
+-
+-[[package]]
+ name = "num-integer"
+ version = "0.1.46"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+@@ -1630,23 +1600,22 @@
+ 
+ [[package]]
+ name = "p3-air"
+-version = "0.8.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "be7a317aa82ba3d758229db6dd1e2baa75f9aa6f1179d98b3b1e0c2c6b930d59"
++version = "0.5.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "9f2ec9cbfc642fc5173817287c3f8b789d07743b5f7e812d058b7a03e344f9ab"
+ dependencies = [
+  "p3-field",
+  "p3-matrix",
+- "serde",
+- "thiserror 2.0.18",
+  "tracing",
+ ]
+ 
+ [[package]]
+ name = "p3-baby-bear"
+-version = "0.8.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "923c206a5680448c97314ab1cd86064608988513535a5532e35e1da8258f4a0d"
+-dependencies = [
++version = "0.5.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "536fc2d7c0ab48ff916582277424f8973228ea05a99fb9af16f2b2502fd80ec9"
++dependencies = [
++ "p3-challenger",
+  "p3-field",
+  "p3-mds",
+  "p3-monty-31",
+@@ -1658,11 +1627,11 @@
+ 
+ [[package]]
+ name = "p3-batch-stark"
+-version = "0.8.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "3de9ea6d9df5aaa3bcd70a2deb1be64b88281f0908f7b5032079dc1b1b1ead02"
+-dependencies = [
+- "hashbrown 0.17.2",
++version = "0.5.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "3360f0bd705cf9eb0dbe152f7da2de4096ef8c13022c309f923344da516c1aa9"
++dependencies = [
++ "hashbrown 0.16.1",
+  "p3-air",
+  "p3-challenger",
+  "p3-commit",
+@@ -1673,63 +1642,61 @@
+  "p3-uni-stark",
+  "p3-util",
+  "serde",
+- "thiserror 2.0.18",
+  "tracing",
+ ]
+ 
+ [[package]]
+ name = "p3-challenger"
+-version = "0.8.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "92cccaed1c107ad279e76dfd10aa71cff1c1898eb282f406288ad556e65e5a8f"
++version = "0.5.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "4a0b490c745a7d2adeeafff06411814c8078c432740162332b3cd71be0158a76"
+ dependencies = [
+  "p3-field",
+- "p3-keccak",
+  "p3-maybe-rayon",
++ "p3-monty-31",
+  "p3-symmetric",
+  "p3-util",
+- "thiserror 2.0.18",
+  "tracing",
+ ]
+ 
+ [[package]]
+ name = "p3-commit"
+-version = "0.8.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "7e53fe56a74c49a5511a68d0953527b8efc7e68d729bf773be5d1f34998b81e7"
+-dependencies = [
+- "itertools 0.15.0",
++version = "0.5.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "916ae7989d5c3b49f887f5c55b2f9826bdbb81aaebf834503c4145d8b267c829"
++dependencies = [
++ "itertools",
++ "p3-challenger",
+  "p3-dft",
+  "p3-field",
+  "p3-matrix",
+  "p3-util",
+  "serde",
+- "thiserror 2.0.18",
+ ]
+ 
+ [[package]]
+ name = "p3-dft"
+-version = "0.8.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "03c2282e0a50da4b65c508fdcf4b12ce9db65aa0efa9b521a361b8565815d2b8"
+-dependencies = [
+- "itertools 0.15.0",
++version = "0.5.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "55301e91544440254977108b85c32c09d7ea05f2f0dd61092a2825339906a4a7"
++dependencies = [
++ "itertools",
+  "p3-field",
+  "p3-matrix",
+  "p3-maybe-rayon",
+  "p3-util",
+- "spin 0.12.3",
++ "spin 0.10.0",
+  "tracing",
+ ]
+ 
+ [[package]]
+ name = "p3-field"
+-version = "0.8.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "b7cc6ecaf9cd198bb7d3b07eedf0c1524ca8fff07cffe8928785e302f45156cf"
+-dependencies = [
+- "itertools 0.15.0",
+- "num-bigint 0.5.1",
++version = "0.5.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "85affca7fc983889f260655c4cf74163eebb94605f702e4b6809ead707cba54f"
++dependencies = [
++ "itertools",
++ "num-bigint",
+  "p3-maybe-rayon",
+  "p3-util",
+  "paste",
+@@ -1740,31 +1707,43 @@
+ 
+ [[package]]
+ name = "p3-fri"
+-version = "0.8.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "9571ee760e131fc7f63115ded567d3b3d0f6d587c35b16818e266c9d6bd3bc9d"
+-dependencies = [
+- "itertools 0.15.0",
++version = "0.5.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "0ac25574ed306b4c9ad1969faaecc0fe6081d45ad7e1ec236661a6e0e37b39e1"
++dependencies = [
++ "itertools",
+  "p3-challenger",
+  "p3-commit",
+  "p3-dft",
+  "p3-field",
++ "p3-interpolation",
+  "p3-matrix",
+  "p3-maybe-rayon",
+- "p3-security",
+  "p3-util",
+  "rand 0.10.1",
+  "serde",
+- "spin 0.12.3",
++ "spin 0.10.0",
+  "thiserror 2.0.18",
+  "tracing",
+ ]
+ 
+ [[package]]
++name = "p3-interpolation"
++version = "0.5.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "14fd48db63ff15f5e96dc46e6991dbc2d39431b82dcb154bad90f4579236e328"
++dependencies = [
++ "p3-field",
++ "p3-matrix",
++ "p3-maybe-rayon",
++ "p3-util",
++]
++
++[[package]]
+ name = "p3-keccak"
+-version = "0.8.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "649a30fbdf0592023f0964563afc118a22c09eb7c214f87f7fd6ea9080930748"
++version = "0.5.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "ebcf27615ece1995e4fcf4c69740f1cf515d1481367a20b4b3ce7f4f1b8d70f7"
+ dependencies = [
+  "p3-symmetric",
+  "p3-util",
+@@ -1773,9 +1752,9 @@
+ 
+ [[package]]
+ name = "p3-keccak-air"
+-version = "0.8.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "2f27eece036ec32f0e29f7e258321c94596c04ed1d75473df85d1d44dcc70658"
++version = "0.5.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "8252bf89de1c6620cde84c69132271f9d987c58ad240f052014568d5c01f7293"
+ dependencies = [
+  "p3-air",
+  "p3-field",
+@@ -1788,29 +1767,27 @@
+ 
+ [[package]]
+ name = "p3-lookup"
+-version = "0.8.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "171ef0dbef4d758389569ab7a226236b8a4c529a0b19719ae15da878f7c06716"
+-dependencies = [
+- "hashbrown 0.17.2",
+- "itertools 0.15.0",
+- "num-bigint 0.5.1",
++version = "0.5.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "bb2fa218ece267137b199aed8a5c1e9053c39094e69b4a94b12d83e612bf42c6"
++dependencies = [
++ "hashbrown 0.16.1",
+  "p3-air",
+  "p3-field",
+  "p3-matrix",
+  "p3-maybe-rayon",
+- "serde",
+- "thiserror 2.0.18",
++ "p3-uni-stark",
++ "serde",
+  "tracing",
+ ]
+ 
+ [[package]]
+ name = "p3-matrix"
+-version = "0.8.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "35016a778f1da67e06a56b26320cdb72fd000045576a92bbf942289cb8be12bb"
+-dependencies = [
+- "itertools 0.15.0",
++version = "0.5.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "53428126b009071563d1d07305a9de8be0d21de00b57d2475289ee32ffca6577"
++dependencies = [
++ "itertools",
+  "p3-field",
+  "p3-maybe-rayon",
+  "p3-util",
+@@ -1821,15 +1798,15 @@
+ 
+ [[package]]
+ name = "p3-maybe-rayon"
+-version = "0.8.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "fe1d83295d958b3d098e11b7868ac35c866c9c0432ce5266b90f7844dad513de"
++version = "0.5.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "082bf467011c06c768c579ec6eb9accb5e1e62108891634cc770396e917f978a"
+ 
+ [[package]]
+ name = "p3-mds"
+-version = "0.8.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "b87bac3d0e7f7c5da90e833734062eaaaadf9628047b569077068fae5a2d83f3"
++version = "0.5.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "35209e6214102ea6ec6b8cb1b9c15a9b8e597a39f9173597c957f123bced81b3"
+ dependencies = [
+  "p3-dft",
+  "p3-field",
+@@ -1840,11 +1817,11 @@
+ 
+ [[package]]
+ name = "p3-merkle-tree"
+-version = "0.8.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "004eca9836b55d68f6a9e37a4544100495249dba6ed721763c9fce61534f12cd"
+-dependencies = [
+- "itertools 0.15.0",
++version = "0.5.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "182a5383a54c50f47866f819946d28d95262f69967902734de8fdecb0d70c774"
++dependencies = [
++ "itertools",
+  "p3-commit",
+  "p3-field",
+  "p3-matrix",
+@@ -1853,19 +1830,18 @@
+  "p3-util",
+  "rand 0.10.1",
+  "serde",
+- "spin 0.12.3",
+  "thiserror 2.0.18",
+  "tracing",
+ ]
+ 
+ [[package]]
+ name = "p3-monty-31"
+-version = "0.8.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "636c04267f40c93213d19ead4c828f3ac3e8a452a0f6fb0a352db605e8d838b1"
+-dependencies = [
+- "itertools 0.15.0",
+- "num-bigint 0.5.1",
++version = "0.5.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "ffa8c99ec50c035020bbf5457c6a729ba6a975719c1a8dd3f16421081e4f650c"
++dependencies = [
++ "itertools",
++ "num-bigint",
+  "p3-dft",
+  "p3-field",
+  "p3-matrix",
+@@ -1875,79 +1851,62 @@
+  "p3-poseidon2",
+  "p3-symmetric",
+  "p3-util",
++ "paste",
+  "rand 0.10.1",
+  "serde",
+- "spin 0.12.3",
++ "spin 0.10.0",
+  "tracing",
+ ]
+ 
+ [[package]]
+ name = "p3-poseidon1"
+-version = "0.8.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "f58309738855348b9a6d9ff1d4009f4cdd04463dfa1e27552dcd25cc75b9513f"
++version = "0.5.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "6a018b618e3fa0aec8be933b1d8e404edd23f46991f6bf3f5c2f3f95e9413fe9"
+ dependencies = [
+  "p3-field",
+- "p3-mds",
+  "p3-symmetric",
+  "rand 0.10.1",
+ ]
+ 
+ [[package]]
+ name = "p3-poseidon2"
+-version = "0.8.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "3950061c69b220c60f76c72e6de54be97e2e5dc169a5374e9b57d6118114c8cf"
++version = "0.5.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "256a668a9ba916f8767552f13d0ba50d18968bc74a623bfdafa41e2970c944d0"
+ dependencies = [
+  "p3-field",
+  "p3-mds",
+  "p3-symmetric",
+  "p3-util",
+  "rand 0.10.1",
+- "thiserror 2.0.18",
+-]
+-
+-[[package]]
+-name = "p3-security"
+-version = "0.8.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "9c20542aa9e2a1249996d4cb0a461a236a58d2cf61fae712cec63c04b3765c03"
+-dependencies = [
+- "libm",
+- "p3-air",
+- "p3-commit",
+- "p3-field",
+- "serde",
+- "thiserror 2.0.18",
+ ]
+ 
+ [[package]]
+ name = "p3-symmetric"
+-version = "0.8.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "cb7b7cc37b4f9592c57bfceabc737de757267b23ae956b2e648d24461f93fb42"
+-dependencies = [
+- "itertools 0.15.0",
++version = "0.5.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "6c60a71a1507c13611b0f2b0b6e83669fd5b76f8e3115bcbced5ccfdf3ca7807"
++dependencies = [
++ "itertools",
+  "p3-field",
+  "p3-util",
+  "serde",
+- "thiserror 2.0.18",
+ ]
+ 
+ [[package]]
+ name = "p3-uni-stark"
+-version = "0.8.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "d0992185743e8e406eeb1dd8ca4704d1f5246ccf2790f9b521c5455585bfa479"
+-dependencies = [
+- "itertools 0.15.0",
++version = "0.5.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "8c4ecaad8a7b4cf0fc711278c7a29fdc6d14239157866b17feaf14061834bc51"
++dependencies = [
++ "itertools",
+  "p3-air",
+  "p3-challenger",
+  "p3-commit",
+  "p3-field",
+  "p3-matrix",
+  "p3-maybe-rayon",
+- "p3-security",
+  "p3-util",
+  "serde",
+  "thiserror 2.0.18",
+@@ -1956,12 +1915,12 @@
+ 
+ [[package]]
+ name = "p3-util"
+-version = "0.8.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "b2deb6b0e30be32c696ab3cd443cc6f10b2ffce0faa31d37bd59e58789dd6df1"
+-dependencies = [
+- "p3-maybe-rayon",
+- "serde",
++version = "0.5.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "f8b766b9e9254bf3fa98d76e42cf8a5b30628c182dfd5272d270076ee12f0fc0"
++dependencies = [
++ "serde",
++ "transpose",
+ ]
+ 
+ [[package]]
+@@ -2022,7 +1981,7 @@
+ version = "0.1.0"
+ dependencies = [
+  "curve25519-dalek",
+- "num-bigint 0.4.6",
++ "num-bigint",
+  "p3-air",
+  "p3-baby-bear",
+  "p3-batch-stark",
+@@ -2153,7 +2112,6 @@
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "d2e8e8bcc7961af1fdac401278c6a831614941f6164ee3bf4ce61b7edb162207"
+ dependencies = [
+- "chacha20",
+  "getrandom 0.4.2",
+  "rand_core 0.10.1",
+ ]
+@@ -2535,9 +2493,9 @@
+ 
+ [[package]]
+ name = "spin"
+-version = "0.12.3"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "0134f9043ed38b087ac4f7d4af44c79e2c9e5094421fe3164f435ce585953b10"
++version = "0.10.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "d5fe4ccb98d9c292d56fec89a5e07da7fc4cf0dc11e156b41793132775d3e591"
+ dependencies = [
+  "lock_api",
+ ]
+@@ -2553,6 +2511,12 @@
+ version = "1.1.0"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "a2eb9349b6444b326872e140eb1cf5e7c522154d69e7a0ffb0fb81c06b37543f"
++
++[[package]]
++name = "strength_reduce"
++version = "0.2.4"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "fe895eb47f22e2ddd4dabc02bce419d2e643c8e3b585c78158b349195bc24d82"
+ 
+ [[package]]
+ name = "subtle"
+@@ -2779,6 +2743,16 @@
+  "proc-macro2",
+  "quote",
+  "syn 1.0.109",
++]
++
++[[package]]
++name = "transpose"
++version = "0.2.3"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "1ad61aed86bc3faea4300c7aee358b4c6d0c8d6ccc36524c96e4c92ccf26e77e"
++dependencies = [
++ "num-integer",
++ "strength_reduce",
+ ]
+ 
+ [[package]]
+--- a/libs/mopro/plonky3-adapter/Cargo.toml
++++ b/libs/mopro/plonky3-adapter/Cargo.toml
+@@ -8,18 +8,18 @@
+ [lib]
+ crate-type = ["lib"]
+ 
+-# Use the stable Plonky3 0.8.0 release across all direct dependencies.
++# Use the stable Plonky3 0.5.2 release across all direct dependencies.
+ # Pin to a single version across all p3-* deps to avoid resolver skew.
+ [dependencies]
+-p3-air         = "=0.8.0"
+-p3-baby-bear   = "=0.8.0"
++p3-air         = "=0.5.2"
++p3-baby-bear   = "=0.5.2"
+ # Multi-AIR batched STARK (used for the cross-AIR range-check via global LogUp).
+-p3-batch-stark = "=0.8.0"
++p3-batch-stark = "=0.5.2"
+ # LogUp lookup-argument gadget. Wires the ed25519 AIR's accumulator limbs
+ # into the 16-bit range-check AIR via a global multiset-equality bus.
+-p3-lookup      = "=0.8.0"
+-p3-keccak      = "=0.8.0"
+-p3-keccak-air  = "=0.8.0"
++p3-lookup      = "=0.5.2"
++p3-keccak      = "=0.5.2"
++p3-keccak-air  = "=0.5.2"
+ # Match Plonky3's internal rand version (0.10).
+ # `sys_rng` enables `OsRng` for one-time seeding from platform entropy.
+ # We deliberately do NOT enable `std_rng` because it pulls in `chacha20`
+@@ -31,16 +31,16 @@
+ # `getentropy(2)` syscalls that dominated ~88% of prove wall time when
+ # we fed `OsRng` directly into Hiding-FRI.
+ rand_chacha    = "0.10"
+-p3-challenger  = "=0.8.0"
+-p3-commit      = "=0.8.0"
+-p3-dft         = "=0.8.0"
+-p3-field       = "=0.8.0"
+-p3-fri         = "=0.8.0"
+-p3-matrix      = "=0.8.0"
+-p3-merkle-tree = "=0.8.0"
+-p3-poseidon2   = "=0.8.0"
+-p3-symmetric   = "=0.8.0"
+-p3-uni-stark   = "=0.8.0"
++p3-challenger  = "=0.5.2"
++p3-commit      = "=0.5.2"
++p3-dft         = "=0.5.2"
++p3-field       = "=0.5.2"
++p3-fri         = "=0.5.2"
++p3-matrix      = "=0.5.2"
++p3-merkle-tree = "=0.5.2"
++p3-poseidon2   = "=0.5.2"
++p3-symmetric   = "=0.5.2"
++p3-uni-stark   = "=0.5.2"
+ 
+ postcard = { version = "1.0", features = ["alloc"] }
+ serde = { version = "1.0", features = ["derive"] }
+--- a/libs/mopro/plonky3-adapter/src/batched_air.rs
++++ b/libs/mopro/plonky3-adapter/src/batched_air.rs
+@@ -37,15 +37,6 @@
+         }
+     }
+ 
+-    fn preprocessed_width(&self) -> usize {
+-        match self {
+-            Self::Ed25519(inner) => <Ed25519Air as BaseAir<F>>::preprocessed_width(inner),
+-            Self::RangeCheckU16(inner) => {
+-                <RangeCheckU16Air as BaseAir<F>>::preprocessed_width(inner)
+-            }
+-        }
+-    }
+-
+     fn preprocessed_trace(&self) -> Option<RowMajorMatrix<F>> {
+         match self {
+             Self::Ed25519(inner) => <Ed25519Air as BaseAir<F>>::preprocessed_trace(inner),
+@@ -76,7 +67,7 @@
+     }
+ }
+ 
+-impl<AB: p3_lookup::InteractionBuilder> Air<AB> for BatchedAir
++impl<AB: crate::lookup_compat::InteractionBuilder> Air<AB> for BatchedAir
+ where
+     AB::F: Field + Clone + Send + Sync,
+ {
+--- a/libs/mopro/plonky3-adapter/src/bench_split.rs
++++ b/libs/mopro/plonky3-adapter/src/bench_split.rs
+@@ -127,7 +127,8 @@
+ // captures (public values, encoded BatchProof) so the verifier can be
+ // re-run without re-generating the witness trace.
+ 
+-use p3_batch_stark::{prove_batch, verify_batch, BatchProof, StarkInstance};
++use p3_batch_stark::{verify_batch, BatchProof, StarkInstance};
++use crate::engine_compat::prove_batch;
+ use p3_field::{PrimeCharacteristicRing, PrimeField32};
+ use serde::{Deserialize, Serialize};
+ 
+@@ -182,7 +183,7 @@
+     let traces = [&inputs.ed25519_trace, &inputs.range_check_trace];
+     let public_values_per_instance = [inputs.ed25519_public_values.clone(), Vec::<Val>::new()];
+ 
+-    let instances = StarkInstance::new_multiple(&inputs.airs, &traces, &public_values_per_instance);
++    let instances = StarkInstance::new_multiple(&inputs.airs, &traces, &public_values_per_instance, &prover_data.common);
+     let proof = prove_batch(&config, &instances, &prover_data).expect("valid STARK proving inputs");
+ 
+     let proof_bytes = postcard::to_allocvec(&proof).expect("postcard serialize BatchProof");
+--- a/libs/mopro/plonky3-adapter/src/bip39_to_solana.rs
++++ b/libs/mopro/plonky3-adapter/src/bip39_to_solana.rs
+@@ -21,9 +21,10 @@
+ use crate::lookup_compat::Lookup;
+ use crate::lookup_compat::LookupAir;
+ use p3_air::{Air, BaseAir};
+-use p3_batch_stark::{prove_batch, verify_batch, BatchProof, ProverData, StarkInstance};
++use p3_batch_stark::{verify_batch, BatchProof, ProverData, StarkInstance};
++use crate::engine_compat::prove_batch;
+ use p3_field::{Field, PrimeCharacteristicRing, PrimeField32};
+-use p3_lookup::InteractionSymbolicBuilder;
++use crate::lookup_compat::InteractionSymbolicBuilder;
+ use p3_matrix::dense::RowMajorMatrix;
+ use p3_matrix::Matrix;
+ use serde::{Deserialize, Serialize};
+@@ -112,7 +113,7 @@
+ 
+ const ARTIFACT_MAGIC: [u8; 8] = *b"SHORSTOP";
+ const ARTIFACT_VERSION: u32 = 2;
+-const PROOF_ENGINE_VERSION: u32 = 800;
++const PROOF_ENGINE_VERSION: u32 = 502;
+ 
+ /// Versioned public statement and opaque native proof.
+ #[derive(Serialize, Deserialize)]
+@@ -172,20 +173,6 @@
+             Self::Bip39ToSolana(x) => <Bip39ToSolanaAir as BaseAir<F>>::max_constraint_degree(x),
+         }
+     }
+-    fn preprocessed_width(&self) -> usize {
+-        match self {
+-            Self::Sha512(x) => <Sha512Air as BaseAir<F>>::preprocessed_width(x),
+-            Self::HmacKeysched(x) => <HmacKeyschedAir as BaseAir<F>>::preprocessed_width(x),
+-            Self::Pbkdf2Hmac(x) => <Pbkdf2HmacAir as BaseAir<F>>::preprocessed_width(x),
+-            Self::Pbkdf2(x) => <Pbkdf2Air as BaseAir<F>>::preprocessed_width(x),
+-            Self::Slip10Hmac(x) => <Slip10HmacAir as BaseAir<F>>::preprocessed_width(x),
+-            Self::Slip10(x) => <Slip10Air as BaseAir<F>>::preprocessed_width(x),
+-            Self::Ed25519(x) => <Ed25519Air as BaseAir<F>>::preprocessed_width(x),
+-            Self::RangeCheckU16(x) => <RangeCheckU16Air as BaseAir<F>>::preprocessed_width(x),
+-            Self::Bip39ToSolana(x) => <Bip39ToSolanaAir as BaseAir<F>>::preprocessed_width(x),
+-        }
+-    }
+-
+     fn preprocessed_trace(&self) -> Option<RowMajorMatrix<F>> {
+         match self {
+             Self::Sha512(x) => <Sha512Air as BaseAir<F>>::preprocessed_trace(x),
+@@ -233,7 +220,7 @@
+     }
+ }
+ 
+-impl<AB: p3_lookup::InteractionBuilder> Air<AB> for ChainAir
++impl<AB: crate::lookup_compat::InteractionBuilder> Air<AB> for ChainAir
+ where
+     AB::F: Field + Clone + Send + Sync,
+ {
+@@ -721,7 +708,7 @@
+         &public_values_per_instance,
+         &ext_log_heights,
+     )?;
+-    let instances = StarkInstance::new_multiple(&airs, &traces, &public_values_per_instance);
++    let instances = StarkInstance::new_multiple(&airs, &traces, &public_values_per_instance, &prover_data.common);
+     #[cfg(test)]
+     let prove_start = std::time::Instant::now();
+     let proof = prove_batch(&config, &instances, &prover_data)
+@@ -759,14 +746,14 @@
+     encoded
+ }
+ 
+-/// Native setup pins both the public root and the engine's lookup packing.
++/// Native setup pins both the public root and the engine's uncombined lookup layout.
+ /// The deterministic configuration must never commit a private witness.
+ pub(crate) fn build_public_prover_data<A>(
+     airs: &[A],
+     ext_log_heights: &[usize],
+ ) -> Result<ProverData<Cfg>, Plonky3Error>
+ where
+-    A: Air<InteractionSymbolicBuilder<Val, crate::Challenge>>,
++    A: Air<InteractionSymbolicBuilder<Val, crate::Challenge>> + LookupAir<Val> + Clone,
+ {
+     if airs.len() != ext_log_heights.len() {
+         return Err(Plonky3Error::Setup(
+@@ -785,7 +772,7 @@
+             .ok_or_else(|| {
+                 Plonky3Error::Setup(format!("invalid public setup degree at instance {i}"))
+             })?;
+-        let width = air.preprocessed_width();
++        let width = air.preprocessed_trace().map_or(0, |matrix| matrix.width());
+         match air.preprocessed_trace() {
+             Some(matrix)
+                 if width != matrix.width() || (width != 0 && matrix.height() != base_height) =>
+@@ -802,7 +789,7 @@
+             _ => {}
+         }
+     }
+-    ProverData::from_airs_and_degrees(&make_public_preprocessing_config(), airs, ext_log_heights)
++    crate::engine_compat::from_airs_and_degrees(&make_public_preprocessing_config(), airs, ext_log_heights)
+         .map_err(|e| Plonky3Error::Setup(format!("public preprocessing setup failed: {e:?}")))
+ }
+ 
+@@ -1033,15 +1020,15 @@
+         let root =
+             postcard::to_allocvec(&first.common.preprocessed.as_ref().unwrap().commitment).unwrap();
+         check_preprocessed_commitment(&second.common, &root).unwrap();
++        // Native 0.5.2 Lookup has Debug but no Serialize implementation.
++        // Its complete representation includes kind, expressions, and columns.
+         assert_eq!(
+-            postcard::to_allocvec(&first.common.lookups).unwrap(),
+-            postcard::to_allocvec(&second.common.lookups).unwrap(),
++            format!("{:?}", first.common.lookups),
++            format!("{:?}", second.common.lookups),
+         );
+-        let unpacked = p3_lookup::Lookups::<Val>::from_air::<crate::Challenge, _>(&airs[0]);
+-        assert!(
+-            second.common.lookups[0].len() < unpacked.len(),
+-            "fixture must exercise same-bus packing"
+-        );
++        let unpacked: Vec<Lookup<Val>> = airs[0].clone().get_lookups();
++        // Native 0.5.2 preserves uncombined declarations.
++        assert_eq!(second.common.lookups[0].len(), unpacked.len());
+         let mut corrupted = root;
+         corrupted[0] ^= 1;
+         assert!(check_preprocessed_commitment(&second.common, &corrupted).is_err());
+@@ -1057,9 +1044,6 @@
+         fn width(&self) -> usize {
+             1
+         }
+-        fn preprocessed_width(&self) -> usize {
+-            self.0.width()
+-        }
+         fn preprocessed_trace(&self) -> Option<RowMajorMatrix<Val>> {
+             Some(self.0.clone())
+         }
+@@ -1067,6 +1051,8 @@
+             Some(2)
+         }
+     }
++
++    impl LookupAir<Val> for PublicTableFixture {}
+ 
+     impl<AB: p3_air::AirBuilder<F = Val>> Air<AB> for PublicTableFixture {
+         fn eval(&self, _builder: &mut AB) {}
+@@ -1116,8 +1102,8 @@
+             1,
+         ))];
+         let heights = [ext_log_for(256)];
+-        let first = ProverData::from_airs_and_degrees(&make_config(), &fixture, &heights).unwrap();
+-        let second = ProverData::from_airs_and_degrees(&make_config(), &fixture, &heights).unwrap();
++        let first = crate::engine_compat::from_airs_and_degrees(&make_config(), &fixture, &heights).unwrap();
++        let second = crate::engine_compat::from_airs_and_degrees(&make_config(), &fixture, &heights).unwrap();
+         let root = |data: &ProverData<Cfg>| {
+             postcard::to_allocvec(&data.common.preprocessed.as_ref().unwrap().commitment).unwrap()
+         };
+@@ -1535,7 +1521,7 @@
+         let pp = build_public_prover_data(&inputs.airs, &[9, 17]).unwrap();
+         let traces = [&inputs.ed25519_trace, &inputs.range_check_trace];
+         let pvs = [inputs.ed25519_public_values.clone(), vec![]];
+-        let instances = StarkInstance::new_multiple(&inputs.airs, &traces, &pvs);
++        let instances = StarkInstance::new_multiple(&inputs.airs, &traces, &pvs, &pp.common);
+         let proof = prove_batch(&make_config(), &instances, &pp).unwrap();
+         let mut artifact = empty_artifact();
+         artifact.proof_bytes = postcard::to_allocvec(&proof).unwrap();
+--- a/libs/mopro/plonky3-adapter/src/bip39_to_solana_air/air.rs
++++ b/libs/mopro/plonky3-adapter/src/bip39_to_solana_air/air.rs
+@@ -33,10 +33,6 @@
+         // Constraints: bool checks (deg 1), per-byte PV-equality gated
+         // by `is_extract_row` (deg 2: 1 × 1). Cap at 3 with headroom.
+         Some(3)
+-    }
+-
+-    fn preprocessed_width(&self) -> usize {
+-        NUM_BIP39_TO_SOLANA_PREPROCESSED_COLS
+     }
+ 
+     fn preprocessed_trace(&self) -> Option<RowMajorMatrix<F>> {
+--- a/libs/mopro/plonky3-adapter/src/ed25519_air/air.rs
++++ b/libs/mopro/plonky3-adapter/src/ed25519_air/air.rs
+@@ -147,10 +147,6 @@
+     fn max_constraint_degree(&self) -> Option<usize> {
+         // Infer the symbolic degree, including preprocessed byte selectors.
+         None
+-    }
+-
+-    fn preprocessed_width(&self) -> usize {
+-        NUM_ED25519_PREPROCESSED_COLS
+     }
+ 
+     fn preprocessed_trace(&self) -> Option<RowMajorMatrix<F>> {
+--- a/libs/mopro/plonky3-adapter/src/ed25519_air/coverage_tests.rs
++++ b/libs/mopro/plonky3-adapter/src/ed25519_air/coverage_tests.rs
+@@ -30,7 +30,8 @@
+ use core::borrow::BorrowMut;
+ use std::panic::AssertUnwindSafe;
+ 
+-use p3_batch_stark::{ProverData, StarkInstance, prove_batch, verify_batch};
++use p3_batch_stark::{ProverData, StarkInstance, verify_batch};
++use crate::engine_compat::prove_batch;
+ use p3_field::PrimeCharacteristicRing;
+ use p3_matrix::dense::RowMajorMatrix;
+ 
+@@ -79,7 +80,7 @@
+ /// (debug-mode panic or release-mode verifier rejection).
+ fn prove_and_verify_verdict(mut inputs: BatchedInputs) -> Result<(), String> {
+     let config = make_config();
+-    let prover_data = ProverData::from_airs_and_degrees(
++    let prover_data = crate::engine_compat::from_airs_and_degrees(
+         &config,
+         &mut inputs.airs,
+         &[ED25519_EXT_TRACE_LOG_HEIGHT, RANGE_CHECK_EXT_TABLE_LOG_HEIGHT],
+@@ -90,7 +91,7 @@
+ 
+     let common = &prover_data.common;
+     let instances =
+-        StarkInstance::new_multiple(&inputs.airs, &traces, &public_values_per_instance);
++        StarkInstance::new_multiple(&inputs.airs, &traces, &public_values_per_instance, &prover_data.common);
+ 
+     let previous_panic_hook = std::panic::take_hook();
+     std::panic::set_hook(Box::new(|_| {}));
+--- a/libs/mopro/plonky3-adapter/src/ed25519_air/nist_tests.rs
++++ b/libs/mopro/plonky3-adapter/src/ed25519_air/nist_tests.rs
+@@ -26,7 +26,8 @@
+ 
+ #![cfg(test)]
+ 
+-use p3_batch_stark::{ProverData, StarkInstance, prove_batch, verify_batch};
++use p3_batch_stark::{ProverData, StarkInstance, verify_batch};
++use crate::engine_compat::prove_batch;
+ use sha2::{Digest, Sha512};
+ 
+ use crate::ed25519_air::generation::generate_trace as generate_ed25519_trace;
+@@ -180,7 +181,7 @@
+     );
+ 
+     let config = make_config();
+-    let prover_data = ProverData::from_airs_and_degrees(
++    let prover_data = crate::engine_compat::from_airs_and_degrees(
+         &config,
+         &mut inputs.airs,
+         &[ED25519_EXT_TRACE_LOG_HEIGHT, RANGE_CHECK_EXT_TABLE_LOG_HEIGHT],
+@@ -191,7 +192,7 @@
+ 
+     let common = &prover_data.common;
+     let instances =
+-        StarkInstance::new_multiple(&inputs.airs, &traces, &public_values_per_instance);
++        StarkInstance::new_multiple(&inputs.airs, &traces, &public_values_per_instance, &prover_data.common);
+     let proof = prove_batch(&config, &instances, &prover_data).expect("valid STARK proving inputs");
+ 
+     let public_values = vec![inputs.ed25519_public_values, Vec::<Val>::new()];
+--- a/libs/mopro/plonky3-adapter/src/ed25519_air/prove_verify_tests.rs
++++ b/libs/mopro/plonky3-adapter/src/ed25519_air/prove_verify_tests.rs
+@@ -19,7 +19,8 @@
+ 
+ #![cfg(test)]
+ 
+-use p3_batch_stark::{ProverData, StarkInstance, prove_batch, verify_batch};
++use p3_batch_stark::{ProverData, StarkInstance, verify_batch};
++use crate::engine_compat::prove_batch;
+ 
+ use crate::ed25519_air::prove_verify_helpers::build_batched_inputs;
+ use crate::range_check_u16_air::constants::TABLE_LOG_HEIGHT;
+@@ -53,7 +54,7 @@
+     let mut inputs = build_batched_inputs(&scalar_bytes);
+ 
+     let config = make_config();
+-    let prover_data = ProverData::from_airs_and_degrees(
++    let prover_data = crate::engine_compat::from_airs_and_degrees(
+         &config,
+         &mut inputs.airs,
+         &[ED25519_EXT_TRACE_LOG_HEIGHT, RANGE_CHECK_EXT_TABLE_LOG_HEIGHT],
+@@ -64,7 +65,7 @@
+ 
+     let common = &prover_data.common;
+     let instances =
+-        StarkInstance::new_multiple(&inputs.airs, &traces, &public_values_per_instance);
++        StarkInstance::new_multiple(&inputs.airs, &traces, &public_values_per_instance, &prover_data.common);
+     let proof = prove_batch(&config, &instances, &prover_data).expect("valid STARK proving inputs");
+ 
+     let public_values = vec![inputs.ed25519_public_values, Vec::<Val>::new()];
+@@ -88,7 +89,7 @@
+     let mut inputs = build_batched_inputs(&scalar_bytes);
+ 
+     let config = make_config();
+-    let prover_data = ProverData::from_airs_and_degrees(
++    let prover_data = crate::engine_compat::from_airs_and_degrees(
+         &config,
+         &mut inputs.airs,
+         &[ED25519_EXT_TRACE_LOG_HEIGHT, RANGE_CHECK_EXT_TABLE_LOG_HEIGHT],
+@@ -99,7 +100,7 @@
+ 
+     let common = &prover_data.common;
+     let instances =
+-        StarkInstance::new_multiple(&inputs.airs, &traces, &public_values_per_instance);
++        StarkInstance::new_multiple(&inputs.airs, &traces, &public_values_per_instance, &prover_data.common);
+     let proof = prove_batch(&config, &instances, &prover_data).expect("valid STARK proving inputs");
+ 
+     let public_values = vec![inputs.ed25519_public_values, Vec::<Val>::new()];
+--- a/libs/mopro/plonky3-adapter/src/ed25519_air/soundness_tests.rs
++++ b/libs/mopro/plonky3-adapter/src/ed25519_air/soundness_tests.rs
+@@ -29,7 +29,8 @@
+ use core::borrow::BorrowMut;
+ use std::panic::AssertUnwindSafe;
+ 
+-use p3_batch_stark::{ProverData, StarkInstance, prove_batch, verify_batch};
++use p3_batch_stark::{ProverData, StarkInstance, verify_batch};
++use crate::engine_compat::prove_batch;
+ use p3_field::PrimeCharacteristicRing;
+ use p3_matrix::dense::RowMajorMatrix;
+ 
+@@ -75,7 +76,7 @@
+     mut inputs: crate::ed25519_air::prove_verify_helpers::BatchedInputs,
+ ) {
+     let config = make_config();
+-    let prover_data = ProverData::from_airs_and_degrees(
++    let prover_data = crate::engine_compat::from_airs_and_degrees(
+         &config,
+         &mut inputs.airs,
+         &[ED25519_EXT_TRACE_LOG_HEIGHT, RANGE_CHECK_EXT_TABLE_LOG_HEIGHT],
+@@ -86,7 +87,7 @@
+ 
+     let common = &prover_data.common;
+     let instances =
+-        StarkInstance::new_multiple(&inputs.airs, &traces, &public_values_per_instance);
++        StarkInstance::new_multiple(&inputs.airs, &traces, &public_values_per_instance, &prover_data.common);
+ 
+     // Silence the panic message — it would otherwise dump the failed
+     // constraint indices to stderr on every soundness run, drowning
+--- a/libs/mopro/plonky3-adapter/src/engine_compat.rs
++++ b/libs/mopro/plonky3-adapter/src/engine_compat.rs
+@@ -0,0 +1,36 @@
++//! Adapt only native 0.5.2 return shapes and setup mutability.
++//! Panics remain native panics; Ok does not turn constraint failure into success.
++use core::convert::Infallible;
++use p3_air::{Air, DebugConstraintBuilder};
++use p3_air::symbolic::SymbolicAirBuilder;
++use p3_batch_stark::{BatchProof, ProverData, StarkInstance};
++use p3_lookup::{LookupAir, folder::ProverConstraintFolderWithLookups};
++use p3_matrix::dense::RowMajorMatrix;
++use p3_uni_stark::{Proof, ProverConstraintFolder};
++use crate::{Cfg, Challenge, Val};
++
++pub fn from_airs_and_degrees<A>(config: &Cfg, airs: &[A], degrees: &[usize])
++    -> Result<ProverData<Cfg>, Infallible>
++where A: Air<SymbolicAirBuilder<Val, Challenge>> + LookupAir<Val> + Clone,
++{
++    // Column allocation is setup-only; common.lookups carries its native result.
++    Ok(ProverData::from_airs_and_degrees(config, &mut airs.to_vec(), degrees))
++}
++
++pub fn prove_batch<A>(config: &Cfg, instances: &[StarkInstance<'_, Cfg, A>], data: &ProverData<Cfg>)
++    -> Result<BatchProof<Cfg>, Infallible>
++where A: Air<SymbolicAirBuilder<Val, Challenge>>
++    + for<'a> Air<DebugConstraintBuilder<'a, Val, Challenge>>
++    + for<'a> Air<ProverConstraintFolderWithLookups<'a, Cfg>> + Clone,
++{
++    Ok(p3_batch_stark::prove_batch(config, instances, data))
++}
++
++pub fn prove<A>(config: &Cfg, air: &A, trace: RowMajorMatrix<Val>, public: &[Val])
++    -> Result<Proof<Cfg>, Infallible>
++where A: Air<SymbolicAirBuilder<Val>>
++    + for<'a> Air<DebugConstraintBuilder<'a, Val>>
++    + for<'a> Air<ProverConstraintFolder<'a, Cfg>>,
++{
++    Ok(p3_uni_stark::prove(config, air, trace, public))
++}
+--- a/libs/mopro/plonky3-adapter/src/hmac_air/bus_smoke_tests.rs
++++ b/libs/mopro/plonky3-adapter/src/hmac_air/bus_smoke_tests.rs
+@@ -37,7 +37,8 @@
+ 
+ use p3_air::symbolic::{AirLayout, SymbolicAirBuilder};
+ use p3_air::{Air, AirBuilder, BaseAir, SymbolicExpression, WindowAccess};
+-use p3_batch_stark::{prove_batch, verify_batch, ProverData, StarkInstance};
++use p3_batch_stark::{verify_batch, ProverData, StarkInstance};
++use crate::engine_compat::prove_batch;
+ use p3_field::{Field, PrimeCharacteristicRing};
+ use crate::lookup_compat::{Direction, Kind, Lookup};
+ use crate::lookup_compat::LookupAir;
+@@ -190,15 +191,6 @@
+         }
+     }
+ 
+-    fn preprocessed_width(&self) -> usize {
+-        match self {
+-            Self::Sha512(inner) => <Sha512Air as BaseAir<F>>::preprocessed_width(inner),
+-            Self::MirrorConsumer(inner) => {
+-                <Sha512MirrorConsumerAir as BaseAir<F>>::preprocessed_width(inner)
+-            }
+-        }
+-    }
+-
+     fn preprocessed_trace(&self) -> Option<RowMajorMatrix<F>> {
+         match self {
+             Self::Sha512(inner) => <Sha512Air as BaseAir<F>>::preprocessed_trace(inner),
+@@ -224,7 +216,7 @@
+     }
+ }
+ 
+-impl<AB: p3_lookup::InteractionBuilder> Air<AB> for BusBatchedAir
++impl<AB: crate::lookup_compat::InteractionBuilder> Air<AB> for BusBatchedAir
+ where
+     AB::F: Field + Clone + Send + Sync,
+ {
+@@ -363,7 +355,7 @@
+     ];
+ 
+     let config = make_config();
+-    let prover_data = ProverData::from_airs_and_degrees(
++    let prover_data = crate::engine_compat::from_airs_and_degrees(
+         &config,
+         &mut airs,
+         &[ext_log_height, ext_log_height],
+@@ -374,7 +366,7 @@
+ 
+     let common = &prover_data.common;
+     let instances =
+-        StarkInstance::new_multiple(&airs, &traces, &public_values_per_instance);
++        StarkInstance::new_multiple(&airs, &traces, &public_values_per_instance, &prover_data.common);
+     let proof = prove_batch(&config, &instances, &prover_data);
+     if corrupt_receiver && proof.is_err() {
+         return;
+--- a/libs/mopro/plonky3-adapter/src/hmac_air/keysched.rs
++++ b/libs/mopro/plonky3-adapter/src/hmac_air/keysched.rs
+@@ -207,10 +207,6 @@
+         // deg 2 with the two-Lookup, fixed-pad scheme (see
+         // `get_lookups`). Cap at 3 for safety.
+         Some(3)
+-    }
+-
+-    fn preprocessed_width(&self) -> usize {
+-        NUM_HMAC_KEYSCHED_PREPROCESSED_COLS
+     }
+ 
+     fn preprocessed_trace(&self) -> Option<RowMajorMatrix<F>> {
+--- a/libs/mopro/plonky3-adapter/src/hmac_air/keysched_tests.rs
++++ b/libs/mopro/plonky3-adapter/src/hmac_air/keysched_tests.rs
+@@ -28,7 +28,8 @@
+ use core::borrow::Borrow;
+ 
+ use p3_air::{Air, BaseAir};
+-use p3_batch_stark::{prove_batch, verify_batch, ProverData, StarkInstance};
++use p3_batch_stark::{verify_batch, ProverData, StarkInstance};
++use crate::engine_compat::prove_batch;
+ use p3_field::{Field, PrimeCharacteristicRing, PrimeField32};
+ use crate::lookup_compat::Lookup;
+ use crate::lookup_compat::LookupAir;
+@@ -75,15 +76,6 @@
+         }
+     }
+ 
+-    fn preprocessed_width(&self) -> usize {
+-        match self {
+-            Self::Sha512(inner) => <Sha512Air as BaseAir<F>>::preprocessed_width(inner),
+-            Self::HmacKeysched(inner) => {
+-                <HmacKeyschedAir as BaseAir<F>>::preprocessed_width(inner)
+-            }
+-        }
+-    }
+-
+     fn preprocessed_trace(&self) -> Option<RowMajorMatrix<F>> {
+         match self {
+             Self::Sha512(inner) => <Sha512Air as BaseAir<F>>::preprocessed_trace(inner),
+@@ -114,7 +106,7 @@
+     }
+ }
+ 
+-impl<AB: p3_lookup::InteractionBuilder> Air<AB> for KeyschedBatchedAir
++impl<AB: crate::lookup_compat::InteractionBuilder> Air<AB> for KeyschedBatchedAir
+ where
+     AB::F: Field + Clone + Send + Sync,
+ {
+@@ -224,7 +216,7 @@
+     ];
+ 
+     let config = make_config();
+-    let prover_data = ProverData::from_airs_and_degrees(
++    let prover_data = crate::engine_compat::from_airs_and_degrees(
+         &config,
+         &mut airs,
+         &[SHA512_EXT_LOG_HEIGHT, KEYSCHED_EXT_LOG_HEIGHT],
+@@ -234,7 +226,7 @@
+ 
+     let common = &prover_data.common;
+     let instances =
+-        StarkInstance::new_multiple(&airs, &traces, &public_values_per_instance);
++        StarkInstance::new_multiple(&airs, &traces, &public_values_per_instance, &prover_data.common);
+     let proof = prove_batch(&config, &instances, &prover_data).expect("valid STARK proving inputs");
+ 
+     let public_values_for_verify = vec![Vec::<Val>::new(), pv_vector];
+--- a/libs/mopro/plonky3-adapter/src/hmac_air/pbkdf2_hmac.rs
++++ b/libs/mopro/plonky3-adapter/src/hmac_air/pbkdf2_hmac.rs
+@@ -271,10 +271,6 @@
+         // first-row boundary on row 0's msg_bits (deg 1). LogUp
+         // transition is deg 2 (per the three-Lookup split). Cap 3.
+         Some(3)
+-    }
+-
+-    fn preprocessed_width(&self) -> usize {
+-        NUM_PBKDF2_HMAC_PREPROCESSED_COLS
+     }
+ 
+     fn preprocessed_trace(&self) -> Option<RowMajorMatrix<F>> {
+--- a/libs/mopro/plonky3-adapter/src/hmac_air/private_link_tests.rs
++++ b/libs/mopro/plonky3-adapter/src/hmac_air/private_link_tests.rs
+@@ -9,6 +9,7 @@
+     Val,
+ };
+ use p3_air::{BaseAir, DebugConstraintBuilder};
++use p3_lookup::lookup_traits::symbolic_to_expr;
+ use p3_field::{PrimeCharacteristicRing, PrimeField32};
+ use p3_matrix::{
+     dense::{RowMajorMatrix, RowMajorMatrixView},
+@@ -44,7 +45,6 @@
+             Val::from_bool(row == 0),
+             Val::from_bool(row + 1 == trace.height()),
+             Val::from_bool(row + 1 < trace.height()),
+-            &[],
+         );
+         for lookup in &lookups {
+             if !matches!(&lookup.kind, Kind::Global(name) if name == bus) {
+@@ -55,12 +55,12 @@
+                 .iter()
+                 .zip(&lookup.multiplicities_exprs)
+             {
+-                let count = mult.resolve(&builder).as_canonical_u32();
++                let count = symbolic_to_expr(&builder, mult).as_canonical_u32();
+                 if count != 0 {
+                     out.push((
+                         tuple
+                             .iter()
+-                            .map(|x| x.resolve(&builder).as_canonical_u32())
++                            .map(|x| symbolic_to_expr(&builder, x).as_canonical_u32())
+                             .collect(),
+                         count,
+                     ));
+--- a/libs/mopro/plonky3-adapter/src/hmac_air/slip10_hmac.rs
++++ b/libs/mopro/plonky3-adapter/src/hmac_air/slip10_hmac.rs
+@@ -364,10 +364,6 @@
+         None
+     }
+ 
+-    fn preprocessed_width(&self) -> usize {
+-        NUM_SLIP10_HMAC_PREPROCESSED_COLS
+-    }
+-
+     fn preprocessed_trace(&self) -> Option<RowMajorMatrix<F>> {
+         let mut values = vec![F::ZERO; SLIP10_TRACE_HEIGHT * NUM_SLIP10_HMAC_PREPROCESSED_COLS];
+ 
+--- a/libs/mopro/plonky3-adapter/src/lib.rs
++++ b/libs/mopro/plonky3-adapter/src/lib.rs
+@@ -35,6 +35,7 @@
+ mod upgrade_bench;
+ 
+ mod lookup_compat;
++mod engine_compat;
+ 
+ use core::borrow::Borrow;
+ 
+@@ -51,7 +52,8 @@
+ use p3_matrix::dense::RowMajorMatrix;
+ use p3_merkle_tree::MerkleTreeHidingMmcs;
+ use p3_symmetric::{CompressionFunctionFromHasher, PaddingFreeSponge, SerializingHasher};
+-use p3_uni_stark::{StarkConfig, prove, verify};
++use p3_uni_stark::{StarkConfig, verify};
++use crate::engine_compat::prove;
+ use rand::SeedableRng;
+ use rand::rand_core::UnwrapErr;
+ use rand::rngs::SysRng;
+@@ -203,7 +205,7 @@
+     make_config_with_rngs(fresh_secure_rng(), fresh_secure_rng(), fresh_secure_rng())
+ }
+ 
+-/// Public-only preprocessing profile `shorstop-pp-v3-p3-0.8`.
++/// Public-only preprocessing profile `shorstop-pp-v3-p3-0.5.2`.
+ /// These distinct 32-byte ASCII ChaCha seeds are public domain separators,
+ /// not secret entropy. Changing a seed or the construction order
+ /// changes the public setup root and therefore the circuit profile.
+@@ -262,7 +264,6 @@
+         max_log_arity: 1,
+         num_queries: 78,
+         commit_proof_of_work_bits: 0,
+-        batch_proof_of_work_bits: 0,
+         query_proof_of_work_bits: 24,
+         mmcs: challenge_mmcs,
+     };
+--- a/libs/mopro/plonky3-adapter/src/lookup_compat.rs
++++ b/libs/mopro/plonky3-adapter/src/lookup_compat.rs
+@@ -1,173 +1,11 @@
+-//! Compatibility for the adapter's existing symbolic lookup declarations.
+-//!
+-//! Batch AIR wrappers call `eval_lookups` after their ordinary constraint evaluation.
+-//! Leaf AIRs keep their existing `AirBuilder` bounds and standalone behavior.
++//! Native 0.5.2 uncombined declarations are collected by batch setup.
++use p3_air::AirBuilder;
++pub use p3_air::symbolic::SymbolicAirBuilder as InteractionSymbolicBuilder;
++pub use p3_lookup::{LookupAir, LookupInput};
++pub use p3_lookup::lookup_traits::{Direction, Kind, Lookup};
+ 
+-use p3_air::SymbolicExpression;
+-use p3_field::Field;
+-use p3_lookup::{Count, InteractionBuilder};
++pub trait InteractionBuilder: AirBuilder {}
++impl<AB: AirBuilder> InteractionBuilder for AB {}
+ 
+-pub use p3_lookup::Kind;
+-
+-#[derive(Clone, Copy, Debug)]
+-pub enum Direction {
+-    Send,
+-    Receive,
+-}
+-
+-impl Direction {
+-    /// Preserve the signed expressions exposed by the 0.5.2 declaration API.
+-    pub fn multiplicity<T: core::ops::Neg<Output = T>>(&self, mult: T) -> T {
+-        match self {
+-            Self::Send => -mult,
+-            Self::Receive => mult,
+-        }
+-    }
+-}
+-
+-pub type LookupInput<F> = (Vec<SymbolicExpression<F>>, SymbolicExpression<F>, Direction);
+-
+-#[derive(Clone, Debug)]
+-pub struct Lookup<F: Field> {
+-    pub kind: Kind,
+-    pub element_exprs: Vec<Vec<SymbolicExpression<F>>>,
+-    pub multiplicities_exprs: Vec<SymbolicExpression<F>>,
+-    pub columns: Vec<usize>,
+-    directions: Vec<Direction>,
+-}
+-
+-pub trait LookupAir<F: Field> {
+-    fn add_lookup_columns(&mut self) -> Vec<usize> {
+-        Vec::new()
+-    }
+-
+-    fn get_lookups(&mut self) -> Vec<Lookup<F>> {
+-        Vec::new()
+-    }
+-
+-    fn register_lookup(&mut self, kind: Kind, inputs: &[LookupInput<F>]) -> Lookup<F> {
+-        let (element_exprs, multiplicities_exprs) = inputs
+-            .iter()
+-            .map(|(fields, mult, direction)| {
+-                (fields.clone(), direction.multiplicity(mult.clone()))
+-            })
+-            .unzip();
+-        Lookup {
+-            kind,
+-            element_exprs,
+-            multiplicities_exprs,
+-            columns: self.add_lookup_columns(),
+-            directions: inputs.iter().map(|(_, _, direction)| *direction).collect(),
+-        }
+-    }
+-}
+-
+-/// Emit the adapter's legacy declarations into Plonky3's interaction builder.
+-///
+-/// Tuple order and bus names are retained.
+-/// The old API represented sends as negative counts; 0.8.0 uses positive sends.
+-/// All existing adapter sends are unit counts or constrained boolean selectors.
+-/// Receive counts supply the other side and can include the range table's variable multiplicity.
+-/// Multi-tuple global declarations are rejected rather than silently regrouped.
+-pub fn eval_lookups<AB, A>(air: &A, builder: &mut AB)
+-where
+-    AB: InteractionBuilder,
+-    AB::F: Field,
+-    A: LookupAir<AB::F> + Clone,
+-{
+-    let mut declaration = air.clone();
+-    for lookup in declaration.get_lookups() {
+-        assert_eq!(lookup.element_exprs.len(), lookup.multiplicities_exprs.len());
+-        assert_eq!(lookup.element_exprs.len(), lookup.directions.len());
+-        let tuples = lookup
+-            .element_exprs
+-            .iter()
+-            .zip(&lookup.multiplicities_exprs)
+-            .zip(&lookup.directions)
+-            .map(|((fields, old_count), direction)| {
+-                let fields = fields.iter().map(|field| field.resolve(builder)).collect();
+-                let count = -old_count.resolve(builder);
+-                let count = match direction {
+-                    Direction::Send => Count::bounded(count, 1),
+-                    Direction::Receive => Count::provided(count),
+-                };
+-                (fields, count)
+-            })
+-            .collect::<Vec<_>>();
+-        match lookup.kind {
+-            Kind::Global(name) => {
+-                assert_eq!(tuples.len(), 1, "legacy global lookup must contain one tuple");
+-                for (fields, count) in tuples {
+-                    builder.push_interaction(&name, fields, count);
+-                }
+-            }
+-            Kind::Local => builder.push_local_interaction(tuples),
+-        }
+-    }
+-}
+-
+-#[cfg(test)]
+-mod tests {
+-    use super::*;
+-    use p3_air::symbolic::AirLayout;
+-    use p3_air::BaseLeaf;
+-    use p3_baby_bear::BabyBear;
+-    use p3_field::PrimeCharacteristicRing;
+-    use p3_lookup::InteractionSymbolicBuilder;
+-
+-    type F = BabyBear;
+-
+-    #[derive(Clone)]
+-    struct Declarations;
+-
+-    impl LookupAir<F> for Declarations {
+-        fn get_lookups(&mut self) -> Vec<Lookup<F>> {
+-            [Direction::Send, Direction::Receive]
+-                .into_iter()
+-                .enumerate()
+-                .map(|(index, direction)| {
+-                    self.register_lookup(
+-                        Kind::Global(format!("bus-{index}")),
+-                        &[(
+-                            vec![F::from_u32(2).into(), F::from_u32(3).into()],
+-                            F::ONE.into(),
+-                            direction,
+-                        )],
+-                    )
+-                })
+-                .collect()
+-        }
+-    }
+-
+-    fn constant_value(expr: &SymbolicExpression<F>) -> F {
+-        match expr {
+-            SymbolicExpression::Leaf(BaseLeaf::Constant(value)) => *value,
+-            SymbolicExpression::Add { x, y, .. } => constant_value(x) + constant_value(y),
+-            SymbolicExpression::Sub { x, y, .. } => constant_value(x) - constant_value(y),
+-            SymbolicExpression::Mul { x, y, .. } => constant_value(x) * constant_value(y),
+-            SymbolicExpression::Neg { x, .. } => -constant_value(x),
+-            _ => panic!("expected an expression containing only constants"),
+-        }
+-    }
+-
+-    #[test]
+-    fn preserves_legacy_signs_and_emits_ordered_interactions() {
+-        let legacy = Declarations.get_lookups();
+-        assert_eq!(constant_value(&legacy[0].multiplicities_exprs[0]), F::NEG_ONE);
+-        assert_eq!(constant_value(&legacy[1].multiplicities_exprs[0]), F::ONE);
+-
+-        let mut builder = InteractionSymbolicBuilder::<F, F>::new(AirLayout::default());
+-        eval_lookups(&Declarations, &mut builder);
+-        let interactions = builder.global_interactions();
+-        assert_eq!(interactions.len(), 2);
+-        for (index, interaction) in interactions.iter().enumerate() {
+-            assert_eq!(interaction.bus_name, format!("bus-{index}"));
+-            assert_eq!(constant_value(&interaction.fields[0]), F::from_u32(2));
+-            assert_eq!(constant_value(&interaction.fields[1]), F::from_u32(3));
+-        }
+-        assert_eq!(constant_value(&interactions[0].count), F::ONE);
+-        assert_eq!(constant_value(&interactions[1].count), F::NEG_ONE);
+-        assert_eq!(interactions[0].count_weight, 1);
+-        assert_eq!(interactions[1].count_weight, 0);
+-    }
+-}
++/// Native 0.5.2 evaluates the separately collected lookup declarations itself.
++pub fn eval_lookups<AB: AirBuilder, A>(_air: &A, _builder: &mut AB) {}
+--- a/libs/mopro/plonky3-adapter/src/pbkdf2_air/air.rs
++++ b/libs/mopro/plonky3-adapter/src/pbkdf2_air/air.rs
+@@ -94,10 +94,6 @@
+         // LogUp transition: deg 2 (one outer entry, deg-1 mult).
+         // Cap at 3 with headroom.
+         Some(3)
+-    }
+-
+-    fn preprocessed_width(&self) -> usize {
+-        NUM_PBKDF2_AIR_PREPROCESSED_COLS
+     }
+ 
+     fn preprocessed_trace(&self) -> Option<RowMajorMatrix<F>> {
+--- a/libs/mopro/plonky3-adapter/src/pbkdf2_air/tests.rs
++++ b/libs/mopro/plonky3-adapter/src/pbkdf2_air/tests.rs
+@@ -11,7 +11,8 @@
+ #![cfg(test)]
+ 
+ use p3_air::{Air, BaseAir};
+-use p3_batch_stark::{prove_batch, verify_batch, ProverData, StarkInstance};
++use p3_batch_stark::{verify_batch, ProverData, StarkInstance};
++use crate::engine_compat::prove_batch;
+ use p3_field::{Field, PrimeCharacteristicRing, PrimeField32};
+ use crate::lookup_compat::Lookup;
+ use crate::lookup_compat::LookupAir;
+@@ -64,17 +65,6 @@
+             Self::Pbkdf2(inner) => <Pbkdf2Air as BaseAir<F>>::max_constraint_degree(inner),
+         }
+     }
+-    fn preprocessed_width(&self) -> usize {
+-        match self {
+-            Self::Sha512(inner) => <Sha512Air as BaseAir<F>>::preprocessed_width(inner),
+-            Self::HmacKeysched(inner) => {
+-                <HmacKeyschedAir as BaseAir<F>>::preprocessed_width(inner)
+-            }
+-            Self::Pbkdf2Hmac(inner) => <Pbkdf2HmacAir as BaseAir<F>>::preprocessed_width(inner),
+-            Self::Pbkdf2(inner) => <Pbkdf2Air as BaseAir<F>>::preprocessed_width(inner),
+-        }
+-    }
+-
+     fn preprocessed_trace(&self) -> Option<RowMajorMatrix<F>> {
+         match self {
+             Self::Sha512(inner) => <Sha512Air as BaseAir<F>>::preprocessed_trace(inner),
+@@ -113,7 +103,7 @@
+     }
+ }
+ 
+-impl<AB: p3_lookup::InteractionBuilder> Air<AB> for FullChainAir
++impl<AB: crate::lookup_compat::InteractionBuilder> Air<AB> for FullChainAir
+ where
+     AB::F: Field + Clone + Send + Sync,
+ {
+@@ -287,7 +277,7 @@
+ 
+     let config = make_config();
+     let prover_data =
+-        ProverData::from_airs_and_degrees(&config, &mut airs, &ext_log_heights).expect("valid STARK proving inputs");
++        crate::engine_compat::from_airs_and_degrees(&config, &mut airs, &ext_log_heights).expect("valid STARK proving inputs");
+     let traces = [
+         &sha_trace,
+         &keysched.trace,
+@@ -303,7 +293,7 @@
+ 
+     let common = &prover_data.common;
+     let instances =
+-        StarkInstance::new_multiple(&airs, &traces, &public_values_per_instance);
++        StarkInstance::new_multiple(&airs, &traces, &public_values_per_instance, &prover_data.common);
+     let proof = prove_batch(&config, &instances, &prover_data).expect("valid STARK proving inputs");
+ 
+     let public_values_for_verify = vec![
+--- a/libs/mopro/plonky3-adapter/src/range_check_u16_air/air.rs
++++ b/libs/mopro/plonky3-adapter/src/range_check_u16_air/air.rs
+@@ -37,10 +37,6 @@
+         // No `eval` constraints; LogUp constraints (handled separately by
+         // the gadget) are degree ≤ 3 for our usage. Cap at 3.
+         Some(3)
+-    }
+-
+-    fn preprocessed_width(&self) -> usize {
+-        NUM_RANGE_CHECK_U16_PREPROCESSED_COLS
+     }
+ 
+     fn preprocessed_trace(&self) -> Option<RowMajorMatrix<F>> {
+--- a/libs/mopro/plonky3-adapter/src/sha512_air/air.rs
++++ b/libs/mopro/plonky3-adapter/src/sha512_air/air.rs
+@@ -68,14 +68,6 @@
+     }
+     fn max_constraint_degree(&self) -> Option<usize> {
+         Some(3)
+-    }
+-
+-    fn preprocessed_width(&self) -> usize {
+-        if self.num_real_rows == 0 {
+-            0
+-        } else {
+-            NUM_SHA512_PREPROCESSED_COLS
+-        }
+     }
+ 
+     fn preprocessed_trace(&self) -> Option<RowMajorMatrix<F>> {
+--- a/libs/mopro/plonky3-adapter/src/slip10_air/air.rs
++++ b/libs/mopro/plonky3-adapter/src/slip10_air/air.rs
+@@ -80,10 +80,6 @@
+         // is deg 2. Cap 3 with headroom.
+         Some(3)
+     }
+-    fn preprocessed_width(&self) -> usize {
+-        NUM_SLIP10_AIR_PREPROCESSED_COLS
+-    }
+-
+     fn preprocessed_trace(&self) -> Option<RowMajorMatrix<F>> {
+         let mut values = vec![F::ZERO; SLIP10_AIR_TRACE_HEIGHT * NUM_SLIP10_AIR_PREPROCESSED_COLS];
+         // Row 0: is_extract_row = 1. Row 1: padding (= 0).
+--- a/libs/mopro/plonky3-adapter/src/slip10_air/tests.rs
++++ b/libs/mopro/plonky3-adapter/src/slip10_air/tests.rs
+@@ -7,7 +7,8 @@
+ #![cfg(test)]
+ 
+ use p3_air::{Air, BaseAir};
+-use p3_batch_stark::{prove_batch, verify_batch, ProverData, StarkInstance};
++use p3_batch_stark::{verify_batch, ProverData, StarkInstance};
++use crate::engine_compat::prove_batch;
+ use p3_field::{Field, PrimeCharacteristicRing, PrimeField32};
+ use crate::lookup_compat::Lookup;
+ use crate::lookup_compat::LookupAir;
+@@ -52,14 +53,6 @@
+             Self::Slip10(inner) => <Slip10Air as BaseAir<F>>::max_constraint_degree(inner),
+         }
+     }
+-    fn preprocessed_width(&self) -> usize {
+-        match self {
+-            Self::Sha512(inner) => <Sha512Air as BaseAir<F>>::preprocessed_width(inner),
+-            Self::Slip10Hmac(inner) => <Slip10HmacAir as BaseAir<F>>::preprocessed_width(inner),
+-            Self::Slip10(inner) => <Slip10Air as BaseAir<F>>::preprocessed_width(inner),
+-        }
+-    }
+-
+     fn preprocessed_trace(&self) -> Option<RowMajorMatrix<F>> {
+         match self {
+             Self::Sha512(inner) => <Sha512Air as BaseAir<F>>::preprocessed_trace(inner),
+@@ -89,7 +82,7 @@
+     }
+ }
+ 
+-impl<AB: p3_lookup::InteractionBuilder> Air<AB> for BenchAir
++impl<AB: crate::lookup_compat::InteractionBuilder> Air<AB> for BenchAir
+ where
+     AB::F: Field + Clone + Send + Sync,
+ {
+@@ -331,7 +324,7 @@
+ 
+     let config = make_config();
+     let prover_data =
+-        ProverData::from_airs_and_degrees(&config, &mut airs, &ext_log_heights).expect("valid STARK proving inputs");
++        crate::engine_compat::from_airs_and_degrees(&config, &mut airs, &ext_log_heights).expect("valid STARK proving inputs");
+     let traces = [&sha_trace, &slip10_hmac_trace, &slip10_air_witness.trace];
+ 
+     let path_index_to_be_byte_pv = |index: u32| -> [Val; NUM_PATH_INDEX_BE_BYTES] {
+@@ -355,7 +348,7 @@
+ 
+     let common = &prover_data.common;
+     let instances =
+-        StarkInstance::new_multiple(&airs, &traces, &public_values_per_instance);
++        StarkInstance::new_multiple(&airs, &traces, &public_values_per_instance, &prover_data.common);
+     let proof = prove_batch(&config, &instances, &prover_data).expect("valid STARK proving inputs");
+ 
+     let public_values_for_verify = vec![
