@@ -368,8 +368,7 @@ pub fn eval_state_packed_equals_h_out_bits<AB: AirBuilder>(
             let mut bit_packed: AB::Expr = AB::Expr::ZERO;
             for bit_offset in 0..BITS_PER_LIMB {
                 let pow: AB::Expr = AB::Expr::from_u32(1u32 << bit_offset);
-                let bit_idx =
-                    word_index * WORD_BITS + limb_index * BITS_PER_LIMB + bit_offset;
+                let bit_idx = word_index * WORD_BITS + limb_index * BITS_PER_LIMB + bit_offset;
                 let bit_expr: AB::Expr = h_out_bits[bit_idx].into();
                 bit_packed = bit_packed + pow * bit_expr;
             }

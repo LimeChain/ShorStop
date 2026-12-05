@@ -65,10 +65,7 @@ pub fn generate_trace<F: PrimeField64>(
     // accumulates 2^bit_pos · scalar_bit per row. At byte-end rows
     // the value matches `scalar_packed[byte_index]` (the AIR's PV).
     let mut byte_accumulator: u64 = 0;
-    for (bit_index, row_chunk) in trace_values
-        .chunks_exact_mut(NUM_ED25519_COLS)
-        .enumerate()
-    {
+    for (bit_index, row_chunk) in trace_values.chunks_exact_mut(NUM_ED25519_COLS).enumerate() {
         let scalar_bit_value = scalar_bit_at(scalar_bytes_le, bit_index);
         let bit_pos_in_byte = bit_index % 8;
         let bit_weight = 1u64 << bit_pos_in_byte;
@@ -395,7 +392,10 @@ fn write_mul_witness_to_columns<F: PrimeField64>(
     carry_destination: &mut [F; NUM_MUL_CARRY_CELLS],
     witness: &MulWitness,
 ) {
-    for (slot, &limb) in quotient_destination.iter_mut().zip(witness.quotient_limbs.iter()) {
+    for (slot, &limb) in quotient_destination
+        .iter_mut()
+        .zip(witness.quotient_limbs.iter())
+    {
         *slot = F::from_u64(limb as u64);
     }
     for (slot, &carry_value) in carry_destination.iter_mut().zip(witness.carries.iter()) {
@@ -460,8 +460,7 @@ mod tests {
     /// Sanity: `invert(invert(a)) == a`; `a · invert(a) == 1`.
     #[test]
     fn invert_round_trip() {
-        let value =
-            FieldLimbs::from_limbs(crate::ed25519_air::constants::BASE_POINT_X_LIMBS);
+        let value = FieldLimbs::from_limbs(crate::ed25519_air::constants::BASE_POINT_X_LIMBS);
         let inverse = value.invert();
         let inverse_of_inverse = inverse.invert();
         assert_eq!(value, inverse_of_inverse);
@@ -529,8 +528,7 @@ mod tests {
             scalar_bytes[31] &= 0x7F;
             scalar_bytes[31] |= 0x40;
 
-            let (_unused_trace, final_accumulator) =
-                generate_trace::<BabyBear>(&scalar_bytes);
+            let (_unused_trace, final_accumulator) = generate_trace::<BabyBear>(&scalar_bytes);
             assert_eq!(
                 compress(&final_accumulator),
                 dalek_pubkey(&scalar_bytes),

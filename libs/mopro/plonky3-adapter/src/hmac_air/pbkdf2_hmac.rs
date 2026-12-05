@@ -397,15 +397,20 @@ impl<F: Field> LookupAir<F> for Pbkdf2HmacAir {
         }
 
         let h_out_limbs: Vec<SymbolicExpression<F>> = main_local
-            .h_out_packed.iter().map(|&limb| limb.into()).collect();
+            .h_out_packed
+            .iter()
+            .map(|&limb| limb.into())
+            .collect();
         // Prefix length is 128 bytes for both HMAC categories.
         // First-inner and standard blocks retain all 64 block limbs, including
         // separator, zero padding, and the complete 128-bit big-endian length.
         let first_inner_block_limbs = packed_block_for_padded_msg::<F>(
-            &main_local.msg_packed.map(Into::into), FIRST_ITER_MSG_BYTE_LEN,
+            &main_local.msg_packed.map(Into::into),
+            FIRST_ITER_MSG_BYTE_LEN,
         );
         let standard_block_limbs = packed_block_for_padded_msg::<F>(
-            &main_local.msg_packed.map(Into::into), STANDARD_MSG_BYTE_LEN,
+            &main_local.msg_packed.map(Into::into),
+            STANDARD_MSG_BYTE_LEN,
         );
 
         // Multiplicities retain the preprocessed real-row selectors unchanged:
@@ -417,12 +422,21 @@ impl<F: Field> LookupAir<F> for Pbkdf2HmacAir {
         let mult_other_inner: SymbolicExpression<F> = preprocessed_local.is_other_inner.into();
         let mult_outer = role;
 
-        let tuple_first_inner =
-            compression_tuple_from_limbs::<F>(&h_in_limbs_ipad, &first_inner_block_limbs, &h_out_limbs);
-        let tuple_other_inner =
-            compression_tuple_from_limbs::<F>(&h_in_limbs_ipad, &standard_block_limbs, &h_out_limbs);
-        let tuple_outer =
-            compression_tuple_from_limbs::<F>(&h_in_limbs_opad, &standard_block_limbs, &h_out_limbs);
+        let tuple_first_inner = compression_tuple_from_limbs::<F>(
+            &h_in_limbs_ipad,
+            &first_inner_block_limbs,
+            &h_out_limbs,
+        );
+        let tuple_other_inner = compression_tuple_from_limbs::<F>(
+            &h_in_limbs_ipad,
+            &standard_block_limbs,
+            &h_out_limbs,
+        );
+        let tuple_outer = compression_tuple_from_limbs::<F>(
+            &h_in_limbs_opad,
+            &standard_block_limbs,
+            &h_out_limbs,
+        );
 
         let bus_kind = || Kind::Global(SHA512_COMPRESSIONS_BUS_NAME.to_string());
         let mut lookups: Vec<Lookup<F>> = Vec::with_capacity(4);
@@ -635,19 +649,24 @@ fn packed_block_for_padded_msg<F: Field>(
     msg: &[SymbolicExpression<F>; NUM_MSG_LIMBS],
     msg_byte_len: usize,
 ) -> Vec<SymbolicExpression<F>> {
-    assert!(matches!(msg_byte_len, FIRST_ITER_MSG_BYTE_LEN | STANDARD_MSG_BYTE_LEN));
+    assert!(matches!(
+        msg_byte_len,
+        FIRST_ITER_MSG_BYTE_LEN | STANDARD_MSG_BYTE_LEN
+    ));
     let zero_msg = [0u8; STANDARD_MSG_BYTE_LEN];
     let padding_words = sha512_pad_single_block(&zero_msg[..msg_byte_len], 128);
-    (0..BLOCK_WORDS * U64_LIMBS).map(|limb| {
-        let word = limb / U64_LIMBS;
-        let in_word = limb % U64_LIMBS;
-        let byte = word * 8 + 6 - 2 * in_word;
-        if byte < msg_byte_len {
-            msg[word * U64_LIMBS + in_word].clone()
-        } else {
-            F::from_u64((padding_words[word] >> (16 * in_word)) & 0xffff).into()
-        }
-    }).collect()
+    (0..BLOCK_WORDS * U64_LIMBS)
+        .map(|limb| {
+            let word = limb / U64_LIMBS;
+            let in_word = limb % U64_LIMBS;
+            let byte = word * 8 + 6 - 2 * in_word;
+            if byte < msg_byte_len {
+                msg[word * U64_LIMBS + in_word].clone()
+            } else {
+                F::from_u64((padding_words[word] >> (16 * in_word)) & 0xffff).into()
+            }
+        })
+        .collect()
 }
 
 /// Fill the message and output carriers without committing duplicate bit decompositions.

@@ -40,8 +40,8 @@ struct CavsVector {
 }
 
 fn parse_rsp(path: &str) -> Vec<CavsVector> {
-    let text = std::fs::read_to_string(path)
-        .unwrap_or_else(|e| panic!("failed to read {path}: {e}"));
+    let text =
+        std::fs::read_to_string(path).unwrap_or_else(|e| panic!("failed to read {path}: {e}"));
 
     let mut out = Vec::new();
     let mut len_bits: Option<usize> = None;
@@ -136,9 +136,7 @@ fn digest_via_air(message: &[u8]) -> ([u8; 64], Vec<u64>) {
         // Decode H_out of this row to chain into next row's H_in.
         let digest_bytes = h_out_bytes_be(row);
         for j in 0..STATE_WORDS {
-            state[j] = u64::from_be_bytes(
-                digest_bytes[j * 8..(j + 1) * 8].try_into().unwrap(),
-            );
+            state[j] = u64::from_be_bytes(digest_bytes[j * 8..(j + 1) * 8].try_into().unwrap());
         }
     }
     let last = &all_rows[(blocks.len() - 1) * NUM_SHA512_COLS..];
@@ -151,10 +149,7 @@ fn digest_via_air(message: &[u8]) -> ([u8; 64], Vec<u64>) {
 /// valid because the AIR has no transition constraints).
 fn babybear_trace_from_u64(rows_u64: &[u64], n_rows: usize) -> RowMajorMatrix<BabyBear> {
     let padded_n = n_rows.next_power_of_two().max(2);
-    let mut values: Vec<BabyBear> = rows_u64
-        .iter()
-        .map(|&v| BabyBear::from_u64(v))
-        .collect();
+    let mut values: Vec<BabyBear> = rows_u64.iter().map(|&v| BabyBear::from_u64(v)).collect();
     let first_row = values[..NUM_SHA512_COLS].to_vec();
     while values.len() < padded_n * NUM_SHA512_COLS {
         values.extend_from_slice(&first_row);
@@ -232,7 +227,10 @@ fn nist_subset_passes_check_constraints() {
             .unwrap_or_else(|| panic!("no NIST vector with Len = {target} bits"));
 
         let (digest, rows_u64) = digest_via_air(&v.message);
-        assert_eq!(digest, v.expected_digest, "digest precondition for Len={target}");
+        assert_eq!(
+            digest, v.expected_digest,
+            "digest precondition for Len={target}"
+        );
 
         let n_rows = rows_u64.len() / NUM_SHA512_COLS;
         let trace = babybear_trace_from_u64(&rows_u64, n_rows);

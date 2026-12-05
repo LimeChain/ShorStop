@@ -9,7 +9,7 @@ use core::borrow::BorrowMut;
 use p3_field::PrimeField64;
 use p3_matrix::dense::RowMajorMatrix;
 
-use crate::range_check_u16_air::columns::{NUM_RANGE_CHECK_U16_COLS, RangeCheckU16Cols};
+use crate::range_check_u16_air::columns::{RangeCheckU16Cols, NUM_RANGE_CHECK_U16_COLS};
 use crate::range_check_u16_air::constants::TABLE_HEIGHT;
 
 /// Build the range-check AIR's main trace from a flat list of values

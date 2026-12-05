@@ -2,6 +2,9 @@
 
 ***Post-Quantum Fund Recovery via ZK-Proofs***
 
+Current Solana work: [corrected derivation](docs/solana-address-derivation.md), [combined circuit optimizations](docs/plonky3-circuit-experiments.md), and [the upstream lookup privacy upgrade](docs/plonky3-lookup-privacy.md).
+The benchmark tables below include historical profiles; the current profile has no established end-to-end post-quantum security rating.
+
 Shor Stop is a proof of concept that lets the owner of a legacy elliptic-curve account move funds into a post-quantum account without ever exposing the seed phrase. The user proves, in zero knowledge, that they know a BIP-39 mnemonic whose derived address matches the legacy account, and that the proof is bound to a specific post-quantum public key. A smart contract verifies the proof and authorises a one-time transfer.
 
 ## Why this project exists

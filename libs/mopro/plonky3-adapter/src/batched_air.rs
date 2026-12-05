@@ -4,10 +4,10 @@
 //! `prove_batch` requires a homogeneous AIR slice; this enum delegates
 //! every `BaseAir`, `Air`, and `LookupAir` method to the active variant.
 
-use p3_air::{Air, BaseAir};
-use p3_field::{Field, PrimeCharacteristicRing};
 use crate::lookup_compat::Lookup;
 use crate::lookup_compat::LookupAir;
+use p3_air::{Air, BaseAir};
+use p3_field::{Field, PrimeCharacteristicRing};
 use p3_matrix::dense::RowMajorMatrix;
 
 use crate::ed25519_air::air::Ed25519Air;

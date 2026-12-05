@@ -2,8 +2,9 @@
 
 This note reports four independent circuit experiments against a corrected ShorStop baseline at commit `c5b73c4`.
 The candidates preserve the 2,048-iteration PBKDF2 workload, the complete SLIP-0010 and Ed25519 relation, and the configured proof security settings.
-The individual candidates were measured separately before combination.
-This PR adopts their combined candidate E as the production circuit, identified by artifact version 7 on Plonky3 0.8.0.
+The individual patches remain historical reproduction records.
+The current adapter combines all four changes with the [upstream lookup privacy upgrade](plonky3-lookup-privacy.md) as artifact profile 9.
+The measurements below describe the earlier engine and unmasked experiment profiles.
 
 ## Independent candidates and results
 
@@ -52,7 +53,8 @@ The combined [E patch](benchmarks/plonky3-variant-e-combined.patch) combines A, 
 
 Each measured variant has three warm samples, and proof-of-work search introduces timing variation, so small timing differences are not conclusive.
 These results describe the recorded host and configuration and do not establish performance on other hardware.
-This comparison does not change lookup privacy or make a security claim about it; see the [chain adapter notes](chain-adapters.md) for the deferred privacy remediation.
+These historical experiment profiles retain the unmasked lookup totals and do not establish private proofs.
+The current adapter's [optimized privacy profile](plonky3-lookup-privacy.md) ports the combined changes onto the upstream fix and has separate validation and measurements.
 
 E combines A, B, C, and D in one 13-file experimental patch.
 It passed 62 focused checks and the full 2,048-iteration fixture.
@@ -65,6 +67,7 @@ The table reports warm1–warm3 medians and ranges from `run-combined-1`; it com
 | E combined | 21.327 [20.927–22.725] | 1.038 [1.030–1.038] | 16.53 [16.53–16.53] | 7.64 [7.64–7.64] | 7.61 [7.60–7.61] |
 
 Against that paired baseline, E's medians show 18.31% lower proving time, 19.60% lower verification time, 34.38% smaller proof size, 9.26% lower peak RSS, and 10.11% lower Darwin footprint.
-The combined E circuit is adopted in the adapter source; the retained patches reproduce the historical experiments.
+The original E patch remains the historical artifact-version-7 experiment.
+Its circuit changes have since been ported into the current artifact-version-9 adapter with native lookup masking.
 See the [combined manifest](benchmarks/plonky3-circuit-combined-manifest.json) for its inputs.
 Earlier engine-version comparisons are a separate study and are not the paired baseline reported here.

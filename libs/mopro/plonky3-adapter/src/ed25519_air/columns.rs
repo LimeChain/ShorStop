@@ -246,8 +246,7 @@ pub const NUM_ED25519_PREPROCESSED_COLS: usize = size_of::<Ed25519PreprocessedCo
 impl<T> Borrow<Ed25519PreprocessedCols<T>> for [T] {
     fn borrow(&self) -> &Ed25519PreprocessedCols<T> {
         debug_assert_eq!(self.len(), NUM_ED25519_PREPROCESSED_COLS);
-        let (prefix, shorts, suffix) =
-            unsafe { self.align_to::<Ed25519PreprocessedCols<T>>() };
+        let (prefix, shorts, suffix) = unsafe { self.align_to::<Ed25519PreprocessedCols<T>>() };
         debug_assert!(prefix.is_empty(), "alignment mismatch");
         debug_assert!(suffix.is_empty(), "alignment mismatch");
         debug_assert_eq!(shorts.len(), 1);
@@ -258,8 +257,7 @@ impl<T> Borrow<Ed25519PreprocessedCols<T>> for [T] {
 impl<T> BorrowMut<Ed25519PreprocessedCols<T>> for [T] {
     fn borrow_mut(&mut self) -> &mut Ed25519PreprocessedCols<T> {
         debug_assert_eq!(self.len(), NUM_ED25519_PREPROCESSED_COLS);
-        let (prefix, shorts, suffix) =
-            unsafe { self.align_to_mut::<Ed25519PreprocessedCols<T>>() };
+        let (prefix, shorts, suffix) = unsafe { self.align_to_mut::<Ed25519PreprocessedCols<T>>() };
         debug_assert!(prefix.is_empty(), "alignment mismatch");
         debug_assert!(suffix.is_empty(), "alignment mismatch");
         debug_assert_eq!(shorts.len(), 1);

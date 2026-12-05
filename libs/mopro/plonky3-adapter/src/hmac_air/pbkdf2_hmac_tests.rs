@@ -75,12 +75,8 @@ fn pbkdf2_witness_u1_matches_reference_hmac() {
     let opad_state_words = read_state_from_pv(&keysched_pv, STATE_WORDS * 4);
 
     let _ = FIRST_ITER_MSG_BYTE_LEN; // documentation cross-link
-    let witness = generate_pbkdf2_hmac_witness::<Val>(
-        1,
-        ipad_state_words,
-        opad_state_words,
-        &salt_plus_int1,
-    );
+    let witness =
+        generate_pbkdf2_hmac_witness::<Val>(1, ipad_state_words, opad_state_words, &salt_plus_int1);
 
     let expected_u1 = reference_hmac_sha512(key, &salt_plus_int1);
     assert_eq!(witness.u_digests.len(), 1);

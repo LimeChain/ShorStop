@@ -186,4 +186,36 @@ mod adapter_input_tests {
         ));
         assert!(matches!(result, Err(MoproError::Plonky3Error(_))));
     }
+    #[test]
+    #[ignore = "full production proof; run under the bounded supervisor"]
+    fn production_solana_roundtrip_matches_independent_fixture() {
+        let runtime = runtime();
+        let pq_destination = vec![0xa5; 32];
+        let blockhash = vec![0x5a; 32];
+        let proved = runtime
+            .block_on(plonky3_prove_bip39_to_solana(
+                b"abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about".to_vec(),
+                pq_destination.clone(),
+                blockhash.clone(),
+                0,
+                0,
+                2048,
+            ))
+            .expect("production native Solana proof");
+        if let Some(path) = std::env::var_os("SHORSTOP_NATIVE_PROOF_PATH") {
+            std::fs::write(path, &proved.proof).expect("save production native proof");
+        }
+        let verified = runtime
+            .block_on(plonky3_verify_bip39_to_solana(proved.proof))
+            .expect("verify production native Solana proof");
+        // Independent fixture for m/44'/501'/0'/0', with an empty passphrase.
+        let expected_address = [
+            0xf0, 0x36, 0x27, 0x62, 0x46, 0xa7, 0x5b, 0x9d, 0xe3, 0x34, 0x9e, 0xd4, 0x2b, 0x15,
+            0xe2, 0x32, 0xf6, 0x51, 0x8f, 0xc2, 0x0f, 0x5f, 0xcd, 0x4f, 0x1d, 0x64, 0xe8, 0x1f,
+            0x9b, 0xd2, 0x58, 0xf7,
+        ];
+        assert_eq!(verified.solana_address, expected_address);
+        assert_eq!(verified.pq_destination_address, pq_destination);
+        assert_eq!(verified.recent_blockhash, blockhash);
+    }
 }

@@ -30,7 +30,7 @@
 use core::borrow::BorrowMut;
 use std::panic::AssertUnwindSafe;
 
-use p3_batch_stark::{ProverData, StarkInstance, prove_batch, verify_batch};
+use p3_batch_stark::{prove_batch, verify_batch, ProverData, StarkInstance};
 use p3_field::PrimeCharacteristicRing;
 use p3_matrix::dense::RowMajorMatrix;
 
@@ -42,7 +42,7 @@ use crate::ed25519_air::prove_verify_helpers::{build_batched_inputs, BatchedInpu
 use crate::ed25519_air::prove_verify_tests::{
     ED25519_EXT_TRACE_LOG_HEIGHT, RANGE_CHECK_EXT_TABLE_LOG_HEIGHT,
 };
-use crate::{Val, make_config};
+use crate::{make_config, Val};
 
 fn sample_clamped_scalar() -> [u8; 32] {
     let mut scalar_bytes = [0u8; 32];
@@ -54,10 +54,7 @@ fn sample_clamped_scalar() -> [u8; 32] {
     scalar_bytes
 }
 
-fn row_columns_mut(
-    trace: &mut RowMajorMatrix<Val>,
-    row_index: usize,
-) -> &mut Ed25519Cols<Val> {
+fn row_columns_mut(trace: &mut RowMajorMatrix<Val>, row_index: usize) -> &mut Ed25519Cols<Val> {
     let row_offset = row_index * NUM_ED25519_COLS;
     let row_slice: &mut [Val] = &mut trace.values[row_offset..row_offset + NUM_ED25519_COLS];
     row_slice.borrow_mut()
@@ -82,15 +79,17 @@ fn prove_and_verify_verdict(mut inputs: BatchedInputs) -> Result<(), String> {
     let prover_data = ProverData::from_airs_and_degrees(
         &config,
         &mut inputs.airs,
-        &[ED25519_EXT_TRACE_LOG_HEIGHT, RANGE_CHECK_EXT_TABLE_LOG_HEIGHT],
-    ).expect("valid STARK proving inputs");
+        &[
+            ED25519_EXT_TRACE_LOG_HEIGHT,
+            RANGE_CHECK_EXT_TABLE_LOG_HEIGHT,
+        ],
+    )
+    .expect("valid STARK proving inputs");
     let traces = [&inputs.ed25519_trace, &inputs.range_check_trace];
-    let public_values_per_instance =
-        [inputs.ed25519_public_values.clone(), Vec::<Val>::new()];
+    let public_values_per_instance = [inputs.ed25519_public_values.clone(), Vec::<Val>::new()];
 
     let common = &prover_data.common;
-    let instances =
-        StarkInstance::new_multiple(&inputs.airs, &traces, &public_values_per_instance);
+    let instances = StarkInstance::new_multiple(&inputs.airs, &traces, &public_values_per_instance);
 
     let previous_panic_hook = std::panic::take_hook();
     std::panic::set_hook(Box::new(|_| {}));
@@ -127,8 +126,7 @@ fn assert_family_catches_corruption(
     // Sanity: full constraint set rejects the corruption.
     let mut inputs = build_batched_inputs(&sample_clamped_scalar());
     apply_corruption(&mut inputs);
-    let verdict_full =
-        prove_and_verify_verdict(inputs);
+    let verdict_full = prove_and_verify_verdict(inputs);
     assert!(
         verdict_full.is_err(),
         "{audit_label}: with all constraints enabled, the corruption \
@@ -292,8 +290,8 @@ fn scalar_clamping_is_load_bearing() {
         },
         |inputs| {
             // Row 0 is clamp-low-zero-bit (must be 0). Set to 1.
-            row_columns_mut(&mut inputs.ed25519_trace, CLAMP_LOW_ZERO_BITS_POS[0])
-                .scalar_bit = Val::ONE;
+            row_columns_mut(&mut inputs.ed25519_trace, CLAMP_LOW_ZERO_BITS_POS[0]).scalar_bit =
+                Val::ONE;
         },
     );
 }
@@ -335,13 +333,13 @@ fn find_swappable_distinct_cells_in_column<F>(
 where
     F: Fn(&Ed25519Cols<Val>) -> Val,
 {
-    use core::borrow::Borrow;
     use crate::ed25519_air::constants::NUM_ROWS_PER_SCALAR_MUL;
+    use core::borrow::Borrow;
     let mut first: Option<(usize, Val)> = None;
     for row_index in 1..NUM_ROWS_PER_SCALAR_MUL.saturating_sub(1) {
         let row_offset = row_index * NUM_ED25519_COLS;
-        let row_slice: &[Val] = &inputs.ed25519_trace.values
-            [row_offset..row_offset + NUM_ED25519_COLS];
+        let row_slice: &[Val] =
+            &inputs.ed25519_trace.values[row_offset..row_offset + NUM_ED25519_COLS];
         let columns: &Ed25519Cols<Val> = row_slice.borrow();
         let value = column_at(columns);
         match first {
@@ -384,10 +382,8 @@ fn swap_mul_a_quotient_limb_between_rows(
 #[test]
 fn mul_a_is_load_bearing() {
     let baseline_inputs = build_batched_inputs(&sample_clamped_scalar());
-    let (row_a, row_b, _, _) = find_swappable_distinct_cells_in_column(
-        &baseline_inputs,
-        |cols| cols.mul_a_quotient[0],
-    );
+    let (row_a, row_b, _, _) =
+        find_swappable_distinct_cells_in_column(&baseline_inputs, |cols| cols.mul_a_quotient[0]);
     assert_family_catches_corruption(
         "mul_a",
         ConstraintMask {
@@ -395,12 +391,7 @@ fn mul_a_is_load_bearing() {
             ..ConstraintMask::ALL_ENABLED
         },
         |inputs| {
-            swap_mul_a_quotient_limb_between_rows(
-                &mut inputs.ed25519_trace,
-                row_a,
-                row_b,
-                0,
-            );
+            swap_mul_a_quotient_limb_between_rows(&mut inputs.ed25519_trace, row_a, row_b, 0);
         },
     );
 }
@@ -413,7 +404,9 @@ fn swap_mul_quotient_limb_between_rows(
     row_a: usize,
     row_b: usize,
     limb_index: usize,
-    select_column: impl Fn(&mut Ed25519Cols<Val>) -> &mut [Val; crate::ed25519_air::constants::NUM_LIMBS],
+    select_column: impl Fn(
+        &mut Ed25519Cols<Val>,
+    ) -> &mut [Val; crate::ed25519_air::constants::NUM_LIMBS],
 ) {
     let stride = NUM_ED25519_COLS;
     let (left, right) = trace.values.split_at_mut(row_b * stride);
@@ -432,10 +425,8 @@ fn swap_mul_quotient_limb_between_rows(
 #[test]
 fn mul_b_is_load_bearing() {
     let baseline_inputs = build_batched_inputs(&sample_clamped_scalar());
-    let (row_a, row_b, _, _) = find_swappable_distinct_cells_in_column(
-        &baseline_inputs,
-        |cols| cols.mul_b_quotient[0],
-    );
+    let (row_a, row_b, _, _) =
+        find_swappable_distinct_cells_in_column(&baseline_inputs, |cols| cols.mul_b_quotient[0]);
     assert_family_catches_corruption(
         "mul_b",
         ConstraintMask {
@@ -457,10 +448,8 @@ fn mul_b_is_load_bearing() {
 #[test]
 fn mul_c_is_load_bearing() {
     let baseline_inputs = build_batched_inputs(&sample_clamped_scalar());
-    let (row_a, row_b, _, _) = find_swappable_distinct_cells_in_column(
-        &baseline_inputs,
-        |cols| cols.mul_c_quotient[0],
-    );
+    let (row_a, row_b, _, _) =
+        find_swappable_distinct_cells_in_column(&baseline_inputs, |cols| cols.mul_c_quotient[0]);
     assert_family_catches_corruption(
         "mul_c",
         ConstraintMask {
@@ -486,10 +475,9 @@ fn output_mul_transitions_is_load_bearing() {
     // we evade with a cross-row swap). Disabling
     // `output_mul_transitions` should let the swap through.
     let baseline_inputs = build_batched_inputs(&sample_clamped_scalar());
-    let (row_a, row_b, _, _) = find_swappable_distinct_cells_in_column(
-        &baseline_inputs,
-        |cols| cols.mul_xprime_quotient[0],
-    );
+    let (row_a, row_b, _, _) = find_swappable_distinct_cells_in_column(&baseline_inputs, |cols| {
+        cols.mul_xprime_quotient[0]
+    });
     assert_family_catches_corruption(
         "output_mul_transitions",
         ConstraintMask {
@@ -514,16 +502,16 @@ fn linear_modular_chain_is_load_bearing() {
     // swap one carry cell between two rows where it has distinct
     // honest values; the LogUp multiset is preserved, only the
     // per-position closure of the linear-mod chain breaks.
-    use core::borrow::Borrow;
     use crate::ed25519_air::constants::NUM_ROWS_PER_SCALAR_MUL;
+    use core::borrow::Borrow;
     let baseline_inputs = build_batched_inputs(&sample_clamped_scalar());
     // Find two rows where linear_e_carry[0] differs.
     let mut first: Option<(usize, Val)> = None;
     let mut found_pair: Option<(usize, usize)> = None;
     for row_index in 1..NUM_ROWS_PER_SCALAR_MUL.saturating_sub(1) {
         let row_offset = row_index * NUM_ED25519_COLS;
-        let row_slice: &[Val] = &baseline_inputs.ed25519_trace.values
-            [row_offset..row_offset + NUM_ED25519_COLS];
+        let row_slice: &[Val] =
+            &baseline_inputs.ed25519_trace.values[row_offset..row_offset + NUM_ED25519_COLS];
         let columns: &Ed25519Cols<Val> = row_slice.borrow();
         let value = columns.linear_e_carry[0];
         if let Some((other_row, other_value)) = first {

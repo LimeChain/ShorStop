@@ -1631,9 +1631,9 @@ checksum = "d211803b9b6b570f68772237e415a029d5a50c65d382910b879fb19d3271f94d"
 [[package]]
 name = "p3-air"
 version = "0.8.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "be7a317aa82ba3d758229db6dd1e2baa75f9aa6f1179d98b3b1e0c2c6b930d59"
+source = "git+https://github.com/Plonky3/Plonky3?rev=62b250308b405e4a03181f0884d55b504d1657f3#62b250308b405e4a03181f0884d55b504d1657f3"
 dependencies = [
+ "hashbrown 0.17.2",
  "p3-field",
  "p3-matrix",
  "serde",
@@ -1644,8 +1644,7 @@ dependencies = [
 [[package]]
 name = "p3-baby-bear"
 version = "0.8.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "923c206a5680448c97314ab1cd86064608988513535a5532e35e1da8258f4a0d"
+source = "git+https://github.com/Plonky3/Plonky3?rev=62b250308b405e4a03181f0884d55b504d1657f3#62b250308b405e4a03181f0884d55b504d1657f3"
 dependencies = [
  "p3-field",
  "p3-mds",
@@ -1659,8 +1658,7 @@ dependencies = [
 [[package]]
 name = "p3-batch-stark"
 version = "0.8.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3de9ea6d9df5aaa3bcd70a2deb1be64b88281f0908f7b5032079dc1b1b1ead02"
+source = "git+https://github.com/Plonky3/Plonky3?rev=62b250308b405e4a03181f0884d55b504d1657f3#62b250308b405e4a03181f0884d55b504d1657f3"
 dependencies = [
  "hashbrown 0.17.2",
  "p3-air",
@@ -1680,8 +1678,7 @@ dependencies = [
 [[package]]
 name = "p3-challenger"
 version = "0.8.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "92cccaed1c107ad279e76dfd10aa71cff1c1898eb282f406288ad556e65e5a8f"
+source = "git+https://github.com/Plonky3/Plonky3?rev=62b250308b405e4a03181f0884d55b504d1657f3#62b250308b405e4a03181f0884d55b504d1657f3"
 dependencies = [
  "p3-field",
  "p3-keccak",
@@ -1695,13 +1692,13 @@ dependencies = [
 [[package]]
 name = "p3-commit"
 version = "0.8.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7e53fe56a74c49a5511a68d0953527b8efc7e68d729bf773be5d1f34998b81e7"
+source = "git+https://github.com/Plonky3/Plonky3?rev=62b250308b405e4a03181f0884d55b504d1657f3#62b250308b405e4a03181f0884d55b504d1657f3"
 dependencies = [
  "itertools 0.15.0",
  "p3-dft",
  "p3-field",
  "p3-matrix",
+ "p3-maybe-rayon",
  "p3-util",
  "serde",
  "thiserror 2.0.18",
@@ -1710,8 +1707,7 @@ dependencies = [
 [[package]]
 name = "p3-dft"
 version = "0.8.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "03c2282e0a50da4b65c508fdcf4b12ce9db65aa0efa9b521a361b8565815d2b8"
+source = "git+https://github.com/Plonky3/Plonky3?rev=62b250308b405e4a03181f0884d55b504d1657f3#62b250308b405e4a03181f0884d55b504d1657f3"
 dependencies = [
  "itertools 0.15.0",
  "p3-field",
@@ -1725,8 +1721,7 @@ dependencies = [
 [[package]]
 name = "p3-field"
 version = "0.8.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b7cc6ecaf9cd198bb7d3b07eedf0c1524ca8fff07cffe8928785e302f45156cf"
+source = "git+https://github.com/Plonky3/Plonky3?rev=62b250308b405e4a03181f0884d55b504d1657f3#62b250308b405e4a03181f0884d55b504d1657f3"
 dependencies = [
  "itertools 0.15.0",
  "num-bigint 0.5.1",
@@ -1741,8 +1736,7 @@ dependencies = [
 [[package]]
 name = "p3-fri"
 version = "0.8.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9571ee760e131fc7f63115ded567d3b3d0f6d587c35b16818e266c9d6bd3bc9d"
+source = "git+https://github.com/Plonky3/Plonky3?rev=62b250308b405e4a03181f0884d55b504d1657f3#62b250308b405e4a03181f0884d55b504d1657f3"
 dependencies = [
  "itertools 0.15.0",
  "p3-challenger",
@@ -1763,9 +1757,9 @@ dependencies = [
 [[package]]
 name = "p3-keccak"
 version = "0.8.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "649a30fbdf0592023f0964563afc118a22c09eb7c214f87f7fd6ea9080930748"
+source = "git+https://github.com/Plonky3/Plonky3?rev=62b250308b405e4a03181f0884d55b504d1657f3#62b250308b405e4a03181f0884d55b504d1657f3"
 dependencies = [
+ "cpufeatures 0.3.0",
  "p3-symmetric",
  "p3-util",
  "tiny-keccak",
@@ -1774,8 +1768,7 @@ dependencies = [
 [[package]]
 name = "p3-keccak-air"
 version = "0.8.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2f27eece036ec32f0e29f7e258321c94596c04ed1d75473df85d1d44dcc70658"
+source = "git+https://github.com/Plonky3/Plonky3?rev=62b250308b405e4a03181f0884d55b504d1657f3#62b250308b405e4a03181f0884d55b504d1657f3"
 dependencies = [
  "p3-air",
  "p3-field",
@@ -1789,8 +1782,7 @@ dependencies = [
 [[package]]
 name = "p3-lookup"
 version = "0.8.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "171ef0dbef4d758389569ab7a226236b8a4c529a0b19719ae15da878f7c06716"
+source = "git+https://github.com/Plonky3/Plonky3?rev=62b250308b405e4a03181f0884d55b504d1657f3#62b250308b405e4a03181f0884d55b504d1657f3"
 dependencies = [
  "hashbrown 0.17.2",
  "itertools 0.15.0",
@@ -1807,8 +1799,7 @@ dependencies = [
 [[package]]
 name = "p3-matrix"
 version = "0.8.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "35016a778f1da67e06a56b26320cdb72fd000045576a92bbf942289cb8be12bb"
+source = "git+https://github.com/Plonky3/Plonky3?rev=62b250308b405e4a03181f0884d55b504d1657f3#62b250308b405e4a03181f0884d55b504d1657f3"
 dependencies = [
  "itertools 0.15.0",
  "p3-field",
@@ -1822,14 +1813,12 @@ dependencies = [
 [[package]]
 name = "p3-maybe-rayon"
 version = "0.8.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fe1d83295d958b3d098e11b7868ac35c866c9c0432ce5266b90f7844dad513de"
+source = "git+https://github.com/Plonky3/Plonky3?rev=62b250308b405e4a03181f0884d55b504d1657f3#62b250308b405e4a03181f0884d55b504d1657f3"
 
 [[package]]
 name = "p3-mds"
 version = "0.8.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b87bac3d0e7f7c5da90e833734062eaaaadf9628047b569077068fae5a2d83f3"
+source = "git+https://github.com/Plonky3/Plonky3?rev=62b250308b405e4a03181f0884d55b504d1657f3#62b250308b405e4a03181f0884d55b504d1657f3"
 dependencies = [
  "p3-dft",
  "p3-field",
@@ -1841,8 +1830,7 @@ dependencies = [
 [[package]]
 name = "p3-merkle-tree"
 version = "0.8.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "004eca9836b55d68f6a9e37a4544100495249dba6ed721763c9fce61534f12cd"
+source = "git+https://github.com/Plonky3/Plonky3?rev=62b250308b405e4a03181f0884d55b504d1657f3#62b250308b405e4a03181f0884d55b504d1657f3"
 dependencies = [
  "itertools 0.15.0",
  "p3-commit",
@@ -1861,8 +1849,7 @@ dependencies = [
 [[package]]
 name = "p3-monty-31"
 version = "0.8.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "636c04267f40c93213d19ead4c828f3ac3e8a452a0f6fb0a352db605e8d838b1"
+source = "git+https://github.com/Plonky3/Plonky3?rev=62b250308b405e4a03181f0884d55b504d1657f3#62b250308b405e4a03181f0884d55b504d1657f3"
 dependencies = [
  "itertools 0.15.0",
  "num-bigint 0.5.1",
@@ -1884,8 +1871,7 @@ dependencies = [
 [[package]]
 name = "p3-poseidon1"
 version = "0.8.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f58309738855348b9a6d9ff1d4009f4cdd04463dfa1e27552dcd25cc75b9513f"
+source = "git+https://github.com/Plonky3/Plonky3?rev=62b250308b405e4a03181f0884d55b504d1657f3#62b250308b405e4a03181f0884d55b504d1657f3"
 dependencies = [
  "p3-field",
  "p3-mds",
@@ -1896,8 +1882,7 @@ dependencies = [
 [[package]]
 name = "p3-poseidon2"
 version = "0.8.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3950061c69b220c60f76c72e6de54be97e2e5dc169a5374e9b57d6118114c8cf"
+source = "git+https://github.com/Plonky3/Plonky3?rev=62b250308b405e4a03181f0884d55b504d1657f3#62b250308b405e4a03181f0884d55b504d1657f3"
 dependencies = [
  "p3-field",
  "p3-mds",
@@ -1910,8 +1895,7 @@ dependencies = [
 [[package]]
 name = "p3-security"
 version = "0.8.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9c20542aa9e2a1249996d4cb0a461a236a58d2cf61fae712cec63c04b3765c03"
+source = "git+https://github.com/Plonky3/Plonky3?rev=62b250308b405e4a03181f0884d55b504d1657f3#62b250308b405e4a03181f0884d55b504d1657f3"
 dependencies = [
  "libm",
  "p3-air",
@@ -1924,8 +1908,7 @@ dependencies = [
 [[package]]
 name = "p3-symmetric"
 version = "0.8.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cb7b7cc37b4f9592c57bfceabc737de757267b23ae956b2e648d24461f93fb42"
+source = "git+https://github.com/Plonky3/Plonky3?rev=62b250308b405e4a03181f0884d55b504d1657f3#62b250308b405e4a03181f0884d55b504d1657f3"
 dependencies = [
  "itertools 0.15.0",
  "p3-field",
@@ -1937,8 +1920,7 @@ dependencies = [
 [[package]]
 name = "p3-uni-stark"
 version = "0.8.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d0992185743e8e406eeb1dd8ca4704d1f5246ccf2790f9b521c5455585bfa479"
+source = "git+https://github.com/Plonky3/Plonky3?rev=62b250308b405e4a03181f0884d55b504d1657f3#62b250308b405e4a03181f0884d55b504d1657f3"
 dependencies = [
  "itertools 0.15.0",
  "p3-air",
@@ -1957,8 +1939,7 @@ dependencies = [
 [[package]]
 name = "p3-util"
 version = "0.8.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b2deb6b0e30be32c696ab3cd443cc6f10b2ffce0faa31d37bd59e58789dd6df1"
+source = "git+https://github.com/Plonky3/Plonky3?rev=62b250308b405e4a03181f0884d55b504d1657f3#62b250308b405e4a03181f0884d55b504d1657f3"
 dependencies = [
  "p3-maybe-rayon",
  "serde",

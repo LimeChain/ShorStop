@@ -5,11 +5,11 @@
 //! via the `LookupAir` impl and evaluated by `eval_with_lookups` inside
 //! the prover/verifier batch flow.
 
+use crate::lookup_compat::LookupAir;
+use crate::lookup_compat::{Direction, Kind, Lookup};
 use p3_air::symbolic::{AirLayout, SymbolicAirBuilder};
 use p3_air::{Air, AirBuilder, BaseAir, SymbolicExpression, WindowAccess};
 use p3_field::{Field, PrimeCharacteristicRing};
-use crate::lookup_compat::{Direction, Kind, Lookup};
-use crate::lookup_compat::LookupAir;
 use p3_matrix::dense::RowMajorMatrix;
 
 use crate::range_check_u16_air::columns::{
@@ -98,17 +98,11 @@ impl<F: Field> LookupAir<F> for RangeCheckU16Air {
         let element_tuple: Vec<SymbolicExpression<F>> = vec![preprocessed_local[0].into()];
         let multiplicity_expression: SymbolicExpression<F> = main_local[0].into();
 
-        let lookup_inputs: [(Vec<SymbolicExpression<F>>, SymbolicExpression<F>, Direction); 1] = [(
-            element_tuple,
-            multiplicity_expression,
-            Direction::Receive,
-        )];
+        let lookup_inputs: [(Vec<SymbolicExpression<F>>, SymbolicExpression<F>, Direction); 1] =
+            [(element_tuple, multiplicity_expression, Direction::Receive)];
 
-        let lookup = LookupAir::register_lookup(
-            self,
-            Kind::Global(BUS_NAME.to_string()),
-            &lookup_inputs,
-        );
+        let lookup =
+            LookupAir::register_lookup(self, Kind::Global(BUS_NAME.to_string()), &lookup_inputs);
         vec![lookup]
     }
 }

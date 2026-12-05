@@ -315,10 +315,13 @@ fn slip_master_receives_seed_from_message_bits_only_on_row_one() {
 // Packed-carrier experiment regressions; the original tests above are unchanged.
 fn packed_reference_words(bytes: &[u8]) -> Vec<u32> {
     assert_eq!(bytes.len() % 8, 0);
-    bytes.chunks_exact(8).flat_map(|chunk| {
-        let word = u64::from_be_bytes(chunk.try_into().unwrap());
-        (0..4).map(move |limb| ((word >> (limb * 16)) & 0xffff) as u32)
-    }).collect()
+    bytes
+        .chunks_exact(8)
+        .flat_map(|chunk| {
+            let word = u64::from_be_bytes(chunk.try_into().unwrap());
+            (0..4).map(move |limb| ((word >> (limb * 16)) & 0xffff) as u32)
+        })
+        .collect()
 }
 
 fn packed_reference_block(message: &[u8]) -> [u8; 128] {
@@ -331,9 +334,10 @@ fn packed_reference_block(message: &[u8]) -> [u8; 128] {
 }
 
 fn packed_reference_tuple(state: [u64; 8], block: &[u8; 128], output: &[u8; 64]) -> Vec<u32> {
-    let mut tuple = state.into_iter().flat_map(|word| {
-        (0..4).map(move |limb| ((word >> (limb * 16)) & 0xffff) as u32)
-    }).collect::<Vec<_>>();
+    let mut tuple = state
+        .into_iter()
+        .flat_map(|word| (0..4).map(move |limb| ((word >> (limb * 16)) & 0xffff) as u32))
+        .collect::<Vec<_>>();
     tuple.extend(packed_reference_words(block));
     tuple.extend(packed_reference_words(output));
     assert_eq!(tuple.len(), 128);
@@ -342,7 +346,9 @@ fn packed_reference_tuple(state: [u64; 8], block: &[u8; 128], output: &[u8; 64])
 
 #[test]
 fn packed_pbkdf2_complete_tuples_outputs_counts_and_padding_match_reference() {
-    use crate::hmac_air::pbkdf2_hmac::{Pbkdf2HmacCols, NUM_PBKDF2_HMAC_COLS, PBKDF2_OUTPUTS_BUS_NAME};
+    use crate::hmac_air::pbkdf2_hmac::{
+        Pbkdf2HmacCols, NUM_PBKDF2_HMAC_COLS, PBKDF2_OUTPUTS_BUS_NAME,
+    };
     use crate::pbkdf2_air::{air::Pbkdf2Air, generation::generate_pbkdf2_air_witness};
     use crate::sha512_air::{
         columns::NUM_SHA512_COLS,
@@ -357,13 +363,16 @@ fn packed_pbkdf2_complete_tuples_outputs_counts_and_padding_match_reference() {
     let mut opad = [0u64; 8];
     for word in 0..8 {
         for limb in 0..4 {
-            ipad[word] |= (keys.ipad_state_packed[word * 4 + limb].as_canonical_u32() as u64) << (16 * limb);
-            opad[word] |= (keys.opad_state_packed[word * 4 + limb].as_canonical_u32() as u64) << (16 * limb);
+            ipad[word] |=
+                (keys.ipad_state_packed[word * 4 + limb].as_canonical_u32() as u64) << (16 * limb);
+            opad[word] |=
+                (keys.opad_state_packed[word * 4 + limb].as_canonical_u32() as u64) << (16 * limb);
         }
     }
     let salt = bip39_salt_plus_int1();
     for c in [1, 3, 129] {
-        let mut witness = generate_pbkdf2_hmac_witness::<Val>(c, ipad, opad, &bip39_salt_plus_int1());
+        let mut witness =
+            generate_pbkdf2_hmac_witness::<Val>(c, ipad, opad, &bip39_salt_plus_int1());
         let air = Pbkdf2HmacAir::new_private(c);
         p3_air::check_constraints(&air, &witness.trace, &[]);
         assert_eq!(witness.trace.width(), 128);
@@ -384,12 +393,16 @@ fn packed_pbkdf2_complete_tuples_outputs_counts_and_padding_match_reference() {
         for iteration in 0..c {
             let message: &[u8] = if iteration == 0 { &salt } else { &previous };
             let inner_block = packed_reference_block(message);
-            let inner_words = core::array::from_fn(|word| u64::from_be_bytes(inner_block[word * 8..word * 8 + 8].try_into().unwrap()));
+            let inner_words = core::array::from_fn(|word| {
+                u64::from_be_bytes(inner_block[word * 8..word * 8 + 8].try_into().unwrap())
+            });
             fill_row_u64(ipad, inner_words, &mut scratch);
             let inner_output = h_out_bytes_be(&scratch);
             expected.push((packed_reference_tuple(ipad, &inner_block, &inner_output), 1));
             let outer_block = packed_reference_block(&inner_output);
-            let outer_words = core::array::from_fn(|word| u64::from_be_bytes(outer_block[word * 8..word * 8 + 8].try_into().unwrap()));
+            let outer_words = core::array::from_fn(|word| {
+                u64::from_be_bytes(outer_block[word * 8..word * 8 + 8].try_into().unwrap())
+            });
             fill_row_u64(opad, outer_words, &mut scratch);
             previous = h_out_bytes_be(&scratch);
             expected.push((packed_reference_tuple(opad, &outer_block, &previous), 1));
@@ -414,8 +427,21 @@ fn packed_pbkdf2_complete_tuples_outputs_counts_and_padding_match_reference() {
         assert!(output_messages.iter().all(|(tuple, _)| tuple.len() == 33));
         assert_eq!(output_messages, expected_outputs);
         let fold = generate_pbkdf2_air_witness::<Val>(&witness.u_digests);
-        let fold_receives = messages(&Pbkdf2Air::new_private(c), &fold.trace, PBKDF2_OUTPUTS_BUS_NAME);
-        assert_eq!(fold_receives.iter().map(|(tuple, _)| tuple).collect::<Vec<_>>(), output_messages.iter().map(|(tuple, _)| tuple).collect::<Vec<_>>());
+        let fold_receives = messages(
+            &Pbkdf2Air::new_private(c),
+            &fold.trace,
+            PBKDF2_OUTPUTS_BUS_NAME,
+        );
+        assert_eq!(
+            fold_receives
+                .iter()
+                .map(|(tuple, _)| tuple)
+                .collect::<Vec<_>>(),
+            output_messages
+                .iter()
+                .map(|(tuple, _)| tuple)
+                .collect::<Vec<_>>()
+        );
         assert!(fold_receives.iter().all(|(_, count)| *count == 1));
 
         // Arbitrary padding carriers cannot create additional compression or output messages.
@@ -423,8 +449,14 @@ fn packed_pbkdf2_complete_tuples_outputs_counts_and_padding_match_reference() {
             *value = Val::from_u32(70_000);
         }
         p3_air::check_constraints(&air, &witness.trace, &[]);
-        assert_eq!(messages(&air, &witness.trace, SHA512_COMPRESSIONS_BUS_NAME), compression_messages);
-        assert_eq!(messages(&air, &witness.trace, PBKDF2_OUTPUTS_BUS_NAME), output_messages);
+        assert_eq!(
+            messages(&air, &witness.trace, SHA512_COMPRESSIONS_BUS_NAME),
+            compression_messages
+        );
+        assert_eq!(
+            messages(&air, &witness.trace, PBKDF2_OUTPUTS_BUS_NAME),
+            output_messages
+        );
     }
 }
 
@@ -432,11 +464,31 @@ fn packed_pbkdf2_complete_tuples_outputs_counts_and_padding_match_reference() {
 fn packed_pbkdf2_first_message_and_real_transitions_reject_mutations() {
     use crate::hmac_air::pbkdf2_hmac::{Pbkdf2HmacCols, NUM_PBKDF2_HMAC_COLS};
     use core::borrow::BorrowMut;
-    for (row, limb, output) in [(0, 0, false), (0, 4, false), (0, 6, false), (0, 31, false), (1, 0, false), (0, 31, true)] {
-        let mut witness = generate_pbkdf2_hmac_witness::<Val>(3, [0x1234; 8], [0x5678; 8], &bip39_salt_plus_int1());
-        let cols: &mut Pbkdf2HmacCols<Val> = witness.trace.values[row * NUM_PBKDF2_HMAC_COLS..(row + 1) * NUM_PBKDF2_HMAC_COLS].borrow_mut();
-        if output { cols.h_out_packed[limb] += Val::ONE; } else { cols.msg_packed[limb] += Val::ONE; }
-        let result = std::panic::catch_unwind(|| p3_air::check_constraints(&Pbkdf2HmacAir::new_private(3), &witness.trace, &[]));
+    for (row, limb, output) in [
+        (0, 0, false),
+        (0, 4, false),
+        (0, 6, false),
+        (0, 31, false),
+        (1, 0, false),
+        (0, 31, true),
+    ] {
+        let mut witness = generate_pbkdf2_hmac_witness::<Val>(
+            3,
+            [0x1234; 8],
+            [0x5678; 8],
+            &bip39_salt_plus_int1(),
+        );
+        let cols: &mut Pbkdf2HmacCols<Val> = witness.trace.values
+            [row * NUM_PBKDF2_HMAC_COLS..(row + 1) * NUM_PBKDF2_HMAC_COLS]
+            .borrow_mut();
+        if output {
+            cols.h_out_packed[limb] += Val::ONE;
+        } else {
+            cols.msg_packed[limb] += Val::ONE;
+        }
+        let result = std::panic::catch_unwind(|| {
+            p3_air::check_constraints(&Pbkdf2HmacAir::new_private(3), &witness.trace, &[])
+        });
         assert!(result.is_err(), "row {row}, limb {limb}, output {output}");
     }
 }
@@ -454,26 +506,40 @@ fn packed_pbkdf2_constraint_and_lookup_degrees_fit_existing_cap() {
         };
         let degree = get_max_constraint_degree::<Val, _>(&air, layout, air.trace_height());
         assert!(degree <= 3);
-        assert_eq!(<Pbkdf2HmacAir as BaseAir<Val>>::max_constraint_degree(&air), Some(3));
+        assert_eq!(
+            <Pbkdf2HmacAir as BaseAir<Val>>::max_constraint_degree(&air),
+            Some(3)
+        );
         let mut declaration = air.clone();
         for lookup in <Pbkdf2HmacAir as LookupAir<Val>>::get_lookups(&mut declaration) {
-            assert!(lookup.element_exprs.iter().flatten().all(|expression| expression.degree_multiple() <= 1));
-            assert!(lookup.multiplicities_exprs.iter().all(|expression| expression.degree_multiple() <= 1));
+            assert!(lookup
+                .element_exprs
+                .iter()
+                .flatten()
+                .all(|expression| expression.degree_multiple() <= 1));
+            assert!(lookup
+                .multiplicities_exprs
+                .iter()
+                .all(|expression| expression.degree_multiple() <= 1));
         }
     }
 }
 
 #[test]
 fn packed_pbkdf2_final_output_mutation_changes_complete_sha_and_fold_tuples() {
-    use crate::hmac_air::pbkdf2_hmac::{Pbkdf2HmacCols, NUM_PBKDF2_HMAC_COLS, PBKDF2_OUTPUTS_BUS_NAME};
+    use crate::hmac_air::pbkdf2_hmac::{
+        Pbkdf2HmacCols, NUM_PBKDF2_HMAC_COLS, PBKDF2_OUTPUTS_BUS_NAME,
+    };
     use crate::sha512_air::constants::SHA512_COMPRESSIONS_BUS_NAME;
     use core::borrow::BorrowMut;
-    let mut witness = generate_pbkdf2_hmac_witness::<Val>(1, [0x1234; 8], [0x5678; 8], &bip39_salt_plus_int1());
+    let mut witness =
+        generate_pbkdf2_hmac_witness::<Val>(1, [0x1234; 8], [0x5678; 8], &bip39_salt_plus_int1());
     let air = Pbkdf2HmacAir::new_private(1);
     let honest_sha = messages(&air, &witness.trace, SHA512_COMPRESSIONS_BUS_NAME);
     let honest_u = messages(&air, &witness.trace, PBKDF2_OUTPUTS_BUS_NAME);
     for limb in 0..32 {
-        let cols: &mut Pbkdf2HmacCols<Val> = witness.trace.values[NUM_PBKDF2_HMAC_COLS..2 * NUM_PBKDF2_HMAC_COLS].borrow_mut();
+        let cols: &mut Pbkdf2HmacCols<Val> =
+            witness.trace.values[NUM_PBKDF2_HMAC_COLS..2 * NUM_PBKDF2_HMAC_COLS].borrow_mut();
         let original = cols.h_out_packed[limb];
         cols.h_out_packed[limb] = Val::from_u32(70_000);
         // Local chaining ends at the final real row; full bus equality must reject this output.
@@ -484,7 +550,8 @@ fn packed_pbkdf2_final_output_mutation_changes_complete_sha_and_fold_tuples() {
         assert_eq!(changed_u[0].0[1 + limb], 70_000);
         assert_ne!(changed_sha, honest_sha);
         assert_ne!(changed_u, honest_u);
-        let cols: &mut Pbkdf2HmacCols<Val> = witness.trace.values[NUM_PBKDF2_HMAC_COLS..2 * NUM_PBKDF2_HMAC_COLS].borrow_mut();
+        let cols: &mut Pbkdf2HmacCols<Val> =
+            witness.trace.values[NUM_PBKDF2_HMAC_COLS..2 * NUM_PBKDF2_HMAC_COLS].borrow_mut();
         cols.h_out_packed[limb] = original;
     }
 }

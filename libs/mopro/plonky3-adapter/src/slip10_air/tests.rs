@@ -6,11 +6,11 @@
 
 #![cfg(test)]
 
+use crate::lookup_compat::Lookup;
+use crate::lookup_compat::LookupAir;
 use p3_air::{Air, BaseAir};
 use p3_batch_stark::{prove_batch, verify_batch, ProverData, StarkInstance};
 use p3_field::{Field, PrimeCharacteristicRing, PrimeField32};
-use crate::lookup_compat::Lookup;
-use crate::lookup_compat::LookupAir;
 use p3_matrix::dense::RowMajorMatrix;
 
 use crate::hmac_air::slip10_hmac::{
@@ -53,9 +53,7 @@ impl<F: PrimeCharacteristicRing + Clone + Send + Sync> BaseAir<F> for BenchAir {
     fn max_constraint_degree(&self) -> Option<usize> {
         match self {
             Self::Sha512(inner) => <Sha512Air as BaseAir<F>>::max_constraint_degree(inner),
-            Self::Slip10Hmac(inner) => {
-                <Slip10HmacAir as BaseAir<F>>::max_constraint_degree(inner)
-            }
+            Self::Slip10Hmac(inner) => <Slip10HmacAir as BaseAir<F>>::max_constraint_degree(inner),
             Self::Slip10(inner) => <Slip10Air as BaseAir<F>>::max_constraint_degree(inner),
         }
     }
@@ -76,15 +74,11 @@ impl<F: PrimeCharacteristicRing + Clone + Send + Sync> BaseAir<F> for BenchAir {
     }
     fn preprocessed_next_row_columns(&self) -> Vec<usize> {
         match self {
-            Self::Sha512(inner) => {
-                <Sha512Air as BaseAir<F>>::preprocessed_next_row_columns(inner)
-            }
+            Self::Sha512(inner) => <Sha512Air as BaseAir<F>>::preprocessed_next_row_columns(inner),
             Self::Slip10Hmac(inner) => {
                 <Slip10HmacAir as BaseAir<F>>::preprocessed_next_row_columns(inner)
             }
-            Self::Slip10(inner) => {
-                <Slip10Air as BaseAir<F>>::preprocessed_next_row_columns(inner)
-            }
+            Self::Slip10(inner) => <Slip10Air as BaseAir<F>>::preprocessed_next_row_columns(inner),
         }
     }
     fn num_public_values(&self) -> usize {
@@ -132,12 +126,7 @@ impl<F: Field> LookupAir<F> for BenchAir {
 // Mirrors the construction in `hmac_air::slip10_hmac_tests`.
 
 const ED25519_SEED_KEY: &[u8] = b"ed25519 seed";
-const SOLANA_PATH_INDICES: [u32; 4] = [
-    0x80000000 + 44,
-    0x80000000 + 501,
-    0x80000000,
-    0x80000000,
-];
+const SOLANA_PATH_INDICES: [u32; 4] = [0x80000000 + 44, 0x80000000 + 501, 0x80000000, 0x80000000];
 
 fn compress_off_circuit(h_in: [u64; STATE_WORDS], block_bytes: &[u8; 128]) -> [u8; 64] {
     let block_words = bytes_to_be_u64_block(block_bytes);
@@ -229,7 +218,10 @@ fn build_step_compressions(key: &[u8], msg: &[u8]) -> [Slip10CompressionInput; 4
 // populated by the trace generator).
 fn build_slip10_chain(
     seed: &[u8; 64],
-) -> ([Slip10CompressionInput; NUM_REAL_SLIP10_ROWS], [[u8; 128]; 5]) {
+) -> (
+    [Slip10CompressionInput; NUM_REAL_SLIP10_ROWS],
+    [[u8; 128]; 5],
+) {
     let mut step_keys: [[u8; 128]; 5] = [[0u8; 128]; 5];
     step_keys[0][..ED25519_SEED_KEY.len()].copy_from_slice(ED25519_SEED_KEY);
 
@@ -337,8 +329,8 @@ fn slip10_air_emits_correct_priv_for_solana_path() {
     ];
 
     let config = make_config();
-    let prover_data =
-        ProverData::from_airs_and_degrees(&config, &mut airs, &ext_log_heights).expect("valid STARK proving inputs");
+    let prover_data = ProverData::from_airs_and_degrees(&config, &mut airs, &ext_log_heights)
+        .expect("valid STARK proving inputs");
     let traces = [&sha_trace, &slip10_hmac_trace, &slip10_air_witness.trace];
 
     let path_index_to_be_byte_pv = |index: u32| -> [Val; NUM_PATH_INDEX_BE_BYTES] {
@@ -351,8 +343,7 @@ fn slip10_air_emits_correct_priv_for_solana_path() {
     };
     let purpose_be_pv = path_index_to_be_byte_pv(SOLANA_PATH_INDICES[0]);
     let coin_type_be_pv = path_index_to_be_byte_pv(SOLANA_PATH_INDICES[1]);
-    let slip10_hmac_public_values =
-        slip10_hmac_pv(&seed_packed, &purpose_be_pv, &coin_type_be_pv);
+    let slip10_hmac_public_values = slip10_hmac_pv(&seed_packed, &purpose_be_pv, &coin_type_be_pv);
 
     let public_values_per_instance = [
         Vec::<Val>::new(),
@@ -361,8 +352,7 @@ fn slip10_air_emits_correct_priv_for_solana_path() {
     ];
 
     let common = &prover_data.common;
-    let instances =
-        StarkInstance::new_multiple(&airs, &traces, &public_values_per_instance);
+    let instances = StarkInstance::new_multiple(&airs, &traces, &public_values_per_instance);
     let proof = prove_batch(&config, &instances, &prover_data).expect("valid STARK proving inputs");
 
     let public_values_for_verify = vec![

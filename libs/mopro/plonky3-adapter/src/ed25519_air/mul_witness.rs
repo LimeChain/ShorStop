@@ -94,7 +94,12 @@ pub fn compute_mul_witness(left_operand: &FieldLimbs, right_operand: &FieldLimbs
     let quotient_limbs = bigint_to_limbs::<NUM_LIMBS>(&quotient_big);
 
     // Carry derivation: walk positions 0..N-1, accumulating S_k - c_k * 2^L.
-    let carries = derive_carries(left_operand.limbs(), right_operand.limbs(), &quotient_limbs, result.limbs());
+    let carries = derive_carries(
+        left_operand.limbs(),
+        right_operand.limbs(),
+        &quotient_limbs,
+        result.limbs(),
+    );
 
     MulWitness {
         result,
@@ -146,7 +151,10 @@ pub struct LinearModWitness {
 
 /// Compute the witness for $a + b \pmod p$ via the integer identity
 /// $a + b = \text{result} + \sigma \cdot p$ with $\sigma \in \{0, 1\}$.
-pub fn compute_add_witness(left_operand: &FieldLimbs, right_operand: &FieldLimbs) -> LinearModWitness {
+pub fn compute_add_witness(
+    left_operand: &FieldLimbs,
+    right_operand: &FieldLimbs,
+) -> LinearModWitness {
     let result = left_operand.add(right_operand);
     let result_big = limbs_to_bigint(result.limbs());
     let prime_big = limbs_to_bigint(&PRIME_LIMBS);
@@ -154,7 +162,11 @@ pub fn compute_add_witness(left_operand: &FieldLimbs, right_operand: &FieldLimbs
 
     // sigma = (sum - result) / p; must be 0 or 1.
     let reduction_flag_big = (&sum_big - &result_big) / &prime_big;
-    let reduction_flag: u8 = reduction_flag_big.to_bytes_le().first().copied().unwrap_or(0);
+    let reduction_flag: u8 = reduction_flag_big
+        .to_bytes_le()
+        .first()
+        .copied()
+        .unwrap_or(0);
     debug_assert!(reduction_flag <= 1, "add witness sigma out of {{0,1}}");
 
     let carries = derive_linear_carries_add(
@@ -172,7 +184,10 @@ pub fn compute_add_witness(left_operand: &FieldLimbs, right_operand: &FieldLimbs
 
 /// Compute the witness for $a - b \pmod p$ via $a - b + \sigma \cdot p =
 /// \text{result}$ with $\sigma \in \{0, 1\}$.
-pub fn compute_sub_witness(left_operand: &FieldLimbs, right_operand: &FieldLimbs) -> LinearModWitness {
+pub fn compute_sub_witness(
+    left_operand: &FieldLimbs,
+    right_operand: &FieldLimbs,
+) -> LinearModWitness {
     let result = left_operand.sub(right_operand);
     let result_big = limbs_to_bigint(result.limbs());
     let prime_big = limbs_to_bigint(&PRIME_LIMBS);
@@ -228,7 +243,12 @@ fn derive_linear_carries_add(
             - (reduction_flag as i64) * PRIME_LIMBS[position_index] as i64
             - result_limbs[position_index] as i64;
         let combined = signed_coefficient + carry_in;
-        debug_assert_eq!(combined % (LIMB_BASE as i64), 0, "add carry position {} unclosed", position_index);
+        debug_assert_eq!(
+            combined % (LIMB_BASE as i64),
+            0,
+            "add carry position {} unclosed",
+            position_index
+        );
         let carry_out = combined >> LIMB_BITS;
         if position_index < NUM_LINEAR_CARRY_CELLS {
             carries[position_index] = carry_out;
@@ -256,7 +276,12 @@ fn derive_linear_carries_sub(
             + (reduction_flag as i64) * PRIME_LIMBS[position_index] as i64
             - result_limbs[position_index] as i64;
         let combined = signed_coefficient + carry_in;
-        debug_assert_eq!(combined % (LIMB_BASE as i64), 0, "sub carry position {} unclosed", position_index);
+        debug_assert_eq!(
+            combined % (LIMB_BASE as i64),
+            0,
+            "sub carry position {} unclosed",
+            position_index
+        );
         let carry_out = combined >> LIMB_BITS;
         if position_index < NUM_LINEAR_CARRY_CELLS {
             carries[position_index] = carry_out;
@@ -283,7 +308,8 @@ fn derive_carries(
         for left_index in 0..NUM_LIMBS {
             let right_index = position_index.wrapping_sub(left_index);
             if right_index < NUM_LIMBS {
-                signed_coefficient += left_limbs[left_index] as i64 * right_limbs[right_index] as i64;
+                signed_coefficient +=
+                    left_limbs[left_index] as i64 * right_limbs[right_index] as i64;
                 signed_coefficient -=
                     quotient_limbs[left_index] as i64 * PRIME_LIMBS[right_index] as i64;
             }
@@ -390,14 +416,21 @@ mod tests {
         let witness = compute_sub_witness(&one, &two);
         let mut prime_minus_one_limbs = PRIME_LIMBS;
         prime_minus_one_limbs[0] -= 1;
-        assert_eq!(witness.result, FieldLimbs::from_limbs(prime_minus_one_limbs));
+        assert_eq!(
+            witness.result,
+            FieldLimbs::from_limbs(prime_minus_one_limbs)
+        );
         assert_eq!(witness.reduction_flag, 1);
     }
 
     /// $5 - 3 = 2$: reduction_flag = 0, no borrow.
     #[test]
     fn sub_witness_no_borrow_when_left_geq_right() {
-        let five = FieldLimbs::ONE.add(&FieldLimbs::ONE).add(&FieldLimbs::ONE).add(&FieldLimbs::ONE).add(&FieldLimbs::ONE);
+        let five = FieldLimbs::ONE
+            .add(&FieldLimbs::ONE)
+            .add(&FieldLimbs::ONE)
+            .add(&FieldLimbs::ONE)
+            .add(&FieldLimbs::ONE);
         let three = FieldLimbs::ONE.add(&FieldLimbs::ONE).add(&FieldLimbs::ONE);
         let witness = compute_sub_witness(&five, &three);
         let two = FieldLimbs::ONE.add(&FieldLimbs::ONE);
@@ -424,8 +457,12 @@ mod tests {
             } else {
                 0
             };
-            assert_eq!(combined, expected_carry_out * (LIMB_BASE as i64),
-                "add position {} mismatch", position_index);
+            assert_eq!(
+                combined,
+                expected_carry_out * (LIMB_BASE as i64),
+                "add position {} mismatch",
+                position_index
+            );
             carry_in = expected_carry_out;
         }
         assert_eq!(carry_in, 0);
@@ -448,8 +485,8 @@ mod tests {
                 if right_index < NUM_LIMBS {
                     signed_coefficient +=
                         left.limbs()[left_index] as i64 * right.limbs()[right_index] as i64;
-                    signed_coefficient -= witness.quotient_limbs[left_index] as i64
-                        * PRIME_LIMBS[right_index] as i64;
+                    signed_coefficient -=
+                        witness.quotient_limbs[left_index] as i64 * PRIME_LIMBS[right_index] as i64;
                 }
             }
             if position_index < NUM_LIMBS {

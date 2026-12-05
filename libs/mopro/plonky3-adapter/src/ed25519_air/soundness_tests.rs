@@ -29,7 +29,7 @@
 use core::borrow::BorrowMut;
 use std::panic::AssertUnwindSafe;
 
-use p3_batch_stark::{ProverData, StarkInstance, prove_batch, verify_batch};
+use p3_batch_stark::{prove_batch, verify_batch, ProverData, StarkInstance};
 use p3_field::PrimeCharacteristicRing;
 use p3_matrix::dense::RowMajorMatrix;
 
@@ -41,7 +41,7 @@ use crate::ed25519_air::prove_verify_helpers::build_batched_inputs;
 use crate::ed25519_air::prove_verify_tests::{
     ED25519_EXT_TRACE_LOG_HEIGHT, RANGE_CHECK_EXT_TABLE_LOG_HEIGHT,
 };
-use crate::{Val, make_config};
+use crate::{make_config, Val};
 
 /// Same scalar as the positive test, reused for predictability of
 /// mutated rows (we know which rows are clamped and what bit values are
@@ -58,10 +58,7 @@ fn sample_clamped_scalar() -> [u8; 32] {
 
 /// Borrow row `row_index` of the ed25519 trace as a `&mut Ed25519Cols`
 /// for in-place mutation.
-fn row_columns_mut(
-    trace: &mut RowMajorMatrix<Val>,
-    row_index: usize,
-) -> &mut Ed25519Cols<Val> {
+fn row_columns_mut(trace: &mut RowMajorMatrix<Val>, row_index: usize) -> &mut Ed25519Cols<Val> {
     let row_offset = row_index * NUM_ED25519_COLS;
     let row_slice: &mut [Val] = &mut trace.values[row_offset..row_offset + NUM_ED25519_COLS];
     row_slice.borrow_mut()
@@ -78,15 +75,17 @@ fn assert_prove_or_verify_rejects(
     let prover_data = ProverData::from_airs_and_degrees(
         &config,
         &mut inputs.airs,
-        &[ED25519_EXT_TRACE_LOG_HEIGHT, RANGE_CHECK_EXT_TABLE_LOG_HEIGHT],
-    ).expect("valid STARK proving inputs");
+        &[
+            ED25519_EXT_TRACE_LOG_HEIGHT,
+            RANGE_CHECK_EXT_TABLE_LOG_HEIGHT,
+        ],
+    )
+    .expect("valid STARK proving inputs");
     let traces = [&inputs.ed25519_trace, &inputs.range_check_trace];
-    let public_values_per_instance =
-        [inputs.ed25519_public_values.clone(), Vec::<Val>::new()];
+    let public_values_per_instance = [inputs.ed25519_public_values.clone(), Vec::<Val>::new()];
 
     let common = &prover_data.common;
-    let instances =
-        StarkInstance::new_multiple(&inputs.airs, &traces, &public_values_per_instance);
+    let instances = StarkInstance::new_multiple(&inputs.airs, &traces, &public_values_per_instance);
 
     // Silence the panic message — it would otherwise dump the failed
     // constraint indices to stderr on every soundness run, drowning
@@ -105,10 +104,8 @@ fn assert_prove_or_verify_rejects(
         // must reject it.
         Ok(Err(_prover_error)) => {}
         Ok(Ok(proof)) => {
-            let public_values =
-                vec![inputs.ed25519_public_values, Vec::<Val>::new()];
-            let verify_result =
-                verify_batch(&config, &inputs.airs, &proof, &public_values, common);
+            let public_values = vec![inputs.ed25519_public_values, Vec::<Val>::new()];
+            let verify_result = verify_batch(&config, &inputs.airs, &proof, &public_values, common);
             assert!(
                 verify_result.is_err(),
                 "{expectation_label}: prove_batch succeeded AND verify_batch \
@@ -127,8 +124,7 @@ fn mutating_scalar_bit_witness_rejects_two_valued_bit() {
     // constraint (which would still reject, but it's cleaner to
     // isolate the boolean check here).
     let target_row = 100;
-    row_columns_mut(&mut inputs.ed25519_trace, target_row).scalar_bit =
-        Val::from_u64(2);
+    row_columns_mut(&mut inputs.ed25519_trace, target_row).scalar_bit = Val::from_u64(2);
     assert_prove_or_verify_rejects("scalar-bit-boolean", inputs);
 }
 
@@ -247,8 +243,7 @@ fn mutating_y_a_public_value_rejects_off_by_one() {
     // Symmetric to the x_A case: bumping y_A[0] (= public_values[NUM_LIMBS])
     // breaks the boundary mul `y_A · F ≡ H (mod p)`.
     use crate::ed25519_air::constants::NUM_LIMBS;
-    inputs.ed25519_public_values[NUM_LIMBS] =
-        inputs.ed25519_public_values[NUM_LIMBS] + Val::ONE;
+    inputs.ed25519_public_values[NUM_LIMBS] = inputs.ed25519_public_values[NUM_LIMBS] + Val::ONE;
     assert_prove_or_verify_rejects("last-row-boundary-y-a", inputs);
 }
 
@@ -296,8 +291,7 @@ fn mutating_linear_sigma_flag_rejects_flipped_witness() {
     // (toggled value is still in {0, 1}); the per-position closure is
     // what catches the flip.
     let columns = row_columns_mut(&mut inputs.ed25519_trace, 50);
-    columns.linear_y_minus_x_reduction_flag =
-        Val::ONE - columns.linear_y_minus_x_reduction_flag;
+    columns.linear_y_minus_x_reduction_flag = Val::ONE - columns.linear_y_minus_x_reduction_flag;
     assert_prove_or_verify_rejects("linear-mod-sigma-flip", inputs);
 }
 
@@ -305,8 +299,7 @@ fn mutating_linear_sigma_flag_rejects_flipped_witness() {
 fn mutating_scalar_bit_witness_rejects_unclamped_high_one_bit() {
     let scalar_bytes = sample_clamped_scalar();
     let mut inputs = build_batched_inputs(&scalar_bytes);
-    row_columns_mut(&mut inputs.ed25519_trace, CLAMP_HIGH_ONE_BIT_POS).scalar_bit =
-        Val::ZERO;
+    row_columns_mut(&mut inputs.ed25519_trace, CLAMP_HIGH_ONE_BIT_POS).scalar_bit = Val::ZERO;
     assert_prove_or_verify_rejects("scalar-clamping-high-one-bit", inputs);
 }
 
@@ -314,8 +307,7 @@ fn mutating_scalar_bit_witness_rejects_unclamped_high_one_bit() {
 fn mutating_scalar_bit_witness_rejects_unclamped_high_zero_bit() {
     let scalar_bytes = sample_clamped_scalar();
     let mut inputs = build_batched_inputs(&scalar_bytes);
-    row_columns_mut(&mut inputs.ed25519_trace, CLAMP_HIGH_ZERO_BIT_POS).scalar_bit =
-        Val::ONE;
+    row_columns_mut(&mut inputs.ed25519_trace, CLAMP_HIGH_ZERO_BIT_POS).scalar_bit = Val::ONE;
     assert_prove_or_verify_rejects("scalar-clamping-high-zero-bit", inputs);
 }
 
