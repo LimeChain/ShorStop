@@ -103,7 +103,9 @@ A careful read of the Binius architecture document revealed that those numbers d
 
 Binius is the cheapest backend at the smallest layers and remains competitive through HMAC. Above PBKDF2 c=8 it scales superlinearly - roughly a 3× increase per doubling of the iteration count - so the BIP-39 target of c=2048 is far past what a laptop can complete within the 15-minute experiment cap. Higher-c integration tests exist in the adapter as `#[ignore]` cases and can be invoked manually, but the host runs into memory pressure well before they finish.
 
-Binius has no upstream Ed25519 gadget, so the integrated `mnemonic_to_address` benchmark exercises only the Ethereum path. Building an Ed25519 gadget from scratch in Binius is more work than the rest of the experiment combined and is out of scope.
+The historical Binius adapter baseline has no upstream Ed25519 gadget, so its integrated `mnemonic_to_address` benchmark exercises only the Ethereum path.
+The separate [Binius recovery experiment](libs/mopro/binius-recovery-experiment/README.md) now implements native IronSpartan recovery profiles for a private 64-byte SLIP-0010 derivation seed and a private 32-byte Ed25519 account seed, with a constrained Ed25519 gadget.
+These reduced profiles prove seed knowledge and bind the recovery destination and blockhash; they do not prove mnemonic provenance or replace the historical full BIP-39 benchmark.
 
 The available optimisation levers are `LOG_INV_RATE` (held at 1, the fastest FRI rate consistent with PoC soundness), `OptimalPackedB128` SIMD prover packing, and `ParallelCompressionAdaptor` for Rayon. There is no streaming or sharding option at present.
 
