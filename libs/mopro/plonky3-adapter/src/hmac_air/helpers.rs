@@ -124,32 +124,38 @@ pub fn compression_tuple<F: Field>(
         "h_out_bits must be {H_OUT_BIT_COUNT} elements (8 words × 64 bits)"
     );
 
-    let mut tuple: Vec<SymbolicExpression<F>> = Vec::with_capacity(NUM_SHA512_TUPLE_LIMBS);
-
-    // h_in: already 16-bit-limb-packed — push verbatim in canonical order.
-    for limb in h_in_limbs.iter() {
-        tuple.push(limb.clone());
-    }
-
-    // block: 16 words × pack each word's 64 bits to 4 × 16-bit limbs.
-    for block_word_index in 0..BLOCK_WORDS {
-        let word_bits = &block_bits
-            [block_word_index * WORD_BITS..(block_word_index + 1) * WORD_BITS];
-        for limb_index in 0..U64_LIMBS {
-            tuple.push(pack_limb_from_bit_expressions(word_bits, limb_index));
+    let mut block_limbs = Vec::with_capacity(BLOCK_WORDS * U64_LIMBS);
+    for word_bits in block_bits.chunks_exact(WORD_BITS) {
+        for limb in 0..U64_LIMBS {
+            block_limbs.push(pack_limb_from_bit_expressions(word_bits, limb));
         }
     }
-
-    // h_out: same as block, over STATE_WORDS words.
-    for state_word_index in 0..STATE_WORDS {
-        let word_bits = &h_out_bits
-            [state_word_index * WORD_BITS..(state_word_index + 1) * WORD_BITS];
-        for limb_index in 0..U64_LIMBS {
-            tuple.push(pack_limb_from_bit_expressions(word_bits, limb_index));
+    let mut h_out_limbs = Vec::with_capacity(H_IN_LIMB_COUNT);
+    for word_bits in h_out_bits.chunks_exact(WORD_BITS) {
+        for limb in 0..U64_LIMBS {
+            h_out_limbs.push(pack_limb_from_bit_expressions(word_bits, limb));
         }
     }
+    compression_tuple_from_limbs(h_in_limbs, &block_limbs, &h_out_limbs)
+}
 
-    debug_assert_eq!(tuple.len(), NUM_SHA512_TUPLE_LIMBS);
+/// Canonical compression tuple for callers already carrying packed limbs.
+/// Every limb is low-first within its big-endian u64 word.
+/// The complete SHA sender tuple binds the limb ranges on the global bus.
+/// This helper only constructs the tuple; it does not independently range-check limbs.
+pub fn compression_tuple_from_limbs<F: Field>(
+    h_in_limbs: &[SymbolicExpression<F>],
+    block_limbs: &[SymbolicExpression<F>],
+    h_out_limbs: &[SymbolicExpression<F>],
+) -> Vec<SymbolicExpression<F>> {
+    assert_eq!(h_in_limbs.len(), H_IN_LIMB_COUNT);
+    assert_eq!(block_limbs.len(), BLOCK_WORDS * U64_LIMBS);
+    assert_eq!(h_out_limbs.len(), H_IN_LIMB_COUNT);
+    let mut tuple = Vec::with_capacity(NUM_SHA512_TUPLE_LIMBS);
+    tuple.extend_from_slice(h_in_limbs);
+    tuple.extend_from_slice(block_limbs);
+    tuple.extend_from_slice(h_out_limbs);
+    assert_eq!(tuple.len(), NUM_SHA512_TUPLE_LIMBS);
     tuple
 }
 

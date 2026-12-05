@@ -1,0 +1,3 @@
+# Preserve patch payload whitespace and portable result-table line endings.
+docs/benchmarks/*.patch text eol=lf -whitespace
+docs/benchmarks/*.csv text eol=lf

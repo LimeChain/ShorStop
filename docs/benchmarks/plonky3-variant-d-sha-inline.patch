@@ -1,0 +1,906 @@
+--- a/libs/mopro/plonky3-adapter/src/bip39_to_solana.rs
++++ b/libs/mopro/plonky3-adapter/src/bip39_to_solana.rs
+@@ -111,7 +111,7 @@
+ }
+ 
+ const ARTIFACT_MAGIC: [u8; 8] = *b"SHORSTOP";
+-const ARTIFACT_VERSION: u32 = 2;
++const ARTIFACT_VERSION: u32 = 6;
+ const PROOF_ENGINE_VERSION: u32 = 800;
+ 
+ /// Versioned public statement and opaque native proof.
+--- a/libs/mopro/plonky3-adapter/src/hmac_air/bus_smoke_tests.rs
++++ b/libs/mopro/plonky3-adapter/src/hmac_air/bus_smoke_tests.rs
+@@ -35,12 +35,12 @@
+ use core::borrow::{Borrow, BorrowMut};
+ use core::mem::size_of;
+ 
++use crate::lookup_compat::LookupAir;
++use crate::lookup_compat::{Direction, Kind, Lookup};
+ use p3_air::symbolic::{AirLayout, SymbolicAirBuilder};
+ use p3_air::{Air, AirBuilder, BaseAir, SymbolicExpression, WindowAccess};
+ use p3_batch_stark::{prove_batch, verify_batch, ProverData, StarkInstance};
+ use p3_field::{Field, PrimeCharacteristicRing};
+-use crate::lookup_compat::{Direction, Kind, Lookup};
+-use crate::lookup_compat::LookupAir;
+ use p3_matrix::dense::RowMajorMatrix;
+ use p3_matrix::Matrix;
+ 
+@@ -48,7 +48,8 @@
+ use crate::sha512_air::air::Sha512Air;
+ use crate::sha512_air::columns::{Sha512Cols, NUM_SHA512_COLS};
+ use crate::sha512_air::constants::{
+-    BLOCK_WORDS, SHA512_COMPRESSIONS_BUS_NAME, SHA512_IV, STATE_WORDS, U64_LIMBS, WORD_BITS,
++    BITS_PER_LIMB, BLOCK_WORDS, SHA512_COMPRESSIONS_BUS_NAME, SHA512_IV, STATE_WORDS, U64_LIMBS,
++    WORD_BITS,
+ };
+ use crate::sha512_air::generation::generate_trace as generate_sha512_trace;
+ use crate::{make_config, Val};
+@@ -63,7 +64,7 @@
+ #[repr(C)]
+ struct MirrorCols<T> {
+     /// Input chaining state, 16-bit-limb-packed (low-first, matching
+-    /// `Sha512Cols::h_in`).
++    /// the SHA compression bus tuple).
+     h_in_packed: [[T; U64_LIMBS]; STATE_WORDS],
+     /// Message block in bit-form (LSB-first, matching `Sha512Cols::w[0..16]`).
+     block_bits: [[T; WORD_BITS]; BLOCK_WORDS],
+@@ -175,9 +176,7 @@
+     fn width(&self) -> usize {
+         match self {
+             Self::Sha512(inner) => <Sha512Air as BaseAir<F>>::width(inner),
+-            Self::MirrorConsumer(inner) => {
+-                <Sha512MirrorConsumerAir as BaseAir<F>>::width(inner)
+-            }
++            Self::MirrorConsumer(inner) => <Sha512MirrorConsumerAir as BaseAir<F>>::width(inner),
+         }
+     }
+ 
+@@ -210,9 +209,7 @@
+ 
+     fn preprocessed_next_row_columns(&self) -> Vec<usize> {
+         match self {
+-            Self::Sha512(inner) => {
+-                <Sha512Air as BaseAir<F>>::preprocessed_next_row_columns(inner)
+-            }
++            Self::Sha512(inner) => <Sha512Air as BaseAir<F>>::preprocessed_next_row_columns(inner),
+             Self::MirrorConsumer(inner) => {
+                 <Sha512MirrorConsumerAir as BaseAir<F>>::preprocessed_next_row_columns(inner)
+             }
+@@ -257,8 +254,8 @@
+ 
+ // ── Trace generators ───────────────────────────────────────────────────
+ 
+-/// Build the mirror trace by copying `(h_in_packed, w[0..16], h_out)`
+-/// directly out of an honest SHA-512 trace, row by row. Same row count
++/// Build the mirror trace by packing initial-state bits and copying
++/// `(w[0..16], h_out)` out of an honest SHA-512 trace, row by row. Same row count
+ /// → 1:1 multiset balance with the sender.
+ fn build_mirror_trace_from_sha_trace(sha_trace: &RowMajorMatrix<Val>) -> RowMajorMatrix<Val> {
+     use p3_matrix::Matrix;
+@@ -267,24 +264,32 @@
+     let mut values = vec![Val::ZERO; row_count * NUM_MIRROR_COLS];
+ 
+     for row_index in 0..row_count {
+-        let sha_row: &[Val] = &sha_trace.values
+-            [row_index * NUM_SHA512_COLS..(row_index + 1) * NUM_SHA512_COLS];
++        let sha_row: &[Val] =
++            &sha_trace.values[row_index * NUM_SHA512_COLS..(row_index + 1) * NUM_SHA512_COLS];
+         let sha_cols: &Sha512Cols<Val> = sha_row.borrow();
+ 
+-        let mirror_row: &mut [Val] = &mut values
+-            [row_index * NUM_MIRROR_COLS..(row_index + 1) * NUM_MIRROR_COLS];
++        let mirror_row: &mut [Val] =
++            &mut values[row_index * NUM_MIRROR_COLS..(row_index + 1) * NUM_MIRROR_COLS];
+         let mirror_cols: &mut MirrorCols<Val> = mirror_row.borrow_mut();
+ 
+         for word_index in 0..STATE_WORDS {
++            let h_in_bits = if word_index < 4 {
++                &sha_cols.a_chain[3 - word_index]
++            } else {
++                &sha_cols.e_chain[7 - word_index]
++            };
+             for limb_index in 0..U64_LIMBS {
+-                mirror_cols.h_in_packed[word_index][limb_index] =
+-                    sha_cols.h_in[word_index][limb_index];
++                let mut limb = Val::ZERO;
++                for bit_offset in 0..BITS_PER_LIMB {
++                    let weight = Val::from_u32(1u32 << bit_offset);
++                    limb += weight * h_in_bits[limb_index * BITS_PER_LIMB + bit_offset];
++                }
++                mirror_cols.h_in_packed[word_index][limb_index] = limb;
+             }
+         }
+         for word_index in 0..BLOCK_WORDS {
+             for bit_index in 0..WORD_BITS {
+-                mirror_cols.block_bits[word_index][bit_index] =
+-                    sha_cols.w[word_index][bit_index];
++                mirror_cols.block_bits[word_index][bit_index] = sha_cols.w[word_index][bit_index];
+             }
+         }
+         for word_index in 0..STATE_WORDS {
+@@ -363,18 +368,15 @@
+     ];
+ 
+     let config = make_config();
+-    let prover_data = ProverData::from_airs_and_degrees(
+-        &config,
+-        &mut airs,
+-        &[ext_log_height, ext_log_height],
+-    ).expect("valid STARK proving inputs");
++    let prover_data =
++        ProverData::from_airs_and_degrees(&config, &mut airs, &[ext_log_height, ext_log_height])
++            .expect("valid STARK proving inputs");
+ 
+     let traces = [&sha_trace, &mirror_trace];
+     let public_values_per_instance = [Vec::<Val>::new(), Vec::<Val>::new()];
+ 
+     let common = &prover_data.common;
+-    let instances =
+-        StarkInstance::new_multiple(&airs, &traces, &public_values_per_instance);
++    let instances = StarkInstance::new_multiple(&airs, &traces, &public_values_per_instance);
+     let proof = prove_batch(&config, &instances, &prover_data);
+     if corrupt_receiver && proof.is_err() {
+         return;
+@@ -383,6 +385,9 @@
+ 
+     let public_values = vec![Vec::<Val>::new(), Vec::<Val>::new()];
+     let verified = verify_batch(&config, &airs, &proof, &public_values, common);
+-    assert_eq!(verified.is_ok(), !corrupt_receiver,
+-        "bus verification must accept exactly the matching multiset: {verified:?}");
+-}
++    assert_eq!(
++        verified.is_ok(),
++        !corrupt_receiver,
++        "bus verification must accept exactly the matching multiset: {verified:?}"
++    );
++}
+--- a/libs/mopro/plonky3-adapter/src/sha512_air/air.rs
++++ b/libs/mopro/plonky3-adapter/src/sha512_air/air.rs
+@@ -119,7 +119,6 @@
+         let local: &Sha512Cols<AB::Var> = (*main.current_slice()).borrow();
+ 
+         eval_booleans(builder, local);
+-        eval_initial_state(builder, local);
+         eval_message_schedule(builder, local);
+         eval_compression(builder, local);
+         eval_finalization(builder, local);
+@@ -323,24 +322,45 @@
+     builder.assert_zero(c_expr.clone() * (c_expr.clone() - one) * (c_expr - two));
+ }
+ 
+-fn eval_initial_state<AB: AirBuilder>(builder: &mut AB, local: &Sha512Cols<AB::Var>) {
+-    // a_chain[3 - i] (bit form) = H_in[i] (packed) for i ∈ {0, 1, 2, 3}.
+-    for i in 0..4 {
+-        let chain_bits = &local.a_chain[3 - i];
+-        for k in 0..U64_LIMBS {
+-            let h_packed: AB::Expr = local.h_in[i][k].into();
+-            let chain_packed = pack_limb_from_bits::<AB>(chain_bits, k);
+-            builder.assert_zero(h_packed - chain_packed);
+-        }
+-    }
+-    // e_chain[3 - i] (bit form) = H_in[4 + i] (packed) for i ∈ {0, 1, 2, 3}.
+-    for i in 0..4 {
+-        let chain_bits = &local.e_chain[3 - i];
+-        for k in 0..U64_LIMBS {
+-            let h_packed: AB::Expr = local.h_in[4 + i][k].into();
+-            let chain_packed = pack_limb_from_bits::<AB>(chain_bits, k);
+-            builder.assert_zero(h_packed - chain_packed);
+-        }
++/// Input words follow the canonical H0..H7 bus order, low limb first.
++fn initial_word<AB: AirBuilder>(local: &Sha512Cols<AB::Var>, i: usize) -> [AB::Expr; U64_LIMBS] {
++    pack_word::<AB>(if i < 4 {
++        &local.a_chain[3 - i]
++    } else {
++        &local.e_chain[7 - i]
++    })
++}
++
++/// The top carry is constrained independently, so nonlinear inputs never
++/// enter a squared or cubed residual. All equations have degree at most three.
++fn assert_add_inline<AB: AirBuilder>(
++    builder: &mut AB,
++    x: &[AB::Expr; U64_LIMBS],
++    y: &[AB::Expr; U64_LIMBS],
++    z: &[AB::Expr; U64_LIMBS],
++    sum: &[AB::Expr; U64_LIMBS],
++    carries: &[AB::Var; CARRIES_PER_ADD],
++    top: AB::Var,
++    three_inputs: bool,
++) {
++    if three_inputs {
++        assert_in_0_1_2::<AB>(builder, top);
++    } else {
++        builder.assert_bool(top);
++    }
++    let mut carry_in = AB::Expr::ZERO;
++    for k in 0..U64_LIMBS {
++        let carry_out: AB::Expr = if k < CARRIES_PER_ADD {
++            carries[k].into()
++        } else {
++            top.into()
++        };
++        builder.assert_zero(
++            x[k].clone() + y[k].clone() + z[k].clone() + carry_in
++                - sum[k].clone()
++                - AB::Expr::from_u32(1 << 16) * carry_out.clone(),
++        );
++        carry_in = carry_out;
+     }
+ }
+ 
+@@ -350,47 +370,46 @@
+ 
+         // (a) σ_0(W_{t-15}) packed equals polynomial in W_{t-15} bits.
+         let w_t_15 = &local.w[t - 15];
+-        for k in 0..U64_LIMBS {
+-            let expected = pack_limb_from_bit_exprs::<AB>(k, &|bit_i| {
++        let sigma0: [AB::Expr; U64_LIMBS] = core::array::from_fn(|k| {
++            pack_limb_from_bit_exprs::<AB>(k, &|bit_i| {
+                 small_sigma_bit_at::<AB>(w_t_15, bit_i, SMALL_SIGMA0_ROTATIONS, SMALL_SIGMA0_SHIFT)
+-            });
+-            let committed: AB::Expr = local.sched_sigma0[i][k].into();
+-            builder.assert_zero(committed - expected);
+-        }
++            })
++        });
+ 
+         // (b) σ_1(W_{t-2}) packed equals polynomial in W_{t-2} bits.
+         let w_t_2 = &local.w[t - 2];
+-        for k in 0..U64_LIMBS {
+-            let expected = pack_limb_from_bit_exprs::<AB>(k, &|bit_i| {
++        let sigma1: [AB::Expr; U64_LIMBS] = core::array::from_fn(|k| {
++            pack_limb_from_bit_exprs::<AB>(k, &|bit_i| {
+                 small_sigma_bit_at::<AB>(w_t_2, bit_i, SMALL_SIGMA1_ROTATIONS, SMALL_SIGMA1_SHIFT)
+-            });
+-            let committed: AB::Expr = local.sched_sigma1[i][k].into();
+-            builder.assert_zero(committed - expected);
+-        }
++            })
++        });
+ 
+         // (c) sched_tmp = σ_1(W_{t-2}) + W_{t-7}  (add2)
+-        let sigma1 = packed_to_expr::<AB>(&local.sched_sigma1[i]);
+         let w_t_7 = pack_word::<AB>(&local.w[t - 7]);
+         let sched_tmp = packed_to_expr::<AB>(&local.sched_tmp[i]);
+-        assert_add2::<AB>(
++        assert_add_inline::<AB>(
+             builder,
+             &sigma1,
+             &w_t_7,
++            &core::array::from_fn(|_| AB::Expr::ZERO),
+             &sched_tmp,
+             &local.sched_tmp_carries[i],
++            local.sched_tmp_top_carry[i],
++            false,
+         );
+ 
+         // (d) W_t = sched_tmp + σ_0(W_{t-15}) + W_{t-16}  (add3)
+-        let sigma0 = packed_to_expr::<AB>(&local.sched_sigma0[i]);
+         let w_t_16 = pack_word::<AB>(&local.w[t - 16]);
+         let w_t = pack_word::<AB>(&local.w[t]);
+-        assert_add3::<AB>(
++        assert_add_inline::<AB>(
+             builder,
+             &sched_tmp,
+             &sigma0,
+             &w_t_16,
+             &w_t,
+             &local.w_carries[i],
++            local.w_top_carry[i],
++            true,
+         );
+     }
+ }
+@@ -410,38 +429,34 @@
+         let h_bits = &local.e_chain[t];
+ 
+         // (a) Σ_1(e) packed.
+-        for k in 0..U64_LIMBS {
+-            let expected = pack_limb_from_bit_exprs::<AB>(k, &|bit_i| {
++        let sigma1_e: [AB::Expr; U64_LIMBS] = core::array::from_fn(|k| {
++            pack_limb_from_bit_exprs::<AB>(k, &|bit_i| {
+                 big_sigma_bit_at::<AB>(e_bits, bit_i, BIG_SIGMA1_ROTATIONS)
+-            });
+-            let committed: AB::Expr = round.sigma1_e[k].into();
+-            builder.assert_zero(committed - expected);
+-        }
++            })
++        });
+ 
+         // (b) Ch(e, f, g) packed. Per-bit: ch_i = e·f + (1−e)·g  =  e·f + g − e·g. Degree 2.
+-        for k in 0..U64_LIMBS {
+-            let expected = pack_limb_from_bit_exprs::<AB>(k, &|bit_i| {
++        let ch: [AB::Expr; U64_LIMBS] = core::array::from_fn(|k| {
++            pack_limb_from_bit_exprs::<AB>(k, &|bit_i| {
+                 let e: AB::Expr = e_bits[bit_i].into();
+                 let f: AB::Expr = f_bits[bit_i].into();
+                 let g: AB::Expr = g_bits[bit_i].into();
+                 e.clone() * f - e * g.clone() + g
+-            });
+-            let committed: AB::Expr = round.ch[k].into();
+-            builder.assert_zero(committed - expected);
+-        }
++            })
++        });
+ 
+         // (c) tmp_1 = h + Σ_1(e) + Ch  (add3)
+         let h_packed = pack_word::<AB>(h_bits);
+-        let sigma1_e = packed_to_expr::<AB>(&round.sigma1_e);
+-        let ch = packed_to_expr::<AB>(&round.ch);
+         let tmp1 = packed_to_expr::<AB>(&round.tmp1);
+-        assert_add3::<AB>(
++        assert_add_inline::<AB>(
+             builder,
+             &h_packed,
+             &sigma1_e,
+             &ch,
+             &tmp1,
+             &round.tmp1_carries,
++            round.tmp1_top_carry,
++            true,
+         );
+ 
+         // (d) T_1 = tmp_1 + K_t + W_t  (add3). K_t is a constant.
+@@ -454,17 +469,15 @@
+         assert_add3::<AB>(builder, &tmp1, &k_packed, &w_t, &t1, &round.t1_carries);
+ 
+         // (e) Σ_0(a) packed.
+-        for k in 0..U64_LIMBS {
+-            let expected = pack_limb_from_bit_exprs::<AB>(k, &|bit_i| {
++        let sigma0_a: [AB::Expr; U64_LIMBS] = core::array::from_fn(|k| {
++            pack_limb_from_bit_exprs::<AB>(k, &|bit_i| {
+                 big_sigma_bit_at::<AB>(a_bits, bit_i, BIG_SIGMA0_ROTATIONS)
+-            });
+-            let committed: AB::Expr = round.sigma0_a[k].into();
+-            builder.assert_zero(committed - expected);
+-        }
++            })
++        });
+ 
+         // (f) Maj(a, b, c) packed. Per-bit: maj_i = ab + ac + bc − 2abc. Degree 3.
+-        for k in 0..U64_LIMBS {
+-            let expected = pack_limb_from_bit_exprs::<AB>(k, &|bit_i| {
++        let maj: [AB::Expr; U64_LIMBS] = core::array::from_fn(|k| {
++            pack_limb_from_bit_exprs::<AB>(k, &|bit_i| {
+                 let a: AB::Expr = a_bits[bit_i].into();
+                 let b: AB::Expr = b_bits[bit_i].into();
+                 let c: AB::Expr = c_bits[bit_i].into();
+@@ -474,22 +487,20 @@
+                 let abc = ab.clone() * c.clone();
+                 let two = AB::Expr::TWO;
+                 ab + ac + bc - two * abc
+-            });
+-            let committed: AB::Expr = round.maj[k].into();
+-            builder.assert_zero(committed - expected);
+-        }
++            })
++        });
+ 
+         // (g) a' = T_1 + Σ_0(a) + Maj  (add3); output is `pack_word(a_chain[t+4])`.
+-        let sigma0_a = packed_to_expr::<AB>(&round.sigma0_a);
+-        let maj = packed_to_expr::<AB>(&round.maj);
+         let a_prime = pack_word::<AB>(&local.a_chain[t + 4]);
+-        assert_add3::<AB>(
++        assert_add_inline::<AB>(
+             builder,
+             &t1,
+             &sigma0_a,
+             &maj,
+             &a_prime,
+             &round.a_prime_carries,
++            round.a_prime_top_carry,
++            true,
+         );
+ 
+         // (h) e' = d + T_1  (add2); output is `pack_word(e_chain[t+4])`.
+@@ -507,7 +518,7 @@
+         } else {
+             &local.e_chain[CHAIN_LEN - 1 - (i - 4)]
+         };
+-        let h_in = packed_to_expr::<AB>(&local.h_in[i]);
++        let h_in = initial_word::<AB>(local, i);
+         let final_packed = pack_word::<AB>(final_bits);
+         let h_out = pack_word::<AB>(&local.h_out[i]);
+         assert_add2::<AB>(
+@@ -572,7 +583,19 @@
+             Vec::with_capacity(STATE_WORDS * U64_LIMBS);
+         for word_index in 0..STATE_WORDS {
+             for limb_index in 0..U64_LIMBS {
+-                h_in_limbs.push(main_local.h_in[word_index][limb_index].into());
++                let bits = if word_index < 4 {
++                    &main_local.a_chain[3 - word_index]
++                } else {
++                    &main_local.e_chain[7 - word_index]
++                };
++                let mut limb: SymbolicExpression<F> = F::ZERO.into();
++                for bit in 0..BITS_PER_LIMB {
++                    let value: SymbolicExpression<F> =
++                        bits[limb_index * BITS_PER_LIMB + bit].into();
++                    let weight: SymbolicExpression<F> = F::from_u32(1 << bit).into();
++                    limb = limb + weight * value;
++                }
++                h_in_limbs.push(limb);
+             }
+         }
+         let mut block_bits: Vec<SymbolicExpression<F>> =
+--- a/libs/mopro/plonky3-adapter/src/sha512_air/columns.rs
++++ b/libs/mopro/plonky3-adapter/src/sha512_air/columns.rs
+@@ -6,7 +6,7 @@
+ //! It was then cross-checked against Plonky3 PR #1563 and Binius64.
+ //!
+ //! All structs are `repr(C)` so the slice <-> struct transmutation in
+-//! `Borrow` / `BorrowMut` is well-defined: every field is an array of `T`,
++//! `Borrow` / `BorrowMut` is well-defined: every field is a `T` or array of `T`,
+ //! the struct has no padding, and `size_of::<Sha512Cols<u8>>()` gives the
+ //! exact scalar column count.
+ 
+@@ -20,8 +20,10 @@
+ /// Number of carries committed per modular add. A 64-bit value is 4
+ /// limbs; carries flow between adjacent limbs. The carry out of the
+ /// top limb is discarded by the `mod 2^64` reduction and is enforced
+-/// implicitly by a cubic on the top-limb difference (§6.1, last
+-/// paragraph), so we commit only `U64_LIMBS - 1 = 3` carry columns.
++/// implicitly by a cubic on additions with linear inputs.
++/// Additions consuming inlined nonlinear expressions commit a separate top
++/// carry so their residual is never squared or cubed.
++/// This constant counts only the `U64_LIMBS - 1 = 3` interior carries.
+ pub const CARRIES_PER_ADD: usize = U64_LIMBS - 1;
+ 
+ /// Per-round packed intermediates and carry columns. One instance per
+@@ -33,17 +35,12 @@
+ /// definition.
+ #[repr(C)]
+ pub struct Sha512RoundCols<T> {
+-    /// `Σ_1(e)` — defined in `air.rs` as `Σ 2^i · (XOR3 of rotated e bits)`.
+-    pub sigma1_e: [T; U64_LIMBS],
+-
+-    /// `Ch(e, f, g)` — defined in `air.rs` as a per-bit polynomial.
+-    pub ch: [T; U64_LIMBS],
+-
+     /// `tmp_1 = h + Σ_1(e) + Ch(e,f,g)  (mod 2^64)` — output of an `add3`.
+     pub tmp1: [T; U64_LIMBS],
+ 
+     /// Carries for the `tmp_1` add3, between adjacent limbs.
+-    /// Each `∈ {0, 1, 2}`. Top-limb carry not committed (§6.1).
++    /// Explicit top carry for the inlined add3, in {0,1,2}.
++    pub tmp1_top_carry: T,
+     pub tmp1_carries: [T; CARRIES_PER_ADD],
+ 
+     /// `T_1 = tmp_1 + K_t + W_t  (mod 2^64)` — output of an `add3`.
+@@ -51,17 +48,13 @@
+ 
+     /// Carries for the `T_1` add3.
+     pub t1_carries: [T; CARRIES_PER_ADD],
+-
+-    /// `Σ_0(a)`.
+-    pub sigma0_a: [T; U64_LIMBS],
+-
+-    /// `Maj(a, b, c)`.
+-    pub maj: [T; U64_LIMBS],
+ 
+     /// Carries for `a'_t = T_1 + Σ_0(a) + Maj(a,b,c)  (mod 2^64)`.
+     /// `a'_t` itself is the next slot of `a_chain` (bit view, range-
+     /// checked by booleans), so no packed `a'_t` column is needed —
+     /// only its add3 carries live here.
++    /// Explicit top carry for the inlined add3, in {0,1,2}.
++    pub a_prime_top_carry: T,
+     pub a_prime_carries: [T; CARRIES_PER_ADD],
+ 
+     /// Carries for `e'_t = d + T_1  (mod 2^64)` — an `add2`. Each carry
+@@ -75,11 +68,6 @@
+ /// reference fields of one row. There are no transition constraints.
+ #[repr(C)]
+ pub struct Sha512Cols<T> {
+-    /// Input chaining state `H^in_0..H^in_7`, packed view (4 limbs each).
+-    /// Range-checked indirectly via §5.3 binding to `a_chain[0..4]` and
+-    /// `e_chain[0..4]` bits.
+-    pub h_in: [[T; U64_LIMBS]; STATE_WORDS],
+-
+     /// Working-variable `a`-chain in bit view, length `4 + 80 = 84`.
+     ///
+     /// Indices `[0..4]` mirror the input state `(H_3, H_2, H_1, H_0)`;
+@@ -96,21 +84,19 @@
+     /// `[16..80]` are constrained by the schedule recurrence.
+     pub w: [[T; WORD_BITS]; NUM_COMPRESSION_ROUNDS],
+ 
+-    /// `σ_0(W_{t-15})` packed limbs, indexed by `i = t - 16`, length 64.
+-    pub sched_sigma0: [[T; U64_LIMBS]; SCHEDULE_EXTENSIONS],
+-
+-    /// `σ_1(W_{t-2})` packed limbs, indexed by `i = t - 16`, length 64.
+-    pub sched_sigma1: [[T; U64_LIMBS]; SCHEDULE_EXTENSIONS],
+-
+     /// `sched_tmp_t = σ_1(W_{t-2}) + W_{t-7}  (mod 2^64)`, packed.
+     /// Splits the 4-term recurrence into two ≤ 3-term adds.
+     pub sched_tmp: [[T; U64_LIMBS]; SCHEDULE_EXTENSIONS],
+ 
+     /// Carries for the `sched_tmp` add2 (`∈ {0, 1}`).
++    /// Explicit top carry for the inlined add2, in {0,1}.
++    pub sched_tmp_top_carry: [T; SCHEDULE_EXTENSIONS],
+     pub sched_tmp_carries: [[T; CARRIES_PER_ADD]; SCHEDULE_EXTENSIONS],
+ 
+     /// Carries for the `W_t = sched_tmp + σ_0(W_{t-15}) + W_{t-16}` add3.
+     /// Each `∈ {0, 1, 2}`. `W_t` itself lives in `w[t]` (bit view).
++    /// Explicit top carry for the inlined add3, in {0,1,2}.
++    pub w_top_carry: [T; SCHEDULE_EXTENSIONS],
+     pub w_carries: [[T; CARRIES_PER_ADD]; SCHEDULE_EXTENSIONS],
+ 
+     /// Per-round intermediates. One `Sha512RoundCols` per round.
+@@ -173,7 +159,7 @@
+ impl<T> Borrow<Sha512Cols<T>> for [T] {
+     fn borrow(&self) -> &Sha512Cols<T> {
+         debug_assert_eq!(self.len(), NUM_SHA512_COLS);
+-        // Safety: `Sha512Cols` is `repr(C)` and contains only `T` arrays;
++        // Safety: `Sha512Cols` is `repr(C)` and contains only `T` scalars and arrays;
+         // its layout is a flat sequence of `NUM_SHA512_COLS` columns.
+         let (prefix, shorts, suffix) = unsafe { self.align_to::<Sha512Cols<T>>() };
+         debug_assert!(prefix.is_empty(), "alignment mismatch");
+@@ -205,20 +191,18 @@
+     #[test]
+     fn num_cols_equals_explicit_sum() {
+         const EXPECTED: usize =
+-            // h_in packed
+-            STATE_WORDS * U64_LIMBS
+             // a_chain bits
+-            + CHAIN_LEN * WORD_BITS
++            CHAIN_LEN * WORD_BITS
+             // e_chain bits
+             + CHAIN_LEN * WORD_BITS
+             // w bits
+             + NUM_COMPRESSION_ROUNDS * WORD_BITS
+-            // sched_sigma0 + sched_sigma1 + sched_tmp packed
+-            + 3 * SCHEDULE_EXTENSIONS * U64_LIMBS
++            // sched_tmp packed plus two explicit top carries per schedule step
++            + SCHEDULE_EXTENSIONS * U64_LIMBS + 2 * SCHEDULE_EXTENSIONS
+             // sched_tmp_carries + w_carries
+             + 2 * SCHEDULE_EXTENSIONS * CARRIES_PER_ADD
+-            // rounds: 6 packed values × U64_LIMBS + 4 carry sets × CARRIES_PER_ADD
+-            + NUM_COMPRESSION_ROUNDS * (6 * U64_LIMBS + 4 * CARRIES_PER_ADD)
++            // rounds: two packed words, four carry sets, and two explicit top carries
++            + NUM_COMPRESSION_ROUNDS * (2 * U64_LIMBS + 4 * CARRIES_PER_ADD + 2)
+             // h_out bits
+             + STATE_WORDS * WORD_BITS
+             // h_out_carries
+@@ -227,13 +211,11 @@
+         assert_eq!(NUM_SHA512_COLS, EXPECTED);
+     }
+ 
+-    /// Sanity check the column count is in the order of magnitude the
+-    /// spec predicts (§4.8 estimate ≈ 19,104, plus 1,368 carry columns
+-    /// from §6.1, ≈ 20,472).
+-    #[test]
+-    fn num_cols_in_expected_range() {
++    /// Pin the full inlining experiment width: 20,472 - 1,792 - 32 + 288.
++    #[test]
++    fn num_cols_matches_full_inlining_width() {
+         assert!(
+-            (20_000..=21_000).contains(&NUM_SHA512_COLS),
++            NUM_SHA512_COLS == 18_936,
+             "NUM_SHA512_COLS = {} fell outside the expected range; \
+              update the spec §4.8 estimate or check for accidental drift",
+             NUM_SHA512_COLS,
+@@ -256,13 +238,13 @@
+     /// Round-cols size is exactly the sum of its fields.
+     #[test]
+     fn round_cols_size_is_flat() {
+-        const ROUND_EXPECTED: usize = 6 * U64_LIMBS               // sigma1_e, ch, tmp1, t1, sigma0_a, maj
++        const ROUND_EXPECTED: usize = 2 * U64_LIMBS + 2 // tmp1, t1, and two explicit top carries
+             + 4 * CARRIES_PER_ADD; // tmp1, t1, a', e' carries
+ 
+         assert_eq!(size_of::<Sha512RoundCols<u8>>(), ROUND_EXPECTED);
+     }
+ 
+-    /// `repr(C)` introduces no padding when every field is `[T; N]` with
++    /// `repr(C)` introduces no padding when every field is `T` or `[T; N]` with
+     /// the same `T` — `align_of::<[T; N]>() == align_of::<T>()`, so each
+     /// field's offset is automatically aligned. This test pins that
+     /// invariant for every `T` we actually instantiate (`u8` for size
+--- a/libs/mopro/plonky3-adapter/src/sha512_air/coverage_tests.rs
++++ b/libs/mopro/plonky3-adapter/src/sha512_air/coverage_tests.rs
+@@ -41,6 +41,87 @@
+         degree,
+         Some(3),
+         "AIR claims a higher max degree than spec §6.4 — FRI parameters were tuned for ≤ 3"
++    );
++}
++
++/// Evaluate every ordinary SHA assertion symbolically rather than trusting
++/// BaseAir::max_constraint_degree. This includes all inlined sigma/Ch/Maj
++/// additions, explicit top-carry ranges, bit checks and feedforward equations.
++#[test]
++fn air_symbolically_inferred_constraint_degree_is_three() {
++    use p3_air::symbolic::{get_symbolic_constraints, AirLayout};
++
++    let air = Sha512Air::default();
++    let constraints =
++        get_symbolic_constraints::<BabyBear, _>(&air, AirLayout::from_air::<BabyBear>(&air));
++    assert!(
++        !constraints.is_empty(),
++        "symbolic evaluation emitted no constraints"
++    );
++    assert_eq!(
++        constraints.iter().map(|c| c.degree_multiple()).max(),
++        Some(3),
++        "inlined SHA constraints exceeded the existing degree-three budget"
++    );
++}
++
++/// The batch wrapper resolves the changed h_in expressions into lookup
++/// interactions before evaluating the leaf AIR. Infer both base and extension
++/// constraints, including LogUp fraction pins and accumulator boundaries.
++#[test]
++fn chain_sha_symbolically_inferred_constraint_degree_is_three() {
++    use p3_air::symbolic::AirLayout;
++    use p3_batch_stark::symbolic::get_symbolic_constraints;
++    use p3_lookup::{LogUpGadget, Lookups};
++
++    // The batch lookup reads the preprocessed real-row selector. The default
++    // constructor is standalone-only and declares no preprocessed columns.
++    let air = crate::bip39_to_solana::ChainAir::Sha512(Sha512Air::new(
++        crate::chain_layout::MIN_TRACE_HEIGHT,
++    ));
++    let layout = AirLayout::from_air::<BabyBear>(&air);
++    assert_eq!(
++        layout.preprocessed_width,
++        crate::sha512_air::columns::NUM_SHA512_PREPROCESSED_COLS,
++        "batch symbolic fixture must include the real-row selector"
++    );
++    let lookups = Lookups::<BabyBear>::from_air::<crate::Challenge, _>(&air);
++    assert_eq!(
++        lookups.len(),
++        1,
++        "SHA must emit its single compression lookup"
++    );
++    assert_eq!(lookups[0].elements.len(), 1);
++    assert_eq!(lookups[0].elements[0].len(), 128);
++    for element in &lookups[0].elements[0] {
++        assert_eq!(
++            element.degree_multiple(),
++            1,
++            "compression tuple must stay linear"
++        );
++    }
++    let gadget = LogUpGadget::new();
++    // There is one SHA interaction, so packing must preserve this context.
++    let packed = lookups.pack_same_bus(&gadget, 3);
++    assert_eq!(packed.len(), 1);
++    let (base, extension) = get_symbolic_constraints::<BabyBear, crate::Challenge, _, _>(
++        &air, layout, &packed, &gadget,
++    );
++    assert!(
++        !base.is_empty(),
++        "wrapper emitted no ordinary SHA constraints"
++    );
++    assert!(
++        !extension.is_empty(),
++        "wrapper emitted no LogUp constraints"
++    );
++    assert_eq!(
++        base.iter()
++            .map(|c| c.degree_multiple())
++            .chain(extension.iter().map(|c| c.degree_multiple()))
++            .max(),
++        Some(3),
++        "SHA batch wrapper exceeded the existing degree-three budget"
+     );
+ }
+ 
+@@ -234,6 +315,7 @@
+     let our_digest = h_out_bytes_be(&row);
+     let sha2_digest = sha2_compress512(h_in, block);
+     assert_eq!(our_digest, sha2_digest);
++    assert_constraints_accept(h_in, block);
+ }
+ 
+ /// Two proofs over different message content must differ AND verify
+--- a/libs/mopro/plonky3-adapter/src/sha512_air/generation.rs
++++ b/libs/mopro/plonky3-adapter/src/sha512_air/generation.rs
+@@ -135,11 +135,6 @@
+     assert_eq!(row.len(), NUM_SHA512_COLS);
+     let cols: &mut Sha512Cols<u64> = row.borrow_mut();
+ 
+-    // ── §5.1, §4.7: H_in (packed)
+-    for i in 0..STATE_WORDS {
+-        cols.h_in[i] = to_limbs_le(h_in[i]);
+-    }
+-
+     // ── §4.4 / §5.3: a_chain[0..4], e_chain[0..4] = reversed initial state ─
+     // a_chain[3-i] = H_in[i] for i ∈ {0..4}, so reading round-0 reads
+     // a = a_chain[3] = H_0, b = a_chain[2] = H_1, c = a_chain[1] = H_2,
+@@ -165,18 +160,19 @@
+ 
+         let s0 = small_sigma0(w_values[t - 15]);
+         let s1 = small_sigma1(w_values[t - 2]);
+-        cols.sched_sigma0[i] = to_limbs_le(s0);
+-        cols.sched_sigma1[i] = to_limbs_le(s1);
+ 
+         // sched_tmp = s1 + W[t - 7]   (add2)
+         let (sched_tmp_limbs, sched_tmp_carries) = add2_with_carries(s1, w_values[t - 7]);
+         cols.sched_tmp[i] = sched_tmp_limbs;
+         cols.sched_tmp_carries[i] = sched_tmp_carries;
++        cols.sched_tmp_top_carry[i] = ((s1 as u128 + w_values[t - 7] as u128) >> 64) as u64;
+         let sched_tmp_value = limbs_to_u64(sched_tmp_limbs);
+ 
+         // W[t] = sched_tmp + s0 + W[t - 16]   (add3); output goes to w[t] in bit form
+         let (wt_limbs, w_car) = add3_with_carries(sched_tmp_value, s0, w_values[t - 16]);
+         cols.w_carries[i] = w_car;
++        cols.w_top_carry[i] =
++            ((sched_tmp_value as u128 + s0 as u128 + w_values[t - 16] as u128) >> 64) as u64;
+         let wt_value = limbs_to_u64(wt_limbs);
+         cols.w[t] = to_bits_le(wt_value);
+         w_values[t] = wt_value;
+@@ -204,13 +200,12 @@
+         // (a) Σ_1(e), (b) Ch(e, f, g)
+         let s1 = big_sigma1(e);
+         let ch_val = ch(e, f, g);
+-        cols.rounds[t].sigma1_e = to_limbs_le(s1);
+-        cols.rounds[t].ch = to_limbs_le(ch_val);
+ 
+         // (c) tmp_1 = h + Σ_1(e) + Ch(e,f,g)
+         let (tmp1_limbs, tmp1_car) = add3_with_carries(h, s1, ch_val);
+         cols.rounds[t].tmp1 = tmp1_limbs;
+         cols.rounds[t].tmp1_carries = tmp1_car;
++        cols.rounds[t].tmp1_top_carry = ((h as u128 + s1 as u128 + ch_val as u128) >> 64) as u64;
+         let tmp1_value = limbs_to_u64(tmp1_limbs);
+ 
+         // (d) T_1 = tmp_1 + K_t + W_t
+@@ -222,12 +217,12 @@
+         // (e) Σ_0(a), Maj(a, b, c)
+         let s0 = big_sigma0(a);
+         let maj_val = maj(a, b, c);
+-        cols.rounds[t].sigma0_a = to_limbs_le(s0);
+-        cols.rounds[t].maj = to_limbs_le(maj_val);
+ 
+         // (f) a' = T_1 + Σ_0(a) + Maj — output goes to a_chain[t+4] (bit view)
+         let (a_prime_limbs, a_prime_car) = add3_with_carries(t1_value, s0, maj_val);
+         cols.rounds[t].a_prime_carries = a_prime_car;
++        cols.rounds[t].a_prime_top_carry =
++            ((t1_value as u128 + s0 as u128 + maj_val as u128) >> 64) as u64;
+         let a_prime_value = limbs_to_u64(a_prime_limbs);
+         cols.a_chain[t + 4] = to_bits_le(a_prime_value);
+         a_values[t + 4] = a_prime_value;
+@@ -462,6 +457,8 @@
+         // Per round: tmp1, t1, a_prime are add3 (carries in {0,1,2});
+         //            e_prime is add2 (carries in {0,1}).
+         for (t, r) in cols.rounds.iter().enumerate() {
++            assert!(r.tmp1_top_carry <= 2);
++            assert!(r.a_prime_top_carry <= 2);
+             for &c in r.tmp1_carries.iter() {
+                 assert!(c <= 2, "round {t} tmp1 carry {c} out of {{0,1,2}}");
+             }
+@@ -477,6 +474,8 @@
+         }
+         // Schedule: sched_tmp is add2, w is add3.
+         for i in 0..cols.sched_tmp_carries.len() {
++            assert!(cols.sched_tmp_top_carry[i] <= 1);
++            assert!(cols.w_top_carry[i] <= 2);
+             for &c in cols.sched_tmp_carries[i].iter() {
+                 assert!(c <= 1, "sched_tmp[{i}] carry {c} out of {{0,1}}");
+             }
+--- a/libs/mopro/plonky3-adapter/src/sha512_air/soundness_tests.rs
++++ b/libs/mopro/plonky3-adapter/src/sha512_air/soundness_tests.rs
+@@ -98,18 +98,13 @@
+ }
+ 
+ #[test]
+-fn rejects_h_in_packed_decoupled_from_chain() {
+-    let mut row = honest_trace_u64();
+-    {
+-        let cols: &mut Sha512Cols<u64> = (&mut row[..NUM_SHA512_COLS]).borrow_mut();
+-        // Modify h_in[0]'s low limb without updating a_chain[3] (the
+-        // chain entry it's supposed to bind to via §5.3).
+-        cols.h_in[0][0] ^= 0xABCD;
+-    }
+-    assert!(
+-        !constraints_accept(&row),
+-        "initial-state binding constraint missing"
+-    );
++fn rejects_initial_state_bit_corruption() {
++    let mut row = honest_trace_u64();
++    {
++        let cols: &mut Sha512Cols<u64> = (&mut row[..NUM_SHA512_COLS]).borrow_mut();
++        cols.a_chain[3][0] ^= 1;
++    }
++    assert!(!constraints_accept(&row));
+ }
+ 
+ #[test]
+@@ -128,35 +123,33 @@
+ }
+ 
+ #[test]
+-fn rejects_sigma1_e_packed_corruption() {
+-    let mut row = honest_trace_u64();
+-    {
+-        let cols: &mut Sha512Cols<u64> = (&mut row[..NUM_SHA512_COLS]).borrow_mut();
+-        // Corrupt round-5's Σ_1(e) low limb. The defining constraint
+-        // `sigma1_e[0] = pack_word(XOR3(rotated e bits))` then breaks.
+-        cols.rounds[5].sigma1_e[0] ^= 0x1234;
+-    }
+-    assert!(!constraints_accept(&row), "Σ_1 definition missing");
+-}
+-
+-#[test]
+-fn rejects_ch_packed_corruption() {
+-    let mut row = honest_trace_u64();
+-    {
+-        let cols: &mut Sha512Cols<u64> = (&mut row[..NUM_SHA512_COLS]).borrow_mut();
+-        cols.rounds[3].ch[1] ^= 0xBEEF;
+-    }
+-    assert!(!constraints_accept(&row), "Ch definition missing");
+-}
+-
+-#[test]
+-fn rejects_maj_packed_corruption() {
+-    let mut row = honest_trace_u64();
+-    {
+-        let cols: &mut Sha512Cols<u64> = (&mut row[..NUM_SHA512_COLS]).borrow_mut();
+-        cols.rounds[7].maj[2] ^= 0xCAFE;
+-    }
+-    assert!(!constraints_accept(&row), "Maj definition missing");
++fn rejects_inline_tmp1_top_carry_out_of_range() {
++    let mut row = honest_trace_u64();
++    {
++        let cols: &mut Sha512Cols<u64> = (&mut row[..NUM_SHA512_COLS]).borrow_mut();
++        cols.rounds[5].tmp1_top_carry = 3;
++    }
++    assert!(!constraints_accept(&row));
++}
++
++#[test]
++fn rejects_inline_schedule_top_carry_out_of_range() {
++    let mut row = honest_trace_u64();
++    {
++        let cols: &mut Sha512Cols<u64> = (&mut row[..NUM_SHA512_COLS]).borrow_mut();
++        cols.sched_tmp_top_carry[3] = 2;
++    }
++    assert!(!constraints_accept(&row));
++}
++
++#[test]
++fn rejects_inline_a_prime_top_carry_out_of_range() {
++    let mut row = honest_trace_u64();
++    {
++        let cols: &mut Sha512Cols<u64> = (&mut row[..NUM_SHA512_COLS]).borrow_mut();
++        cols.rounds[7].a_prime_top_carry = 3;
++    }
++    assert!(!constraints_accept(&row));
+ }
+ 
+ #[test]
+@@ -331,3 +324,35 @@
+     }
+     assert!(!constraints_accept(&row), "late-round constraint missing");
+ }
++
++/// Every new carry must bind the addition even when its value is in range.
++#[test]
++fn rejects_each_inline_top_carry_bit_flip() {
++    for family in 0..4 {
++        let mut row = honest_trace_u64();
++        {
++            let cols: &mut Sha512Cols<u64> = (&mut row[..NUM_SHA512_COLS]).borrow_mut();
++            let carry = match family {
++                0 => &mut cols.sched_tmp_top_carry[0],
++                1 => &mut cols.w_top_carry[0],
++                2 => &mut cols.rounds[0].tmp1_top_carry,
++                _ => &mut cols.rounds[0].a_prime_top_carry,
++            };
++            *carry = if *carry == 0 { 1 } else { 0 };
++        }
++        assert!(
++            !constraints_accept(&row),
++            "unbound top carry family {family}"
++        );
++    }
++}
++
++#[test]
++fn rejects_inline_w_top_carry_out_of_range() {
++    let mut row = honest_trace_u64();
++    {
++        let cols: &mut Sha512Cols<u64> = (&mut row[..NUM_SHA512_COLS]).borrow_mut();
++        cols.w_top_carry[3] = 3;
++    }
++    assert!(!constraints_accept(&row));
++}

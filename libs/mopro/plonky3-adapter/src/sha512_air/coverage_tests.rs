@@ -44,6 +44,87 @@ fn air_max_constraint_degree_is_three() {
     );
 }
 
+/// Evaluate every ordinary SHA assertion symbolically rather than trusting
+/// BaseAir::max_constraint_degree. This includes all inlined sigma/Ch/Maj
+/// additions, explicit top-carry ranges, bit checks and feedforward equations.
+#[test]
+fn air_symbolically_inferred_constraint_degree_is_three() {
+    use p3_air::symbolic::{get_symbolic_constraints, AirLayout};
+
+    let air = Sha512Air::default();
+    let constraints =
+        get_symbolic_constraints::<BabyBear, _>(&air, AirLayout::from_air::<BabyBear>(&air));
+    assert!(
+        !constraints.is_empty(),
+        "symbolic evaluation emitted no constraints"
+    );
+    assert_eq!(
+        constraints.iter().map(|c| c.degree_multiple()).max(),
+        Some(3),
+        "inlined SHA constraints exceeded the existing degree-three budget"
+    );
+}
+
+/// The batch wrapper resolves the changed h_in expressions into lookup
+/// interactions before evaluating the leaf AIR. Infer both base and extension
+/// constraints, including LogUp fraction pins and accumulator boundaries.
+#[test]
+fn chain_sha_symbolically_inferred_constraint_degree_is_three() {
+    use p3_air::symbolic::AirLayout;
+    use p3_batch_stark::symbolic::get_symbolic_constraints;
+    use p3_lookup::{LogUpGadget, Lookups};
+
+    // The batch lookup reads the preprocessed real-row selector. The default
+    // constructor is standalone-only and declares no preprocessed columns.
+    let air = crate::bip39_to_solana::ChainAir::Sha512(Sha512Air::new(
+        crate::chain_layout::MIN_TRACE_HEIGHT,
+    ));
+    let layout = AirLayout::from_air::<BabyBear>(&air);
+    assert_eq!(
+        layout.preprocessed_width,
+        crate::sha512_air::columns::NUM_SHA512_PREPROCESSED_COLS,
+        "batch symbolic fixture must include the real-row selector"
+    );
+    let lookups = Lookups::<BabyBear>::from_air::<crate::Challenge, _>(&air);
+    assert_eq!(
+        lookups.len(),
+        1,
+        "SHA must emit its single compression lookup"
+    );
+    assert_eq!(lookups[0].elements.len(), 1);
+    assert_eq!(lookups[0].elements[0].len(), 128);
+    for element in &lookups[0].elements[0] {
+        assert_eq!(
+            element.degree_multiple(),
+            1,
+            "compression tuple must stay linear"
+        );
+    }
+    let gadget = LogUpGadget::new();
+    // There is one SHA interaction, so packing must preserve this context.
+    let packed = lookups.pack_same_bus(&gadget, 3);
+    assert_eq!(packed.len(), 1);
+    let (base, extension) = get_symbolic_constraints::<BabyBear, crate::Challenge, _, _>(
+        &air, layout, &packed, &gadget,
+    );
+    assert!(
+        !base.is_empty(),
+        "wrapper emitted no ordinary SHA constraints"
+    );
+    assert!(
+        !extension.is_empty(),
+        "wrapper emitted no LogUp constraints"
+    );
+    assert_eq!(
+        base.iter()
+            .map(|c| c.degree_multiple())
+            .chain(extension.iter().map(|c| c.degree_multiple()))
+            .max(),
+        Some(3),
+        "SHA batch wrapper exceeded the existing degree-three budget"
+    );
+}
+
 // Tests for edge cases
 
 /// Single-row trace from arbitrary `(h_in, block)`, padded to height 2
@@ -234,6 +315,7 @@ fn generator_matches_sha2_reference_for_all_ones() {
     let our_digest = h_out_bytes_be(&row);
     let sha2_digest = sha2_compress512(h_in, block);
     assert_eq!(our_digest, sha2_digest);
+    assert_constraints_accept(h_in, block);
 }
 
 /// Two proofs over different message content must differ AND verify

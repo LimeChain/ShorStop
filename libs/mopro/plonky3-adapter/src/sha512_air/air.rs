@@ -66,6 +66,12 @@ impl<F: PrimeCharacteristicRing + Clone + Send + Sync> BaseAir<F> for Sha512Air 
     fn width(&self) -> usize {
         NUM_SHA512_COLS
     }
+    // Compression constraints use only the current main row.
+    // Lookup permutation transitions remain managed by the batch prover.
+    fn main_next_row_columns(&self) -> Vec<usize> {
+        Vec::new()
+    }
+
     fn max_constraint_degree(&self) -> Option<usize> {
         Some(3)
     }
@@ -119,7 +125,6 @@ where
         let local: &Sha512Cols<AB::Var> = (*main.current_slice()).borrow();
 
         eval_booleans(builder, local);
-        eval_initial_state(builder, local);
         eval_message_schedule(builder, local);
         eval_compression(builder, local);
         eval_finalization(builder, local);
@@ -323,24 +328,45 @@ fn assert_in_0_1_2<AB: AirBuilder>(builder: &mut AB, c: AB::Var) {
     builder.assert_zero(c_expr.clone() * (c_expr.clone() - one) * (c_expr - two));
 }
 
-fn eval_initial_state<AB: AirBuilder>(builder: &mut AB, local: &Sha512Cols<AB::Var>) {
-    // a_chain[3 - i] (bit form) = H_in[i] (packed) for i ∈ {0, 1, 2, 3}.
-    for i in 0..4 {
-        let chain_bits = &local.a_chain[3 - i];
-        for k in 0..U64_LIMBS {
-            let h_packed: AB::Expr = local.h_in[i][k].into();
-            let chain_packed = pack_limb_from_bits::<AB>(chain_bits, k);
-            builder.assert_zero(h_packed - chain_packed);
-        }
+/// Input words follow the canonical H0..H7 bus order, low limb first.
+fn initial_word<AB: AirBuilder>(local: &Sha512Cols<AB::Var>, i: usize) -> [AB::Expr; U64_LIMBS] {
+    pack_word::<AB>(if i < 4 {
+        &local.a_chain[3 - i]
+    } else {
+        &local.e_chain[7 - i]
+    })
+}
+
+/// The top carry is constrained independently, so nonlinear inputs never
+/// enter a squared or cubed residual. All equations have degree at most three.
+fn assert_add_inline<AB: AirBuilder>(
+    builder: &mut AB,
+    x: &[AB::Expr; U64_LIMBS],
+    y: &[AB::Expr; U64_LIMBS],
+    z: &[AB::Expr; U64_LIMBS],
+    sum: &[AB::Expr; U64_LIMBS],
+    carries: &[AB::Var; CARRIES_PER_ADD],
+    top: AB::Var,
+    three_inputs: bool,
+) {
+    if three_inputs {
+        assert_in_0_1_2::<AB>(builder, top);
+    } else {
+        builder.assert_bool(top);
     }
-    // e_chain[3 - i] (bit form) = H_in[4 + i] (packed) for i ∈ {0, 1, 2, 3}.
-    for i in 0..4 {
-        let chain_bits = &local.e_chain[3 - i];
-        for k in 0..U64_LIMBS {
-            let h_packed: AB::Expr = local.h_in[4 + i][k].into();
-            let chain_packed = pack_limb_from_bits::<AB>(chain_bits, k);
-            builder.assert_zero(h_packed - chain_packed);
-        }
+    let mut carry_in = AB::Expr::ZERO;
+    for k in 0..U64_LIMBS {
+        let carry_out: AB::Expr = if k < CARRIES_PER_ADD {
+            carries[k].into()
+        } else {
+            top.into()
+        };
+        builder.assert_zero(
+            x[k].clone() + y[k].clone() + z[k].clone() + carry_in
+                - sum[k].clone()
+                - AB::Expr::from_u32(1 << 16) * carry_out.clone(),
+        );
+        carry_in = carry_out;
     }
 }
 
@@ -350,47 +376,46 @@ fn eval_message_schedule<AB: AirBuilder>(builder: &mut AB, local: &Sha512Cols<AB
 
         // (a) σ_0(W_{t-15}) packed equals polynomial in W_{t-15} bits.
         let w_t_15 = &local.w[t - 15];
-        for k in 0..U64_LIMBS {
-            let expected = pack_limb_from_bit_exprs::<AB>(k, &|bit_i| {
+        let sigma0: [AB::Expr; U64_LIMBS] = core::array::from_fn(|k| {
+            pack_limb_from_bit_exprs::<AB>(k, &|bit_i| {
                 small_sigma_bit_at::<AB>(w_t_15, bit_i, SMALL_SIGMA0_ROTATIONS, SMALL_SIGMA0_SHIFT)
-            });
-            let committed: AB::Expr = local.sched_sigma0[i][k].into();
-            builder.assert_zero(committed - expected);
-        }
+            })
+        });
 
         // (b) σ_1(W_{t-2}) packed equals polynomial in W_{t-2} bits.
         let w_t_2 = &local.w[t - 2];
-        for k in 0..U64_LIMBS {
-            let expected = pack_limb_from_bit_exprs::<AB>(k, &|bit_i| {
+        let sigma1: [AB::Expr; U64_LIMBS] = core::array::from_fn(|k| {
+            pack_limb_from_bit_exprs::<AB>(k, &|bit_i| {
                 small_sigma_bit_at::<AB>(w_t_2, bit_i, SMALL_SIGMA1_ROTATIONS, SMALL_SIGMA1_SHIFT)
-            });
-            let committed: AB::Expr = local.sched_sigma1[i][k].into();
-            builder.assert_zero(committed - expected);
-        }
+            })
+        });
 
         // (c) sched_tmp = σ_1(W_{t-2}) + W_{t-7}  (add2)
-        let sigma1 = packed_to_expr::<AB>(&local.sched_sigma1[i]);
         let w_t_7 = pack_word::<AB>(&local.w[t - 7]);
         let sched_tmp = packed_to_expr::<AB>(&local.sched_tmp[i]);
-        assert_add2::<AB>(
+        assert_add_inline::<AB>(
             builder,
             &sigma1,
             &w_t_7,
+            &core::array::from_fn(|_| AB::Expr::ZERO),
             &sched_tmp,
             &local.sched_tmp_carries[i],
+            local.sched_tmp_top_carry[i],
+            false,
         );
 
         // (d) W_t = sched_tmp + σ_0(W_{t-15}) + W_{t-16}  (add3)
-        let sigma0 = packed_to_expr::<AB>(&local.sched_sigma0[i]);
         let w_t_16 = pack_word::<AB>(&local.w[t - 16]);
         let w_t = pack_word::<AB>(&local.w[t]);
-        assert_add3::<AB>(
+        assert_add_inline::<AB>(
             builder,
             &sched_tmp,
             &sigma0,
             &w_t_16,
             &w_t,
             &local.w_carries[i],
+            local.w_top_carry[i],
+            true,
         );
     }
 }
@@ -410,38 +435,34 @@ fn eval_compression<AB: AirBuilder>(builder: &mut AB, local: &Sha512Cols<AB::Var
         let h_bits = &local.e_chain[t];
 
         // (a) Σ_1(e) packed.
-        for k in 0..U64_LIMBS {
-            let expected = pack_limb_from_bit_exprs::<AB>(k, &|bit_i| {
+        let sigma1_e: [AB::Expr; U64_LIMBS] = core::array::from_fn(|k| {
+            pack_limb_from_bit_exprs::<AB>(k, &|bit_i| {
                 big_sigma_bit_at::<AB>(e_bits, bit_i, BIG_SIGMA1_ROTATIONS)
-            });
-            let committed: AB::Expr = round.sigma1_e[k].into();
-            builder.assert_zero(committed - expected);
-        }
+            })
+        });
 
         // (b) Ch(e, f, g) packed. Per-bit: ch_i = e·f + (1−e)·g  =  e·f + g − e·g. Degree 2.
-        for k in 0..U64_LIMBS {
-            let expected = pack_limb_from_bit_exprs::<AB>(k, &|bit_i| {
+        let ch: [AB::Expr; U64_LIMBS] = core::array::from_fn(|k| {
+            pack_limb_from_bit_exprs::<AB>(k, &|bit_i| {
                 let e: AB::Expr = e_bits[bit_i].into();
                 let f: AB::Expr = f_bits[bit_i].into();
                 let g: AB::Expr = g_bits[bit_i].into();
                 e.clone() * f - e * g.clone() + g
-            });
-            let committed: AB::Expr = round.ch[k].into();
-            builder.assert_zero(committed - expected);
-        }
+            })
+        });
 
         // (c) tmp_1 = h + Σ_1(e) + Ch  (add3)
         let h_packed = pack_word::<AB>(h_bits);
-        let sigma1_e = packed_to_expr::<AB>(&round.sigma1_e);
-        let ch = packed_to_expr::<AB>(&round.ch);
         let tmp1 = packed_to_expr::<AB>(&round.tmp1);
-        assert_add3::<AB>(
+        assert_add_inline::<AB>(
             builder,
             &h_packed,
             &sigma1_e,
             &ch,
             &tmp1,
             &round.tmp1_carries,
+            round.tmp1_top_carry,
+            true,
         );
 
         // (d) T_1 = tmp_1 + K_t + W_t  (add3). K_t is a constant.
@@ -454,17 +475,15 @@ fn eval_compression<AB: AirBuilder>(builder: &mut AB, local: &Sha512Cols<AB::Var
         assert_add3::<AB>(builder, &tmp1, &k_packed, &w_t, &t1, &round.t1_carries);
 
         // (e) Σ_0(a) packed.
-        for k in 0..U64_LIMBS {
-            let expected = pack_limb_from_bit_exprs::<AB>(k, &|bit_i| {
+        let sigma0_a: [AB::Expr; U64_LIMBS] = core::array::from_fn(|k| {
+            pack_limb_from_bit_exprs::<AB>(k, &|bit_i| {
                 big_sigma_bit_at::<AB>(a_bits, bit_i, BIG_SIGMA0_ROTATIONS)
-            });
-            let committed: AB::Expr = round.sigma0_a[k].into();
-            builder.assert_zero(committed - expected);
-        }
+            })
+        });
 
         // (f) Maj(a, b, c) packed. Per-bit: maj_i = ab + ac + bc − 2abc. Degree 3.
-        for k in 0..U64_LIMBS {
-            let expected = pack_limb_from_bit_exprs::<AB>(k, &|bit_i| {
+        let maj: [AB::Expr; U64_LIMBS] = core::array::from_fn(|k| {
+            pack_limb_from_bit_exprs::<AB>(k, &|bit_i| {
                 let a: AB::Expr = a_bits[bit_i].into();
                 let b: AB::Expr = b_bits[bit_i].into();
                 let c: AB::Expr = c_bits[bit_i].into();
@@ -474,22 +493,20 @@ fn eval_compression<AB: AirBuilder>(builder: &mut AB, local: &Sha512Cols<AB::Var
                 let abc = ab.clone() * c.clone();
                 let two = AB::Expr::TWO;
                 ab + ac + bc - two * abc
-            });
-            let committed: AB::Expr = round.maj[k].into();
-            builder.assert_zero(committed - expected);
-        }
+            })
+        });
 
         // (g) a' = T_1 + Σ_0(a) + Maj  (add3); output is `pack_word(a_chain[t+4])`.
-        let sigma0_a = packed_to_expr::<AB>(&round.sigma0_a);
-        let maj = packed_to_expr::<AB>(&round.maj);
         let a_prime = pack_word::<AB>(&local.a_chain[t + 4]);
-        assert_add3::<AB>(
+        assert_add_inline::<AB>(
             builder,
             &t1,
             &sigma0_a,
             &maj,
             &a_prime,
             &round.a_prime_carries,
+            round.a_prime_top_carry,
+            true,
         );
 
         // (h) e' = d + T_1  (add2); output is `pack_word(e_chain[t+4])`.
@@ -507,7 +524,7 @@ fn eval_finalization<AB: AirBuilder>(builder: &mut AB, local: &Sha512Cols<AB::Va
         } else {
             &local.e_chain[CHAIN_LEN - 1 - (i - 4)]
         };
-        let h_in = packed_to_expr::<AB>(&local.h_in[i]);
+        let h_in = initial_word::<AB>(local, i);
         let final_packed = pack_word::<AB>(final_bits);
         let h_out = pack_word::<AB>(&local.h_out[i]);
         assert_add2::<AB>(
@@ -572,7 +589,19 @@ impl<F: Field> LookupAir<F> for Sha512Air {
             Vec::with_capacity(STATE_WORDS * U64_LIMBS);
         for word_index in 0..STATE_WORDS {
             for limb_index in 0..U64_LIMBS {
-                h_in_limbs.push(main_local.h_in[word_index][limb_index].into());
+                let bits = if word_index < 4 {
+                    &main_local.a_chain[3 - word_index]
+                } else {
+                    &main_local.e_chain[7 - word_index]
+                };
+                let mut limb: SymbolicExpression<F> = F::ZERO.into();
+                for bit in 0..BITS_PER_LIMB {
+                    let value: SymbolicExpression<F> =
+                        bits[limb_index * BITS_PER_LIMB + bit].into();
+                    let weight: SymbolicExpression<F> = F::from_u32(1 << bit).into();
+                    limb = limb + weight * value;
+                }
+                h_in_limbs.push(limb);
             }
         }
         let mut block_bits: Vec<SymbolicExpression<F>> =

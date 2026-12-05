@@ -66,6 +66,13 @@ impl<F: PrimeCharacteristicRing + Clone + Send + Sync> BaseAir<F> for KeyschedBa
         }
     }
 
+    fn main_next_row_columns(&self) -> Vec<usize> {
+        match self {
+            Self::Sha512(inner) => <Sha512Air as BaseAir<F>>::main_next_row_columns(inner),
+            Self::HmacKeysched(inner) => <HmacKeyschedAir as BaseAir<F>>::main_next_row_columns(inner),
+        }
+    }
+
     fn max_constraint_degree(&self) -> Option<usize> {
         match self {
             Self::Sha512(inner) => <Sha512Air as BaseAir<F>>::max_constraint_degree(inner),

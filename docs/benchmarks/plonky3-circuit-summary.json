@@ -1,0 +1,3345 @@
+{
+  "schema_version": 1,
+  "aggregation": "Each run separate; medians/ranges use warm1..warm3 only; cold retained separately.",
+  "artifact_verification": {
+    "performed": true,
+    "unique_proofs_verified": 28,
+    "scope": "Saved identities and hashes; does not execute proof verification."
+  },
+  "runs": [
+    {
+      "run_id": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+      "run": "run-4",
+      "run_root": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-4",
+      "receipt_sha256": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+      "global_measurement_order": [
+        {
+          "sequence": 1,
+          "round": 1,
+          "trial": "cold",
+          "directory": "baseline"
+        },
+        {
+          "sequence": 2,
+          "round": 1,
+          "trial": "cold",
+          "directory": "variant-a-small-sha"
+        },
+        {
+          "sequence": 3,
+          "round": 1,
+          "trial": "cold",
+          "directory": "variant-b-sha-current-only"
+        },
+        {
+          "sequence": 4,
+          "round": 1,
+          "trial": "cold",
+          "directory": "variant-c-packed-pbkdf2"
+        },
+        {
+          "sequence": 5,
+          "round": 1,
+          "trial": "cold",
+          "directory": "variant-d-sha-inline"
+        },
+        {
+          "sequence": 6,
+          "round": 2,
+          "trial": "warm1",
+          "directory": "variant-d-sha-inline"
+        },
+        {
+          "sequence": 7,
+          "round": 2,
+          "trial": "warm1",
+          "directory": "variant-c-packed-pbkdf2"
+        },
+        {
+          "sequence": 8,
+          "round": 2,
+          "trial": "warm1",
+          "directory": "variant-b-sha-current-only"
+        },
+        {
+          "sequence": 9,
+          "round": 2,
+          "trial": "warm1",
+          "directory": "variant-a-small-sha"
+        },
+        {
+          "sequence": 10,
+          "round": 2,
+          "trial": "warm1",
+          "directory": "baseline"
+        },
+        {
+          "sequence": 11,
+          "round": 3,
+          "trial": "warm2",
+          "directory": "baseline"
+        },
+        {
+          "sequence": 12,
+          "round": 3,
+          "trial": "warm2",
+          "directory": "variant-a-small-sha"
+        },
+        {
+          "sequence": 13,
+          "round": 3,
+          "trial": "warm2",
+          "directory": "variant-b-sha-current-only"
+        },
+        {
+          "sequence": 14,
+          "round": 3,
+          "trial": "warm2",
+          "directory": "variant-c-packed-pbkdf2"
+        },
+        {
+          "sequence": 15,
+          "round": 3,
+          "trial": "warm2",
+          "directory": "variant-d-sha-inline"
+        },
+        {
+          "sequence": 16,
+          "round": 4,
+          "trial": "warm3",
+          "directory": "variant-d-sha-inline"
+        },
+        {
+          "sequence": 17,
+          "round": 4,
+          "trial": "warm3",
+          "directory": "variant-c-packed-pbkdf2"
+        },
+        {
+          "sequence": 18,
+          "round": 4,
+          "trial": "warm3",
+          "directory": "variant-b-sha-current-only"
+        },
+        {
+          "sequence": 19,
+          "round": 4,
+          "trial": "warm3",
+          "directory": "variant-a-small-sha"
+        },
+        {
+          "sequence": 20,
+          "round": 4,
+          "trial": "warm3",
+          "directory": "baseline"
+        }
+      ],
+      "provenance_note": "Source and configuration IDs summarize recorded inputs and declared settings; they are not runtime configuration introspection.",
+      "snapshots": [
+        {
+          "variant": "baseline",
+          "binary_sha256": "bffa4eb87fefaa95aaddca1f2b8959f317e412e1cc603625b241974d603b7b0e",
+          "source_id": "454f74b0c3ad7bce5dea7e241adf7fd89dde876108e333118b8951749f2355a2",
+          "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+          "configuration": {
+            "release_profile": {
+              "lto": "thin",
+              "codegen-units": 1,
+              "strip": "symbols",
+              "panic": "abort",
+              "opt-level": 3
+            },
+            "configuration_declared": {
+              "log_blowup": 3,
+              "log_final_poly_len": 0,
+              "max_log_arity": 1,
+              "num_queries": 78,
+              "commit_pow_bits": 0,
+              "query_pow_bits": 24,
+              "num_random_codewords": 4,
+              "hash": "keccak",
+              "hiding": true,
+              "parallel": false
+            },
+            "build_flags": "release opt-level=3 lto=thin codegen-units=1; no RUSTFLAGS; -j1",
+            "toolchain": "Rust 1.95.0",
+            "environment": {
+              "RUSTFLAGS": null,
+              "CARGO_ENCODED_RUSTFLAGS": null,
+              "RUSTUP_TOOLCHAIN": "1.95.0",
+              "CARGO_BUILD_TARGET": null,
+              "RAYON_NUM_THREADS": null
+            }
+          },
+          "warm": {
+            "prove": {
+              "api_seconds": {
+                "median": 26.961096209,
+                "min": 26.943020916,
+                "max": 28.839221958
+              },
+              "proof_bytes": {
+                "median": 26413155,
+                "min": 26412845,
+                "max": 26426787
+              },
+              "maximum_rss_bytes": {
+                "median": 8959098880,
+                "min": 8755167232,
+                "max": 9110683648
+              },
+              "peak_memory_footprint_bytes": {
+                "median": 9111821056,
+                "min": 9075727104,
+                "max": 9122634520
+              },
+              "observed_group_rss_bytes": {
+                "median": 8956051456,
+                "min": 8755970048,
+                "max": 9079898112
+              },
+              "observed_group_physical_footprint_bytes": {
+                "median": 9084459968,
+                "min": 9044630440,
+                "max": 9095945152
+              },
+              "stage_witness_seconds": {
+                "median": 0.470311,
+                "min": 0.468834,
+                "max": 0.479662
+              },
+              "stage_public_setup_seconds": {
+                "median": 0.844841,
+                "min": 0.841784,
+                "max": 0.852855
+              },
+              "stage_prove_batch_seconds": {
+                "median": 25.605182,
+                "min": 25.591479,
+                "max": 27.487359
+              },
+              "stage_serialization_seconds": {
+                "median": 0.030467,
+                "min": 0.026714,
+                "max": 0.033067
+              }
+            },
+            "verify": {
+              "api_seconds": {
+                "median": 1.30128575,
+                "min": 1.30007575,
+                "max": 1.304670125
+              },
+              "proof_bytes": {
+                "median": 26413155,
+                "min": 26412845,
+                "max": 26426787
+              },
+              "maximum_rss_bytes": {
+                "median": 254296064,
+                "min": 254181376,
+                "max": 255131648
+              },
+              "peak_memory_footprint_bytes": {
+                "median": 231359016,
+                "min": 231342632,
+                "max": 231375400
+              },
+              "observed_group_rss_bytes": {
+                "median": 239976448,
+                "min": 239976448,
+                "max": 240975872
+              },
+              "observed_group_physical_footprint_bytes": {
+                "median": 201229032,
+                "min": 201212648,
+                "max": 202244840
+              },
+              "stage_decode_seconds": {
+                "median": 0.03228,
+                "min": 0.032047,
+                "max": 0.03379
+              },
+              "stage_verifier_public_setup_seconds": {
+                "median": 0.82135,
+                "min": 0.818757,
+                "max": 0.821744
+              },
+              "stage_verify_batch_seconds": {
+                "median": 0.447609,
+                "min": 0.44647,
+                "max": 0.447643
+              }
+            }
+          },
+          "cold": [
+            {
+              "run_id": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+              "run": "run-4",
+              "variant": "baseline",
+              "outer_trial": "cold",
+              "phase": "prove",
+              "api_seconds": 27.523417583,
+              "proof_bytes": 26407432,
+              "maximum_rss_bytes": 8329658368,
+              "peak_memory_footprint_bytes": 9112460032,
+              "observed_group_rss_bytes": 8294432768,
+              "observed_group_physical_footprint_bytes": 9082477504,
+              "stage_witness_seconds": 0.476154,
+              "stage_public_setup_seconds": 0.840806,
+              "stage_prove_batch_seconds": 26.172052,
+              "stage_serialization_seconds": 0.030261,
+              "binary_sha256": "bffa4eb87fefaa95aaddca1f2b8959f317e412e1cc603625b241974d603b7b0e",
+              "source_id": "454f74b0c3ad7bce5dea7e241adf7fd89dde876108e333118b8951749f2355a2",
+              "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+              "run_receipt_sha256": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+              "frozen_receipt_sha256": "e45495fa895c9d1caa71cf7b49a6a8c8afd624426a763f1c50a838d9a2b964f6",
+              "measurement_receipt_sha256": "5ae9dbd52354e6c3ad9a393e7504473435fb85ecb565ac18b9edc9cf3769c7ae",
+              "artifact_id": "99da828dee91c335099187f4fe076eb843919a4170ba0cce4c115535abd07480",
+              "artifact_sha256": "443ebc9cbe966a6bb073014efdf892487ce4d41e672073a760de75d69103805d",
+              "artifact_path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-4/baseline/measure-cold/proofs/full-2048-cold.bin",
+              "artifact_relative_path": "baseline/measure-cold/proofs/full-2048-cold.bin",
+              "independent_expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+              "verification_accepted": true
+            },
+            {
+              "run_id": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+              "run": "run-4",
+              "variant": "baseline",
+              "outer_trial": "cold",
+              "phase": "verify",
+              "api_seconds": 1.313392292,
+              "proof_bytes": 26407432,
+              "maximum_rss_bytes": 254754816,
+              "peak_memory_footprint_bytes": 231277096,
+              "observed_group_rss_bytes": 240189440,
+              "observed_group_physical_footprint_bytes": 201442024,
+              "stage_decode_seconds": 0.038828,
+              "stage_verifier_public_setup_seconds": 0.819178,
+              "stage_verify_batch_seconds": 0.454,
+              "binary_sha256": "bffa4eb87fefaa95aaddca1f2b8959f317e412e1cc603625b241974d603b7b0e",
+              "source_id": "454f74b0c3ad7bce5dea7e241adf7fd89dde876108e333118b8951749f2355a2",
+              "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+              "run_receipt_sha256": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+              "frozen_receipt_sha256": "e45495fa895c9d1caa71cf7b49a6a8c8afd624426a763f1c50a838d9a2b964f6",
+              "measurement_receipt_sha256": "5ae9dbd52354e6c3ad9a393e7504473435fb85ecb565ac18b9edc9cf3769c7ae",
+              "artifact_id": "99da828dee91c335099187f4fe076eb843919a4170ba0cce4c115535abd07480",
+              "artifact_sha256": "443ebc9cbe966a6bb073014efdf892487ce4d41e672073a760de75d69103805d",
+              "artifact_path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-4/baseline/measure-cold/proofs/full-2048-cold.bin",
+              "artifact_relative_path": "baseline/measure-cold/proofs/full-2048-cold.bin",
+              "independent_expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+              "verification_accepted": true
+            }
+          ]
+        },
+        {
+          "variant": "variant-a-small-sha",
+          "binary_sha256": "dfec85c16dc65a86b9f1571b6ef7195925f353a4be336596decec248d7733312",
+          "source_id": "c45a75d2785f81b09c201745253275c5f8b477108097a25cbcacd571b71ebea5",
+          "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+          "configuration": {
+            "release_profile": {
+              "lto": "thin",
+              "codegen-units": 1,
+              "strip": "symbols",
+              "panic": "abort",
+              "opt-level": 3
+            },
+            "configuration_declared": {
+              "log_blowup": 3,
+              "log_final_poly_len": 0,
+              "max_log_arity": 1,
+              "num_queries": 78,
+              "commit_pow_bits": 0,
+              "query_pow_bits": 24,
+              "num_random_codewords": 4,
+              "hash": "keccak",
+              "hiding": true,
+              "parallel": false
+            },
+            "build_flags": "release opt-level=3 lto=thin codegen-units=1; no RUSTFLAGS; -j1",
+            "toolchain": "Rust 1.95.0",
+            "environment": {
+              "RUSTFLAGS": null,
+              "CARGO_ENCODED_RUSTFLAGS": null,
+              "RUSTUP_TOOLCHAIN": "1.95.0",
+              "CARGO_BUILD_TARGET": null,
+              "RAYON_NUM_THREADS": null
+            }
+          },
+          "warm": {
+            "prove": {
+              "api_seconds": {
+                "median": 24.442625083,
+                "min": 24.104492541,
+                "max": 24.568542375
+              },
+              "proof_bytes": {
+                "median": 19321083,
+                "min": 19317930,
+                "max": 19332930
+              },
+              "maximum_rss_bytes": {
+                "median": 8730558464,
+                "min": 8624422912,
+                "max": 8732180480
+              },
+              "peak_memory_footprint_bytes": {
+                "median": 8697190904,
+                "min": 8695405048,
+                "max": 8697518584
+              },
+              "observed_group_rss_bytes": {
+                "median": 8708177920,
+                "min": 8625438720,
+                "max": 8709734400
+              },
+              "observed_group_physical_footprint_bytes": {
+                "median": 8672746144,
+                "min": 8672254648,
+                "max": 8674482872
+              },
+              "stage_witness_seconds": {
+                "median": 0.438283,
+                "min": 0.438257,
+                "max": 0.438723
+              },
+              "stage_public_setup_seconds": {
+                "median": 0.674311,
+                "min": 0.671248,
+                "max": 0.675623
+              },
+              "stage_prove_batch_seconds": {
+                "median": 23.307482,
+                "min": 22.972633,
+                "max": 23.427734
+              },
+              "stage_serialization_seconds": {
+                "median": 0.020541,
+                "min": 0.02035,
+                "max": 0.02216
+              }
+            },
+            "verify": {
+              "api_seconds": {
+                "median": 1.008044333,
+                "min": 0.977213417,
+                "max": 1.021316666
+              },
+              "proof_bytes": {
+                "median": 19321083,
+                "min": 19317930,
+                "max": 19332930
+              },
+              "maximum_rss_bytes": {
+                "median": 240762880,
+                "min": 226770944,
+                "max": 241238016
+              },
+              "peak_memory_footprint_bytes": {
+                "median": 209617424,
+                "min": 209535504,
+                "max": 211845672
+              },
+              "observed_group_rss_bytes": {
+                "median": 221413376,
+                "min": 219906048,
+                "max": 221904896
+              },
+              "observed_group_physical_footprint_bytes": {
+                "median": 181388008,
+                "min": 180503272,
+                "max": 183403240
+              },
+              "stage_decode_seconds": {
+                "median": 0.028024,
+                "min": 0.027478,
+                "max": 0.029594
+              },
+              "stage_verifier_public_setup_seconds": {
+                "median": 0.662861,
+                "min": 0.63515,
+                "max": 0.673458
+              },
+              "stage_verify_batch_seconds": {
+                "median": 0.316574,
+                "min": 0.312818,
+                "max": 0.317119
+              }
+            }
+          },
+          "cold": [
+            {
+              "run_id": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+              "run": "run-4",
+              "variant": "variant-a-small-sha",
+              "outer_trial": "cold",
+              "phase": "prove",
+              "api_seconds": 25.614391292,
+              "proof_bytes": 19328990,
+              "maximum_rss_bytes": 8731197440,
+              "peak_memory_footprint_bytes": 8696207864,
+              "observed_group_rss_bytes": 8710651904,
+              "observed_group_physical_footprint_bytes": 8675383968,
+              "stage_witness_seconds": 0.438196,
+              "stage_public_setup_seconds": 0.667709,
+              "stage_prove_batch_seconds": 24.485154,
+              "stage_serialization_seconds": 0.020424,
+              "binary_sha256": "dfec85c16dc65a86b9f1571b6ef7195925f353a4be336596decec248d7733312",
+              "source_id": "c45a75d2785f81b09c201745253275c5f8b477108097a25cbcacd571b71ebea5",
+              "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+              "run_receipt_sha256": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+              "frozen_receipt_sha256": "5a5d0ca98d445c8ee27d36b5cb34cc002e6278c2410f8da05eea77acac42dee5",
+              "measurement_receipt_sha256": "1a4bd48969c82997083f30aa662bcd67532caba3ce78b05fa76eb8c195fa6827",
+              "artifact_id": "2f1fbe7f7bf142a2955a4726d2dc34731e4b6eba6b5f040da198b420add69df0",
+              "artifact_sha256": "6dfc0c6ddb2366d530b39b736fd6a89ad52f74b94ab0a44d2ebd5cbe6d3d3ca2",
+              "artifact_path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-4/variant-a-small-sha/measure-cold/proofs/full-2048-cold.bin",
+              "artifact_relative_path": "variant-a-small-sha/measure-cold/proofs/full-2048-cold.bin",
+              "independent_expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+              "verification_accepted": true
+            },
+            {
+              "run_id": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+              "run": "run-4",
+              "variant": "variant-a-small-sha",
+              "outer_trial": "cold",
+              "phase": "verify",
+              "api_seconds": 1.024622,
+              "proof_bytes": 19328990,
+              "maximum_rss_bytes": 224641024,
+              "peak_memory_footprint_bytes": 209535504,
+              "observed_group_rss_bytes": 217956352,
+              "observed_group_physical_footprint_bytes": 179438288,
+              "stage_decode_seconds": 0.025393,
+              "stage_verifier_public_setup_seconds": 0.675503,
+              "stage_verify_batch_seconds": 0.322597,
+              "binary_sha256": "dfec85c16dc65a86b9f1571b6ef7195925f353a4be336596decec248d7733312",
+              "source_id": "c45a75d2785f81b09c201745253275c5f8b477108097a25cbcacd571b71ebea5",
+              "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+              "run_receipt_sha256": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+              "frozen_receipt_sha256": "5a5d0ca98d445c8ee27d36b5cb34cc002e6278c2410f8da05eea77acac42dee5",
+              "measurement_receipt_sha256": "1a4bd48969c82997083f30aa662bcd67532caba3ce78b05fa76eb8c195fa6827",
+              "artifact_id": "2f1fbe7f7bf142a2955a4726d2dc34731e4b6eba6b5f040da198b420add69df0",
+              "artifact_sha256": "6dfc0c6ddb2366d530b39b736fd6a89ad52f74b94ab0a44d2ebd5cbe6d3d3ca2",
+              "artifact_path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-4/variant-a-small-sha/measure-cold/proofs/full-2048-cold.bin",
+              "artifact_relative_path": "variant-a-small-sha/measure-cold/proofs/full-2048-cold.bin",
+              "independent_expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+              "verification_accepted": true
+            }
+          ]
+        },
+        {
+          "variant": "variant-b-sha-current-only",
+          "binary_sha256": "b19e72e490d5c249f889e372150a04f7ec07e4751a8988ed47fda0ea53489ee0",
+          "source_id": "fe5dff9c3a1954e52d39299d6c1f19a13aacc605b813d499a41f37b77d52aca2",
+          "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+          "configuration": {
+            "release_profile": {
+              "lto": "thin",
+              "codegen-units": 1,
+              "strip": "symbols",
+              "panic": "abort",
+              "opt-level": 3
+            },
+            "configuration_declared": {
+              "log_blowup": 3,
+              "log_final_poly_len": 0,
+              "max_log_arity": 1,
+              "num_queries": 78,
+              "commit_pow_bits": 0,
+              "query_pow_bits": 24,
+              "num_random_codewords": 4,
+              "hash": "keccak",
+              "hiding": true,
+              "parallel": false
+            },
+            "build_flags": "release opt-level=3 lto=thin codegen-units=1; no RUSTFLAGS; -j1",
+            "toolchain": "Rust 1.95.0",
+            "environment": {
+              "RUSTFLAGS": null,
+              "CARGO_ENCODED_RUSTFLAGS": null,
+              "RUSTUP_TOOLCHAIN": "1.95.0",
+              "CARGO_BUILD_TARGET": null,
+              "RAYON_NUM_THREADS": null
+            }
+          },
+          "warm": {
+            "prove": {
+              "api_seconds": {
+                "median": 26.643673917,
+                "min": 25.0970035,
+                "max": 27.049714208
+              },
+              "proof_bytes": {
+                "median": 25432936,
+                "min": 25416138,
+                "max": 25436873
+              },
+              "maximum_rss_bytes": {
+                "median": 9073999872,
+                "min": 8985706496,
+                "max": 9103458304
+              },
+              "peak_memory_footprint_bytes": {
+                "median": 9068681984,
+                "min": 9068485376,
+                "max": 9106758400
+              },
+              "observed_group_rss_bytes": {
+                "median": 9033498624,
+                "min": 8939552768,
+                "max": 9078964224
+              },
+              "observed_group_physical_footprint_bytes": {
+                "median": 9048824744,
+                "min": 9045007272,
+                "max": 9068665792
+              },
+              "stage_witness_seconds": {
+                "median": 0.459133,
+                "min": 0.458773,
+                "max": 0.459147
+              },
+              "stage_public_setup_seconds": {
+                "median": 0.846441,
+                "min": 0.824752,
+                "max": 0.852225
+              },
+              "stage_prove_batch_seconds": {
+                "median": 25.325608,
+                "min": 23.757288,
+                "max": 25.71043
+              },
+              "stage_serialization_seconds": {
+                "median": 0.029668,
+                "min": 0.025745,
+                "max": 0.03043
+              }
+            },
+            "verify": {
+              "api_seconds": {
+                "median": 1.274455917,
+                "min": 1.27374325,
+                "max": 1.279808667
+              },
+              "proof_bytes": {
+                "median": 25432936,
+                "min": 25416138,
+                "max": 25436873
+              },
+              "maximum_rss_bytes": {
+                "median": 250511360,
+                "min": 250019840,
+                "max": 251133952
+              },
+              "peak_memory_footprint_bytes": {
+                "median": 228114960,
+                "min": 228114960,
+                "max": 228164112
+              },
+              "observed_group_rss_bytes": {
+                "median": 237289472,
+                "min": 237223936,
+                "max": 238206976
+              },
+              "observed_group_physical_footprint_bytes": {
+                "median": 198722280,
+                "min": 198656744,
+                "max": 199639784
+              },
+              "stage_decode_seconds": {
+                "median": 0.034039,
+                "min": 0.033281,
+                "max": 0.036792
+              },
+              "stage_verifier_public_setup_seconds": {
+                "median": 0.815537,
+                "min": 0.814032,
+                "max": 0.818493
+              },
+              "stage_verify_batch_seconds": {
+                "median": 0.422763,
+                "min": 0.421435,
+                "max": 0.427526
+              }
+            }
+          },
+          "cold": [
+            {
+              "run_id": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+              "run": "run-4",
+              "variant": "variant-b-sha-current-only",
+              "outer_trial": "cold",
+              "phase": "prove",
+              "api_seconds": 29.59841975,
+              "proof_bytes": 25441726,
+              "maximum_rss_bytes": 8822325248,
+              "peak_memory_footprint_bytes": 9107561216,
+              "observed_group_rss_bytes": 8779579392,
+              "observed_group_physical_footprint_bytes": 9059244992,
+              "stage_witness_seconds": 0.463145,
+              "stage_public_setup_seconds": 0.862212,
+              "stage_prove_batch_seconds": 28.238378,
+              "stage_serialization_seconds": 0.030816,
+              "binary_sha256": "b19e72e490d5c249f889e372150a04f7ec07e4751a8988ed47fda0ea53489ee0",
+              "source_id": "fe5dff9c3a1954e52d39299d6c1f19a13aacc605b813d499a41f37b77d52aca2",
+              "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+              "run_receipt_sha256": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+              "frozen_receipt_sha256": "83fff7dc8bb18eca3e75c45171686b55650a38d80c310c0891556fadeb5a0963",
+              "measurement_receipt_sha256": "5b18c14af1d879cacd420f86131d63afc0eeedb1b751fbaeb72abe64a03aff82",
+              "artifact_id": "c98d1a713492e2a2f33089eea1096509765e39f0aa2da8e3bbd2517ed1e8027d",
+              "artifact_sha256": "8d89198ea03168eb7eace7c6a65b6f10adf8386d1e67861924654b50c6cac76d",
+              "artifact_path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-4/variant-b-sha-current-only/measure-cold/proofs/full-2048-cold.bin",
+              "artifact_relative_path": "variant-b-sha-current-only/measure-cold/proofs/full-2048-cold.bin",
+              "independent_expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+              "verification_accepted": true
+            },
+            {
+              "run_id": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+              "run": "run-4",
+              "variant": "variant-b-sha-current-only",
+              "outer_trial": "cold",
+              "phase": "verify",
+              "api_seconds": 1.307973208,
+              "proof_bytes": 25441726,
+              "maximum_rss_bytes": 250036224,
+              "peak_memory_footprint_bytes": 228213264,
+              "observed_group_rss_bytes": 237240320,
+              "observed_group_physical_footprint_bytes": 198673128,
+              "stage_decode_seconds": 0.032717,
+              "stage_verifier_public_setup_seconds": 0.828747,
+              "stage_verify_batch_seconds": 0.445114,
+              "binary_sha256": "b19e72e490d5c249f889e372150a04f7ec07e4751a8988ed47fda0ea53489ee0",
+              "source_id": "fe5dff9c3a1954e52d39299d6c1f19a13aacc605b813d499a41f37b77d52aca2",
+              "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+              "run_receipt_sha256": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+              "frozen_receipt_sha256": "83fff7dc8bb18eca3e75c45171686b55650a38d80c310c0891556fadeb5a0963",
+              "measurement_receipt_sha256": "5b18c14af1d879cacd420f86131d63afc0eeedb1b751fbaeb72abe64a03aff82",
+              "artifact_id": "c98d1a713492e2a2f33089eea1096509765e39f0aa2da8e3bbd2517ed1e8027d",
+              "artifact_sha256": "8d89198ea03168eb7eace7c6a65b6f10adf8386d1e67861924654b50c6cac76d",
+              "artifact_path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-4/variant-b-sha-current-only/measure-cold/proofs/full-2048-cold.bin",
+              "artifact_relative_path": "variant-b-sha-current-only/measure-cold/proofs/full-2048-cold.bin",
+              "independent_expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+              "verification_accepted": true
+            }
+          ]
+        },
+        {
+          "variant": "variant-c-packed-pbkdf2",
+          "binary_sha256": "ff0cd35e7049ae48a32099d1a50cb28552e07c735e67b5629e6d4295bf67ae44",
+          "source_id": "68fd23e9ad6df62405d76328e27176c25d192823c24e7534c5346f26d2027c4b",
+          "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+          "configuration": {
+            "release_profile": {
+              "lto": "thin",
+              "codegen-units": 1,
+              "strip": "symbols",
+              "panic": "abort",
+              "opt-level": 3
+            },
+            "configuration_declared": {
+              "log_blowup": 3,
+              "log_final_poly_len": 0,
+              "max_log_arity": 1,
+              "num_queries": 78,
+              "commit_pow_bits": 0,
+              "query_pow_bits": 24,
+              "num_random_codewords": 4,
+              "hash": "keccak",
+              "hiding": true,
+              "parallel": false
+            },
+            "build_flags": "release opt-level=3 lto=thin codegen-units=1; no RUSTFLAGS; -j1",
+            "toolchain": "Rust 1.95.0",
+            "environment": {
+              "RUSTFLAGS": null,
+              "CARGO_ENCODED_RUSTFLAGS": null,
+              "RUSTUP_TOOLCHAIN": "1.95.0",
+              "CARGO_BUILD_TARGET": null,
+              "RAYON_NUM_THREADS": null
+            }
+          },
+          "warm": {
+            "prove": {
+              "api_seconds": {
+                "median": 24.349694125,
+                "min": 22.38922175,
+                "max": 24.653169041
+              },
+              "proof_bytes": {
+                "median": 26083672,
+                "min": 26083067,
+                "max": 26085809
+              },
+              "maximum_rss_bytes": {
+                "median": 8977481728,
+                "min": 8914976768,
+                "max": 9063858176
+              },
+              "peak_memory_footprint_bytes": {
+                "median": 9074907904,
+                "min": 9061833472,
+                "max": 9076497176
+              },
+              "observed_group_rss_bytes": {
+                "median": 8879833088,
+                "min": 8848703488,
+                "max": 9060876288
+              },
+              "observed_group_physical_footprint_bytes": {
+                "median": 9049627560,
+                "min": 9048251328,
+                "max": 9049742272
+              },
+              "stage_witness_seconds": {
+                "median": 0.458266,
+                "min": 0.458058,
+                "max": 0.458522
+              },
+              "stage_public_setup_seconds": {
+                "median": 0.822305,
+                "min": 0.810034,
+                "max": 0.838608
+              },
+              "stage_prove_batch_seconds": {
+                "median": 23.045544,
+                "min": 21.073708,
+                "max": 23.322155
+              },
+              "stage_serialization_seconds": {
+                "median": 0.030395,
+                "min": 0.030022,
+                "max": 0.031165
+              }
+            },
+            "verify": {
+              "api_seconds": {
+                "median": 1.259805375,
+                "min": 1.254447,
+                "max": 1.266496542
+              },
+              "proof_bytes": {
+                "median": 26083672,
+                "min": 26083067,
+                "max": 26085809
+              },
+              "maximum_rss_bytes": {
+                "median": 267173888,
+                "min": 266682368,
+                "max": 267223040
+              },
+              "peak_memory_footprint_bytes": {
+                "median": 230228496,
+                "min": 230179320,
+                "max": 230244880
+              },
+              "observed_group_rss_bytes": {
+                "median": 242532352,
+                "min": 242532352,
+                "max": 242647040
+              },
+              "observed_group_physical_footprint_bytes": {
+                "median": 203801320,
+                "min": 202932992,
+                "max": 203801344
+              },
+              "stage_decode_seconds": {
+                "median": 0.035894,
+                "min": 0.035759,
+                "max": 0.03795
+              },
+              "stage_verifier_public_setup_seconds": {
+                "median": 0.794172,
+                "min": 0.792813,
+                "max": 0.797975
+              },
+              "stage_verify_batch_seconds": {
+                "median": 0.428428,
+                "min": 0.424542,
+                "max": 0.429319
+              }
+            }
+          },
+          "cold": [
+            {
+              "run_id": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+              "run": "run-4",
+              "variant": "variant-c-packed-pbkdf2",
+              "outer_trial": "cold",
+              "phase": "prove",
+              "api_seconds": 21.54707375,
+              "proof_bytes": 26085635,
+              "maximum_rss_bytes": 9110339584,
+              "peak_memory_footprint_bytes": 9075088128,
+              "observed_group_rss_bytes": 9085976576,
+              "observed_group_physical_footprint_bytes": 9050430400,
+              "stage_witness_seconds": 0.457158,
+              "stage_public_setup_seconds": 0.831733,
+              "stage_prove_batch_seconds": 20.228921,
+              "stage_serialization_seconds": 0.026397,
+              "binary_sha256": "ff0cd35e7049ae48a32099d1a50cb28552e07c735e67b5629e6d4295bf67ae44",
+              "source_id": "68fd23e9ad6df62405d76328e27176c25d192823c24e7534c5346f26d2027c4b",
+              "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+              "run_receipt_sha256": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+              "frozen_receipt_sha256": "c3780aad18d0e768d51224f83b9bfc75a439194585c3d54371de663587881ec2",
+              "measurement_receipt_sha256": "b8033795051fd5d7f397ffae8ca3fb2bf61ba31ec2ad0b84fcff288c28e9dc13",
+              "artifact_id": "2b2095ad44ad2292eebb72ea028c97b7273f0f79ba061de81f553c1c3aaf3a1e",
+              "artifact_sha256": "65f2ebe3c75879b59a9b793596b156b4a807dc7e1f72426f22adf17656181fed",
+              "artifact_path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-4/variant-c-packed-pbkdf2/measure-cold/proofs/full-2048-cold.bin",
+              "artifact_relative_path": "variant-c-packed-pbkdf2/measure-cold/proofs/full-2048-cold.bin",
+              "independent_expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+              "verification_accepted": true
+            },
+            {
+              "run_id": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+              "run": "run-4",
+              "variant": "variant-c-packed-pbkdf2",
+              "outer_trial": "cold",
+              "phase": "verify",
+              "api_seconds": 1.2604265,
+              "proof_bytes": 26085635,
+              "maximum_rss_bytes": 252313600,
+              "peak_memory_footprint_bytes": 230212112,
+              "observed_group_rss_bytes": 238551040,
+              "observed_group_physical_footprint_bytes": 199869160,
+              "stage_decode_seconds": 0.031243,
+              "stage_verifier_public_setup_seconds": 0.803751,
+              "stage_verify_batch_seconds": 0.424142,
+              "binary_sha256": "ff0cd35e7049ae48a32099d1a50cb28552e07c735e67b5629e6d4295bf67ae44",
+              "source_id": "68fd23e9ad6df62405d76328e27176c25d192823c24e7534c5346f26d2027c4b",
+              "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+              "run_receipt_sha256": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+              "frozen_receipt_sha256": "c3780aad18d0e768d51224f83b9bfc75a439194585c3d54371de663587881ec2",
+              "measurement_receipt_sha256": "b8033795051fd5d7f397ffae8ca3fb2bf61ba31ec2ad0b84fcff288c28e9dc13",
+              "artifact_id": "2b2095ad44ad2292eebb72ea028c97b7273f0f79ba061de81f553c1c3aaf3a1e",
+              "artifact_sha256": "65f2ebe3c75879b59a9b793596b156b4a807dc7e1f72426f22adf17656181fed",
+              "artifact_path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-4/variant-c-packed-pbkdf2/measure-cold/proofs/full-2048-cold.bin",
+              "artifact_relative_path": "variant-c-packed-pbkdf2/measure-cold/proofs/full-2048-cold.bin",
+              "independent_expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+              "verification_accepted": true
+            }
+          ]
+        },
+        {
+          "variant": "variant-d-sha-inline",
+          "binary_sha256": "470fc209715a5fefb0fd16569f726dfc042f4ec77bc4edd109c64466a98a803f",
+          "source_id": "efd403d7e67fbd55bd05f19863fc714e42da95af72684d9c460fe70957f45fcf",
+          "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+          "configuration": {
+            "release_profile": {
+              "lto": "thin",
+              "codegen-units": 1,
+              "strip": "symbols",
+              "panic": "abort",
+              "opt-level": 3
+            },
+            "configuration_declared": {
+              "log_blowup": 3,
+              "log_final_poly_len": 0,
+              "max_log_arity": 1,
+              "num_queries": 78,
+              "commit_pow_bits": 0,
+              "query_pow_bits": 24,
+              "num_random_codewords": 4,
+              "hash": "keccak",
+              "hiding": true,
+              "parallel": false
+            },
+            "build_flags": "release opt-level=3 lto=thin codegen-units=1; no RUSTFLAGS; -j1",
+            "toolchain": "Rust 1.95.0",
+            "environment": {
+              "RUSTFLAGS": null,
+              "CARGO_ENCODED_RUSTFLAGS": null,
+              "RUSTUP_TOOLCHAIN": "1.95.0",
+              "CARGO_BUILD_TARGET": null,
+              "RAYON_NUM_THREADS": null
+            }
+          },
+          "warm": {
+            "prove": {
+              "api_seconds": {
+                "median": 25.427965166,
+                "min": 24.789532792,
+                "max": 27.75180525
+              },
+              "proof_bytes": {
+                "median": 24832410,
+                "min": 24821197,
+                "max": 24841736
+              },
+              "maximum_rss_bytes": {
+                "median": 8556888064,
+                "min": 8555741184,
+                "max": 8560951296
+              },
+              "peak_memory_footprint_bytes": {
+                "median": 8522029440,
+                "min": 8520718720,
+                "max": 8526076288
+              },
+              "observed_group_rss_bytes": {
+                "median": 8531492864,
+                "min": 8471216128,
+                "max": 8532099072
+              },
+              "observed_group_physical_footprint_bytes": {
+                "median": 8496208424,
+                "min": 8438241784,
+                "max": 8496962088
+              },
+              "stage_witness_seconds": {
+                "median": 0.445998,
+                "min": 0.444166,
+                "max": 0.446442
+              },
+              "stage_public_setup_seconds": {
+                "median": 0.912068,
+                "min": 0.897715,
+                "max": 0.923604
+              },
+              "stage_prove_batch_seconds": {
+                "median": 24.055594,
+                "min": 23.390521,
+                "max": 26.367413
+              },
+              "stage_serialization_seconds": {
+                "median": 0.026462,
+                "min": 0.025888,
+                "max": 0.026782
+              }
+            },
+            "verify": {
+              "api_seconds": {
+                "median": 1.408021083,
+                "min": 1.38792,
+                "max": 1.425941583
+              },
+              "proof_bytes": {
+                "median": 24832410,
+                "min": 24821197,
+                "max": 24841736
+              },
+              "maximum_rss_bytes": {
+                "median": 264650752,
+                "min": 257638400,
+                "max": 265699328
+              },
+              "peak_memory_footprint_bytes": {
+                "median": 228049448,
+                "min": 228000296,
+                "max": 228147752
+              },
+              "observed_group_rss_bytes": {
+                "median": 263979008,
+                "min": 257015808,
+                "max": 264650752
+              },
+              "observed_group_physical_footprint_bytes": {
+                "median": 225657600,
+                "min": 218022656,
+                "max": 226345728
+              },
+              "stage_decode_seconds": {
+                "median": 0.03606,
+                "min": 0.03332,
+                "max": 0.036432
+              },
+              "stage_verifier_public_setup_seconds": {
+                "median": 0.88668,
+                "min": 0.876828,
+                "max": 0.888489
+              },
+              "stage_verify_batch_seconds": {
+                "median": 0.493386,
+                "min": 0.466543,
+                "max": 0.499928
+              }
+            }
+          },
+          "cold": [
+            {
+              "run_id": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+              "run": "run-4",
+              "variant": "variant-d-sha-inline",
+              "outer_trial": "cold",
+              "phase": "prove",
+              "api_seconds": 25.810457916,
+              "proof_bytes": 24837307,
+              "maximum_rss_bytes": 8556150784,
+              "peak_memory_footprint_bytes": 8521128320,
+              "observed_group_rss_bytes": 8531705856,
+              "observed_group_physical_footprint_bytes": 8496421416,
+              "stage_witness_seconds": 0.444745,
+              "stage_public_setup_seconds": 0.915388,
+              "stage_prove_batch_seconds": 24.422279,
+              "stage_serialization_seconds": 0.025807,
+              "binary_sha256": "470fc209715a5fefb0fd16569f726dfc042f4ec77bc4edd109c64466a98a803f",
+              "source_id": "efd403d7e67fbd55bd05f19863fc714e42da95af72684d9c460fe70957f45fcf",
+              "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+              "run_receipt_sha256": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+              "frozen_receipt_sha256": "c974188a15bce528a7c628856e1b64492764fca24b310355689bdb06a94e553e",
+              "measurement_receipt_sha256": "e8b675ffdd180cae93de402bc1e36c2980eea3b224f80aadcdcd9fc0a05f998d",
+              "artifact_id": "1ab9090b430890f591f235ffcb69e2e1f72711bc745c64ff22e2f9934d3a0577",
+              "artifact_sha256": "19ac83bbefbb0df29ac291795c55f1cb795f8e54ef6bc4936cab3d66ef59dc45",
+              "artifact_path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-4/variant-d-sha-inline/measure-cold/proofs/full-2048-cold.bin",
+              "artifact_relative_path": "variant-d-sha-inline/measure-cold/proofs/full-2048-cold.bin",
+              "independent_expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+              "verification_accepted": true
+            },
+            {
+              "run_id": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+              "run": "run-4",
+              "variant": "variant-d-sha-inline",
+              "outer_trial": "cold",
+              "phase": "verify",
+              "api_seconds": 1.429590458,
+              "proof_bytes": 24837307,
+              "maximum_rss_bytes": 249004032,
+              "peak_memory_footprint_bytes": 228065832,
+              "observed_group_rss_bytes": 237174784,
+              "observed_group_physical_footprint_bytes": 210731752,
+              "stage_decode_seconds": 0.032321,
+              "stage_verifier_public_setup_seconds": 0.887649,
+              "stage_verify_batch_seconds": 0.50829,
+              "binary_sha256": "470fc209715a5fefb0fd16569f726dfc042f4ec77bc4edd109c64466a98a803f",
+              "source_id": "efd403d7e67fbd55bd05f19863fc714e42da95af72684d9c460fe70957f45fcf",
+              "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+              "run_receipt_sha256": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+              "frozen_receipt_sha256": "c974188a15bce528a7c628856e1b64492764fca24b310355689bdb06a94e553e",
+              "measurement_receipt_sha256": "e8b675ffdd180cae93de402bc1e36c2980eea3b224f80aadcdcd9fc0a05f998d",
+              "artifact_id": "1ab9090b430890f591f235ffcb69e2e1f72711bc745c64ff22e2f9934d3a0577",
+              "artifact_sha256": "19ac83bbefbb0df29ac291795c55f1cb795f8e54ef6bc4936cab3d66ef59dc45",
+              "artifact_path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-4/variant-d-sha-inline/measure-cold/proofs/full-2048-cold.bin",
+              "artifact_relative_path": "variant-d-sha-inline/measure-cold/proofs/full-2048-cold.bin",
+              "independent_expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+              "verification_accepted": true
+            }
+          ]
+        }
+      ],
+      "artifacts": {
+        "99da828dee91c335099187f4fe076eb843919a4170ba0cce4c115535abd07480": {
+          "sha256": "443ebc9cbe966a6bb073014efdf892487ce4d41e672073a760de75d69103805d",
+          "bytes": 26407432,
+          "path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-4/baseline/measure-cold/proofs/full-2048-cold.bin",
+          "relative_path": "baseline/measure-cold/proofs/full-2048-cold.bin"
+        },
+        "701126af48a50e383a3fcbf5a010feb3ee609efd4d88abeb2061c33ca4dc3bf9": {
+          "sha256": "c794fed920339f7522d89ae77e7365b46af674817760af6929ade74f54205872",
+          "bytes": 26426787,
+          "path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-4/baseline/measure-warm1/proofs/full-2048-cold.bin",
+          "relative_path": "baseline/measure-warm1/proofs/full-2048-cold.bin"
+        },
+        "7f9aa22c6ee7fc9e8600c14f026979f9a5201703aff1f435ab9e5d8fc88b3728": {
+          "sha256": "3ba98909f51e4187ff3eebfe9ec90152c761369118a5e1595b81d0830ac64300",
+          "bytes": 26413155,
+          "path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-4/baseline/measure-warm2/proofs/full-2048-cold.bin",
+          "relative_path": "baseline/measure-warm2/proofs/full-2048-cold.bin"
+        },
+        "6c2251719cb8a6ba9deb204a8948371dd0d23b0f42aa9728c4907a81a2cb8f00": {
+          "sha256": "1fff4829207d9f48e21ee3f040a7ef3c985652e818e7bd362f3ba7bc2cd324e1",
+          "bytes": 26412845,
+          "path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-4/baseline/measure-warm3/proofs/full-2048-cold.bin",
+          "relative_path": "baseline/measure-warm3/proofs/full-2048-cold.bin"
+        },
+        "2f1fbe7f7bf142a2955a4726d2dc34731e4b6eba6b5f040da198b420add69df0": {
+          "sha256": "6dfc0c6ddb2366d530b39b736fd6a89ad52f74b94ab0a44d2ebd5cbe6d3d3ca2",
+          "bytes": 19328990,
+          "path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-4/variant-a-small-sha/measure-cold/proofs/full-2048-cold.bin",
+          "relative_path": "variant-a-small-sha/measure-cold/proofs/full-2048-cold.bin"
+        },
+        "da96adbc10ad3a708eb1f3a56a6cb898f15c542009c14cf23a3f463b089d3942": {
+          "sha256": "caf87442e18da7e6666bb564aed697f65992e3192e756b0d5e1ee80a501a0c58",
+          "bytes": 19332930,
+          "path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-4/variant-a-small-sha/measure-warm1/proofs/full-2048-cold.bin",
+          "relative_path": "variant-a-small-sha/measure-warm1/proofs/full-2048-cold.bin"
+        },
+        "f0924adc04176ec9a1d839c0df4d15dc6c86333debf5ecbae5f9d481fb4a0c8d": {
+          "sha256": "5d3b80728efd8e8531bf4a18642e91ff87b2bfa488aad82c4a3c52459fa6c6ba",
+          "bytes": 19317930,
+          "path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-4/variant-a-small-sha/measure-warm2/proofs/full-2048-cold.bin",
+          "relative_path": "variant-a-small-sha/measure-warm2/proofs/full-2048-cold.bin"
+        },
+        "c3afb06553146e80c896846bc811a9dd96677c660020f509a25abcb36a427ce1": {
+          "sha256": "56ec83bfdad0701d7826aaffff7b941ebfdf5939dd72052836a80cba457e66f8",
+          "bytes": 19321083,
+          "path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-4/variant-a-small-sha/measure-warm3/proofs/full-2048-cold.bin",
+          "relative_path": "variant-a-small-sha/measure-warm3/proofs/full-2048-cold.bin"
+        },
+        "c98d1a713492e2a2f33089eea1096509765e39f0aa2da8e3bbd2517ed1e8027d": {
+          "sha256": "8d89198ea03168eb7eace7c6a65b6f10adf8386d1e67861924654b50c6cac76d",
+          "bytes": 25441726,
+          "path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-4/variant-b-sha-current-only/measure-cold/proofs/full-2048-cold.bin",
+          "relative_path": "variant-b-sha-current-only/measure-cold/proofs/full-2048-cold.bin"
+        },
+        "22d65707572a631e1ce2c74d8f3b7bf059605d0ba83e2b135f58223225d9d04c": {
+          "sha256": "c9c9a3a3d885643f87d169f43a80b4b305c2becf91b2cea7a5b886109e786ae2",
+          "bytes": 25432936,
+          "path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-4/variant-b-sha-current-only/measure-warm1/proofs/full-2048-cold.bin",
+          "relative_path": "variant-b-sha-current-only/measure-warm1/proofs/full-2048-cold.bin"
+        },
+        "a5c43b945d81ecf7870dc51d6ca54ff89c75f959e8aeb6d9dec6df957f223e9e": {
+          "sha256": "438250ed3ccb6d6119a9c2525bd565fecdbf5299316da62c5dd53c30a2d89148",
+          "bytes": 25416138,
+          "path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-4/variant-b-sha-current-only/measure-warm2/proofs/full-2048-cold.bin",
+          "relative_path": "variant-b-sha-current-only/measure-warm2/proofs/full-2048-cold.bin"
+        },
+        "42881f11f9f68959d6702a500f8a98cb474ecfa6965accd01654f41a36883fc9": {
+          "sha256": "09d447ea443f8a1879e7b0ac1c6980659c08d22cdc5d079a0bf15dd231cbbed3",
+          "bytes": 25436873,
+          "path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-4/variant-b-sha-current-only/measure-warm3/proofs/full-2048-cold.bin",
+          "relative_path": "variant-b-sha-current-only/measure-warm3/proofs/full-2048-cold.bin"
+        },
+        "2b2095ad44ad2292eebb72ea028c97b7273f0f79ba061de81f553c1c3aaf3a1e": {
+          "sha256": "65f2ebe3c75879b59a9b793596b156b4a807dc7e1f72426f22adf17656181fed",
+          "bytes": 26085635,
+          "path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-4/variant-c-packed-pbkdf2/measure-cold/proofs/full-2048-cold.bin",
+          "relative_path": "variant-c-packed-pbkdf2/measure-cold/proofs/full-2048-cold.bin"
+        },
+        "2d4f780b683b195263acad64954873335bd8a0644e982b561869253d6b26af85": {
+          "sha256": "4435055c77f5e214f5ba6ddb3eb54470f7dc2a0b55fc7245eeb30b35729a0033",
+          "bytes": 26085809,
+          "path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-4/variant-c-packed-pbkdf2/measure-warm1/proofs/full-2048-cold.bin",
+          "relative_path": "variant-c-packed-pbkdf2/measure-warm1/proofs/full-2048-cold.bin"
+        },
+        "56440d25fd1cad500f529e3b8d76e7c1433459d1c0836eec92cbaa4f0acf57a9": {
+          "sha256": "8d359ab2a403b71c7712dfa9c2eece4952babe9d03cc9812a382d9fe5e92590d",
+          "bytes": 26083672,
+          "path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-4/variant-c-packed-pbkdf2/measure-warm2/proofs/full-2048-cold.bin",
+          "relative_path": "variant-c-packed-pbkdf2/measure-warm2/proofs/full-2048-cold.bin"
+        },
+        "aa251cdc66f3f7c859927d9fa7cf564d8e6aa1b3a8b095bc127086ae1636c065": {
+          "sha256": "a070921604328630929617622531649e1206acfe4db330ec6897638d4cbb42b3",
+          "bytes": 26083067,
+          "path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-4/variant-c-packed-pbkdf2/measure-warm3/proofs/full-2048-cold.bin",
+          "relative_path": "variant-c-packed-pbkdf2/measure-warm3/proofs/full-2048-cold.bin"
+        },
+        "1ab9090b430890f591f235ffcb69e2e1f72711bc745c64ff22e2f9934d3a0577": {
+          "sha256": "19ac83bbefbb0df29ac291795c55f1cb795f8e54ef6bc4936cab3d66ef59dc45",
+          "bytes": 24837307,
+          "path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-4/variant-d-sha-inline/measure-cold/proofs/full-2048-cold.bin",
+          "relative_path": "variant-d-sha-inline/measure-cold/proofs/full-2048-cold.bin"
+        },
+        "afbd1dc66fea470c7a0378ffb10f48a9af03a663379b5721cd594726f88dbf28": {
+          "sha256": "7e436698435688575b85b3a5b932c8199d9428c4e7ba00f9a87dfe40876f87d9",
+          "bytes": 24841736,
+          "path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-4/variant-d-sha-inline/measure-warm1/proofs/full-2048-cold.bin",
+          "relative_path": "variant-d-sha-inline/measure-warm1/proofs/full-2048-cold.bin"
+        },
+        "e7ef9fbfed15e349ba951bf35461edeff7ce05dc2ffd347c1694ee22bc920e56": {
+          "sha256": "de6b7c2ef8a981f87c76300096712226d4410bb4d30ea9713f96d6cd861e10d6",
+          "bytes": 24821197,
+          "path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-4/variant-d-sha-inline/measure-warm2/proofs/full-2048-cold.bin",
+          "relative_path": "variant-d-sha-inline/measure-warm2/proofs/full-2048-cold.bin"
+        },
+        "31a90b8d6fc1ffac92cc5e5149a9d6a59fd021f838639ca4398f4d378ba26015": {
+          "sha256": "66e3cb3159e6b1eb0c34f48de194238b732a8c7cfafc56834e836c2ed35e3c68",
+          "bytes": 24832410,
+          "path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-4/variant-d-sha-inline/measure-warm3/proofs/full-2048-cold.bin",
+          "relative_path": "variant-d-sha-inline/measure-warm3/proofs/full-2048-cold.bin"
+        }
+      },
+      "trials": [
+        {
+          "run_id": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "run": "run-4",
+          "variant": "baseline",
+          "outer_trial": "cold",
+          "phase": "prove",
+          "api_seconds": 27.523417583,
+          "proof_bytes": 26407432,
+          "maximum_rss_bytes": 8329658368,
+          "peak_memory_footprint_bytes": 9112460032,
+          "observed_group_rss_bytes": 8294432768,
+          "observed_group_physical_footprint_bytes": 9082477504,
+          "stage_witness_seconds": 0.476154,
+          "stage_public_setup_seconds": 0.840806,
+          "stage_prove_batch_seconds": 26.172052,
+          "stage_serialization_seconds": 0.030261,
+          "binary_sha256": "bffa4eb87fefaa95aaddca1f2b8959f317e412e1cc603625b241974d603b7b0e",
+          "source_id": "454f74b0c3ad7bce5dea7e241adf7fd89dde876108e333118b8951749f2355a2",
+          "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+          "run_receipt_sha256": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "frozen_receipt_sha256": "e45495fa895c9d1caa71cf7b49a6a8c8afd624426a763f1c50a838d9a2b964f6",
+          "measurement_receipt_sha256": "5ae9dbd52354e6c3ad9a393e7504473435fb85ecb565ac18b9edc9cf3769c7ae",
+          "artifact_id": "99da828dee91c335099187f4fe076eb843919a4170ba0cce4c115535abd07480",
+          "artifact_sha256": "443ebc9cbe966a6bb073014efdf892487ce4d41e672073a760de75d69103805d",
+          "artifact_path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-4/baseline/measure-cold/proofs/full-2048-cold.bin",
+          "artifact_relative_path": "baseline/measure-cold/proofs/full-2048-cold.bin",
+          "independent_expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+          "verification_accepted": true
+        },
+        {
+          "run_id": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "run": "run-4",
+          "variant": "baseline",
+          "outer_trial": "cold",
+          "phase": "verify",
+          "api_seconds": 1.313392292,
+          "proof_bytes": 26407432,
+          "maximum_rss_bytes": 254754816,
+          "peak_memory_footprint_bytes": 231277096,
+          "observed_group_rss_bytes": 240189440,
+          "observed_group_physical_footprint_bytes": 201442024,
+          "stage_decode_seconds": 0.038828,
+          "stage_verifier_public_setup_seconds": 0.819178,
+          "stage_verify_batch_seconds": 0.454,
+          "binary_sha256": "bffa4eb87fefaa95aaddca1f2b8959f317e412e1cc603625b241974d603b7b0e",
+          "source_id": "454f74b0c3ad7bce5dea7e241adf7fd89dde876108e333118b8951749f2355a2",
+          "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+          "run_receipt_sha256": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "frozen_receipt_sha256": "e45495fa895c9d1caa71cf7b49a6a8c8afd624426a763f1c50a838d9a2b964f6",
+          "measurement_receipt_sha256": "5ae9dbd52354e6c3ad9a393e7504473435fb85ecb565ac18b9edc9cf3769c7ae",
+          "artifact_id": "99da828dee91c335099187f4fe076eb843919a4170ba0cce4c115535abd07480",
+          "artifact_sha256": "443ebc9cbe966a6bb073014efdf892487ce4d41e672073a760de75d69103805d",
+          "artifact_path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-4/baseline/measure-cold/proofs/full-2048-cold.bin",
+          "artifact_relative_path": "baseline/measure-cold/proofs/full-2048-cold.bin",
+          "independent_expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+          "verification_accepted": true
+        },
+        {
+          "run_id": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "run": "run-4",
+          "variant": "baseline",
+          "outer_trial": "warm1",
+          "phase": "prove",
+          "api_seconds": 26.961096209,
+          "proof_bytes": 26426787,
+          "maximum_rss_bytes": 8755167232,
+          "peak_memory_footprint_bytes": 9122634520,
+          "observed_group_rss_bytes": 8755970048,
+          "observed_group_physical_footprint_bytes": 9084459968,
+          "stage_witness_seconds": 0.479662,
+          "stage_public_setup_seconds": 0.841784,
+          "stage_prove_batch_seconds": 25.605182,
+          "stage_serialization_seconds": 0.030467,
+          "binary_sha256": "bffa4eb87fefaa95aaddca1f2b8959f317e412e1cc603625b241974d603b7b0e",
+          "source_id": "454f74b0c3ad7bce5dea7e241adf7fd89dde876108e333118b8951749f2355a2",
+          "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+          "run_receipt_sha256": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "frozen_receipt_sha256": "e45495fa895c9d1caa71cf7b49a6a8c8afd624426a763f1c50a838d9a2b964f6",
+          "measurement_receipt_sha256": "f992998d4aff559ae9dcd01452e64cb52d491436f81d0fab6a5ab36b32a3fc12",
+          "artifact_id": "701126af48a50e383a3fcbf5a010feb3ee609efd4d88abeb2061c33ca4dc3bf9",
+          "artifact_sha256": "c794fed920339f7522d89ae77e7365b46af674817760af6929ade74f54205872",
+          "artifact_path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-4/baseline/measure-warm1/proofs/full-2048-cold.bin",
+          "artifact_relative_path": "baseline/measure-warm1/proofs/full-2048-cold.bin",
+          "independent_expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+          "verification_accepted": true
+        },
+        {
+          "run_id": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "run": "run-4",
+          "variant": "baseline",
+          "outer_trial": "warm1",
+          "phase": "verify",
+          "api_seconds": 1.30007575,
+          "proof_bytes": 26426787,
+          "maximum_rss_bytes": 255131648,
+          "peak_memory_footprint_bytes": 231342632,
+          "observed_group_rss_bytes": 240975872,
+          "observed_group_physical_footprint_bytes": 202244840,
+          "stage_decode_seconds": 0.03228,
+          "stage_verifier_public_setup_seconds": 0.818757,
+          "stage_verify_batch_seconds": 0.447643,
+          "binary_sha256": "bffa4eb87fefaa95aaddca1f2b8959f317e412e1cc603625b241974d603b7b0e",
+          "source_id": "454f74b0c3ad7bce5dea7e241adf7fd89dde876108e333118b8951749f2355a2",
+          "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+          "run_receipt_sha256": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "frozen_receipt_sha256": "e45495fa895c9d1caa71cf7b49a6a8c8afd624426a763f1c50a838d9a2b964f6",
+          "measurement_receipt_sha256": "f992998d4aff559ae9dcd01452e64cb52d491436f81d0fab6a5ab36b32a3fc12",
+          "artifact_id": "701126af48a50e383a3fcbf5a010feb3ee609efd4d88abeb2061c33ca4dc3bf9",
+          "artifact_sha256": "c794fed920339f7522d89ae77e7365b46af674817760af6929ade74f54205872",
+          "artifact_path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-4/baseline/measure-warm1/proofs/full-2048-cold.bin",
+          "artifact_relative_path": "baseline/measure-warm1/proofs/full-2048-cold.bin",
+          "independent_expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+          "verification_accepted": true
+        },
+        {
+          "run_id": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "run": "run-4",
+          "variant": "baseline",
+          "outer_trial": "warm2",
+          "phase": "prove",
+          "api_seconds": 26.943020916,
+          "proof_bytes": 26413155,
+          "maximum_rss_bytes": 9110683648,
+          "peak_memory_footprint_bytes": 9075727104,
+          "observed_group_rss_bytes": 9079898112,
+          "observed_group_physical_footprint_bytes": 9044630440,
+          "stage_witness_seconds": 0.468834,
+          "stage_public_setup_seconds": 0.852855,
+          "stage_prove_batch_seconds": 25.591479,
+          "stage_serialization_seconds": 0.026714,
+          "binary_sha256": "bffa4eb87fefaa95aaddca1f2b8959f317e412e1cc603625b241974d603b7b0e",
+          "source_id": "454f74b0c3ad7bce5dea7e241adf7fd89dde876108e333118b8951749f2355a2",
+          "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+          "run_receipt_sha256": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "frozen_receipt_sha256": "e45495fa895c9d1caa71cf7b49a6a8c8afd624426a763f1c50a838d9a2b964f6",
+          "measurement_receipt_sha256": "45a1bbb765fdd199cea2789357204f991d98975ae350ccbff8d1a89fd0f71974",
+          "artifact_id": "7f9aa22c6ee7fc9e8600c14f026979f9a5201703aff1f435ab9e5d8fc88b3728",
+          "artifact_sha256": "3ba98909f51e4187ff3eebfe9ec90152c761369118a5e1595b81d0830ac64300",
+          "artifact_path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-4/baseline/measure-warm2/proofs/full-2048-cold.bin",
+          "artifact_relative_path": "baseline/measure-warm2/proofs/full-2048-cold.bin",
+          "independent_expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+          "verification_accepted": true
+        },
+        {
+          "run_id": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "run": "run-4",
+          "variant": "baseline",
+          "outer_trial": "warm2",
+          "phase": "verify",
+          "api_seconds": 1.30128575,
+          "proof_bytes": 26413155,
+          "maximum_rss_bytes": 254296064,
+          "peak_memory_footprint_bytes": 231375400,
+          "observed_group_rss_bytes": 239976448,
+          "observed_group_physical_footprint_bytes": 201212648,
+          "stage_decode_seconds": 0.032047,
+          "stage_verifier_public_setup_seconds": 0.82135,
+          "stage_verify_batch_seconds": 0.44647,
+          "binary_sha256": "bffa4eb87fefaa95aaddca1f2b8959f317e412e1cc603625b241974d603b7b0e",
+          "source_id": "454f74b0c3ad7bce5dea7e241adf7fd89dde876108e333118b8951749f2355a2",
+          "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+          "run_receipt_sha256": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "frozen_receipt_sha256": "e45495fa895c9d1caa71cf7b49a6a8c8afd624426a763f1c50a838d9a2b964f6",
+          "measurement_receipt_sha256": "45a1bbb765fdd199cea2789357204f991d98975ae350ccbff8d1a89fd0f71974",
+          "artifact_id": "7f9aa22c6ee7fc9e8600c14f026979f9a5201703aff1f435ab9e5d8fc88b3728",
+          "artifact_sha256": "3ba98909f51e4187ff3eebfe9ec90152c761369118a5e1595b81d0830ac64300",
+          "artifact_path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-4/baseline/measure-warm2/proofs/full-2048-cold.bin",
+          "artifact_relative_path": "baseline/measure-warm2/proofs/full-2048-cold.bin",
+          "independent_expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+          "verification_accepted": true
+        },
+        {
+          "run_id": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "run": "run-4",
+          "variant": "baseline",
+          "outer_trial": "warm3",
+          "phase": "prove",
+          "api_seconds": 28.839221958,
+          "proof_bytes": 26412845,
+          "maximum_rss_bytes": 8959098880,
+          "peak_memory_footprint_bytes": 9111821056,
+          "observed_group_rss_bytes": 8956051456,
+          "observed_group_physical_footprint_bytes": 9095945152,
+          "stage_witness_seconds": 0.470311,
+          "stage_public_setup_seconds": 0.844841,
+          "stage_prove_batch_seconds": 27.487359,
+          "stage_serialization_seconds": 0.033067,
+          "binary_sha256": "bffa4eb87fefaa95aaddca1f2b8959f317e412e1cc603625b241974d603b7b0e",
+          "source_id": "454f74b0c3ad7bce5dea7e241adf7fd89dde876108e333118b8951749f2355a2",
+          "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+          "run_receipt_sha256": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "frozen_receipt_sha256": "e45495fa895c9d1caa71cf7b49a6a8c8afd624426a763f1c50a838d9a2b964f6",
+          "measurement_receipt_sha256": "1d152733a3d3cb4cb60f6c8a09d17fb7850eccdef902754c0b9e7d19a72e3367",
+          "artifact_id": "6c2251719cb8a6ba9deb204a8948371dd0d23b0f42aa9728c4907a81a2cb8f00",
+          "artifact_sha256": "1fff4829207d9f48e21ee3f040a7ef3c985652e818e7bd362f3ba7bc2cd324e1",
+          "artifact_path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-4/baseline/measure-warm3/proofs/full-2048-cold.bin",
+          "artifact_relative_path": "baseline/measure-warm3/proofs/full-2048-cold.bin",
+          "independent_expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+          "verification_accepted": true
+        },
+        {
+          "run_id": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "run": "run-4",
+          "variant": "baseline",
+          "outer_trial": "warm3",
+          "phase": "verify",
+          "api_seconds": 1.304670125,
+          "proof_bytes": 26412845,
+          "maximum_rss_bytes": 254181376,
+          "peak_memory_footprint_bytes": 231359016,
+          "observed_group_rss_bytes": 239976448,
+          "observed_group_physical_footprint_bytes": 201229032,
+          "stage_decode_seconds": 0.03379,
+          "stage_verifier_public_setup_seconds": 0.821744,
+          "stage_verify_batch_seconds": 0.447609,
+          "binary_sha256": "bffa4eb87fefaa95aaddca1f2b8959f317e412e1cc603625b241974d603b7b0e",
+          "source_id": "454f74b0c3ad7bce5dea7e241adf7fd89dde876108e333118b8951749f2355a2",
+          "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+          "run_receipt_sha256": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "frozen_receipt_sha256": "e45495fa895c9d1caa71cf7b49a6a8c8afd624426a763f1c50a838d9a2b964f6",
+          "measurement_receipt_sha256": "1d152733a3d3cb4cb60f6c8a09d17fb7850eccdef902754c0b9e7d19a72e3367",
+          "artifact_id": "6c2251719cb8a6ba9deb204a8948371dd0d23b0f42aa9728c4907a81a2cb8f00",
+          "artifact_sha256": "1fff4829207d9f48e21ee3f040a7ef3c985652e818e7bd362f3ba7bc2cd324e1",
+          "artifact_path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-4/baseline/measure-warm3/proofs/full-2048-cold.bin",
+          "artifact_relative_path": "baseline/measure-warm3/proofs/full-2048-cold.bin",
+          "independent_expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+          "verification_accepted": true
+        },
+        {
+          "run_id": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "run": "run-4",
+          "variant": "variant-a-small-sha",
+          "outer_trial": "cold",
+          "phase": "prove",
+          "api_seconds": 25.614391292,
+          "proof_bytes": 19328990,
+          "maximum_rss_bytes": 8731197440,
+          "peak_memory_footprint_bytes": 8696207864,
+          "observed_group_rss_bytes": 8710651904,
+          "observed_group_physical_footprint_bytes": 8675383968,
+          "stage_witness_seconds": 0.438196,
+          "stage_public_setup_seconds": 0.667709,
+          "stage_prove_batch_seconds": 24.485154,
+          "stage_serialization_seconds": 0.020424,
+          "binary_sha256": "dfec85c16dc65a86b9f1571b6ef7195925f353a4be336596decec248d7733312",
+          "source_id": "c45a75d2785f81b09c201745253275c5f8b477108097a25cbcacd571b71ebea5",
+          "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+          "run_receipt_sha256": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "frozen_receipt_sha256": "5a5d0ca98d445c8ee27d36b5cb34cc002e6278c2410f8da05eea77acac42dee5",
+          "measurement_receipt_sha256": "1a4bd48969c82997083f30aa662bcd67532caba3ce78b05fa76eb8c195fa6827",
+          "artifact_id": "2f1fbe7f7bf142a2955a4726d2dc34731e4b6eba6b5f040da198b420add69df0",
+          "artifact_sha256": "6dfc0c6ddb2366d530b39b736fd6a89ad52f74b94ab0a44d2ebd5cbe6d3d3ca2",
+          "artifact_path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-4/variant-a-small-sha/measure-cold/proofs/full-2048-cold.bin",
+          "artifact_relative_path": "variant-a-small-sha/measure-cold/proofs/full-2048-cold.bin",
+          "independent_expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+          "verification_accepted": true
+        },
+        {
+          "run_id": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "run": "run-4",
+          "variant": "variant-a-small-sha",
+          "outer_trial": "cold",
+          "phase": "verify",
+          "api_seconds": 1.024622,
+          "proof_bytes": 19328990,
+          "maximum_rss_bytes": 224641024,
+          "peak_memory_footprint_bytes": 209535504,
+          "observed_group_rss_bytes": 217956352,
+          "observed_group_physical_footprint_bytes": 179438288,
+          "stage_decode_seconds": 0.025393,
+          "stage_verifier_public_setup_seconds": 0.675503,
+          "stage_verify_batch_seconds": 0.322597,
+          "binary_sha256": "dfec85c16dc65a86b9f1571b6ef7195925f353a4be336596decec248d7733312",
+          "source_id": "c45a75d2785f81b09c201745253275c5f8b477108097a25cbcacd571b71ebea5",
+          "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+          "run_receipt_sha256": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "frozen_receipt_sha256": "5a5d0ca98d445c8ee27d36b5cb34cc002e6278c2410f8da05eea77acac42dee5",
+          "measurement_receipt_sha256": "1a4bd48969c82997083f30aa662bcd67532caba3ce78b05fa76eb8c195fa6827",
+          "artifact_id": "2f1fbe7f7bf142a2955a4726d2dc34731e4b6eba6b5f040da198b420add69df0",
+          "artifact_sha256": "6dfc0c6ddb2366d530b39b736fd6a89ad52f74b94ab0a44d2ebd5cbe6d3d3ca2",
+          "artifact_path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-4/variant-a-small-sha/measure-cold/proofs/full-2048-cold.bin",
+          "artifact_relative_path": "variant-a-small-sha/measure-cold/proofs/full-2048-cold.bin",
+          "independent_expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+          "verification_accepted": true
+        },
+        {
+          "run_id": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "run": "run-4",
+          "variant": "variant-a-small-sha",
+          "outer_trial": "warm1",
+          "phase": "prove",
+          "api_seconds": 24.442625083,
+          "proof_bytes": 19332930,
+          "maximum_rss_bytes": 8732180480,
+          "peak_memory_footprint_bytes": 8697190904,
+          "observed_group_rss_bytes": 8709734400,
+          "observed_group_physical_footprint_bytes": 8674482872,
+          "stage_witness_seconds": 0.438257,
+          "stage_public_setup_seconds": 0.674311,
+          "stage_prove_batch_seconds": 23.307482,
+          "stage_serialization_seconds": 0.020541,
+          "binary_sha256": "dfec85c16dc65a86b9f1571b6ef7195925f353a4be336596decec248d7733312",
+          "source_id": "c45a75d2785f81b09c201745253275c5f8b477108097a25cbcacd571b71ebea5",
+          "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+          "run_receipt_sha256": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "frozen_receipt_sha256": "5a5d0ca98d445c8ee27d36b5cb34cc002e6278c2410f8da05eea77acac42dee5",
+          "measurement_receipt_sha256": "0063442bc0a6db170a43128f64174a52396dace3b951a2bfc5c14d656b0100f2",
+          "artifact_id": "da96adbc10ad3a708eb1f3a56a6cb898f15c542009c14cf23a3f463b089d3942",
+          "artifact_sha256": "caf87442e18da7e6666bb564aed697f65992e3192e756b0d5e1ee80a501a0c58",
+          "artifact_path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-4/variant-a-small-sha/measure-warm1/proofs/full-2048-cold.bin",
+          "artifact_relative_path": "variant-a-small-sha/measure-warm1/proofs/full-2048-cold.bin",
+          "independent_expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+          "verification_accepted": true
+        },
+        {
+          "run_id": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "run": "run-4",
+          "variant": "variant-a-small-sha",
+          "outer_trial": "warm1",
+          "phase": "verify",
+          "api_seconds": 1.008044333,
+          "proof_bytes": 19332930,
+          "maximum_rss_bytes": 241238016,
+          "peak_memory_footprint_bytes": 209535504,
+          "observed_group_rss_bytes": 221904896,
+          "observed_group_physical_footprint_bytes": 183403240,
+          "stage_decode_seconds": 0.027478,
+          "stage_verifier_public_setup_seconds": 0.662861,
+          "stage_verify_batch_seconds": 0.316574,
+          "binary_sha256": "dfec85c16dc65a86b9f1571b6ef7195925f353a4be336596decec248d7733312",
+          "source_id": "c45a75d2785f81b09c201745253275c5f8b477108097a25cbcacd571b71ebea5",
+          "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+          "run_receipt_sha256": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "frozen_receipt_sha256": "5a5d0ca98d445c8ee27d36b5cb34cc002e6278c2410f8da05eea77acac42dee5",
+          "measurement_receipt_sha256": "0063442bc0a6db170a43128f64174a52396dace3b951a2bfc5c14d656b0100f2",
+          "artifact_id": "da96adbc10ad3a708eb1f3a56a6cb898f15c542009c14cf23a3f463b089d3942",
+          "artifact_sha256": "caf87442e18da7e6666bb564aed697f65992e3192e756b0d5e1ee80a501a0c58",
+          "artifact_path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-4/variant-a-small-sha/measure-warm1/proofs/full-2048-cold.bin",
+          "artifact_relative_path": "variant-a-small-sha/measure-warm1/proofs/full-2048-cold.bin",
+          "independent_expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+          "verification_accepted": true
+        },
+        {
+          "run_id": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "run": "run-4",
+          "variant": "variant-a-small-sha",
+          "outer_trial": "warm2",
+          "phase": "prove",
+          "api_seconds": 24.568542375,
+          "proof_bytes": 19317930,
+          "maximum_rss_bytes": 8624422912,
+          "peak_memory_footprint_bytes": 8697518584,
+          "observed_group_rss_bytes": 8625438720,
+          "observed_group_physical_footprint_bytes": 8672254648,
+          "stage_witness_seconds": 0.438723,
+          "stage_public_setup_seconds": 0.675623,
+          "stage_prove_batch_seconds": 23.427734,
+          "stage_serialization_seconds": 0.02216,
+          "binary_sha256": "dfec85c16dc65a86b9f1571b6ef7195925f353a4be336596decec248d7733312",
+          "source_id": "c45a75d2785f81b09c201745253275c5f8b477108097a25cbcacd571b71ebea5",
+          "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+          "run_receipt_sha256": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "frozen_receipt_sha256": "5a5d0ca98d445c8ee27d36b5cb34cc002e6278c2410f8da05eea77acac42dee5",
+          "measurement_receipt_sha256": "18c580faacd12238e50c6f2e8a06551cd666a86b49a214bc85dd3c8fa0844f53",
+          "artifact_id": "f0924adc04176ec9a1d839c0df4d15dc6c86333debf5ecbae5f9d481fb4a0c8d",
+          "artifact_sha256": "5d3b80728efd8e8531bf4a18642e91ff87b2bfa488aad82c4a3c52459fa6c6ba",
+          "artifact_path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-4/variant-a-small-sha/measure-warm2/proofs/full-2048-cold.bin",
+          "artifact_relative_path": "variant-a-small-sha/measure-warm2/proofs/full-2048-cold.bin",
+          "independent_expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+          "verification_accepted": true
+        },
+        {
+          "run_id": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "run": "run-4",
+          "variant": "variant-a-small-sha",
+          "outer_trial": "warm2",
+          "phase": "verify",
+          "api_seconds": 0.977213417,
+          "proof_bytes": 19317930,
+          "maximum_rss_bytes": 240762880,
+          "peak_memory_footprint_bytes": 211845672,
+          "observed_group_rss_bytes": 221413376,
+          "observed_group_physical_footprint_bytes": 180503272,
+          "stage_decode_seconds": 0.028024,
+          "stage_verifier_public_setup_seconds": 0.63515,
+          "stage_verify_batch_seconds": 0.312818,
+          "binary_sha256": "dfec85c16dc65a86b9f1571b6ef7195925f353a4be336596decec248d7733312",
+          "source_id": "c45a75d2785f81b09c201745253275c5f8b477108097a25cbcacd571b71ebea5",
+          "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+          "run_receipt_sha256": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "frozen_receipt_sha256": "5a5d0ca98d445c8ee27d36b5cb34cc002e6278c2410f8da05eea77acac42dee5",
+          "measurement_receipt_sha256": "18c580faacd12238e50c6f2e8a06551cd666a86b49a214bc85dd3c8fa0844f53",
+          "artifact_id": "f0924adc04176ec9a1d839c0df4d15dc6c86333debf5ecbae5f9d481fb4a0c8d",
+          "artifact_sha256": "5d3b80728efd8e8531bf4a18642e91ff87b2bfa488aad82c4a3c52459fa6c6ba",
+          "artifact_path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-4/variant-a-small-sha/measure-warm2/proofs/full-2048-cold.bin",
+          "artifact_relative_path": "variant-a-small-sha/measure-warm2/proofs/full-2048-cold.bin",
+          "independent_expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+          "verification_accepted": true
+        },
+        {
+          "run_id": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "run": "run-4",
+          "variant": "variant-a-small-sha",
+          "outer_trial": "warm3",
+          "phase": "prove",
+          "api_seconds": 24.104492541,
+          "proof_bytes": 19321083,
+          "maximum_rss_bytes": 8730558464,
+          "peak_memory_footprint_bytes": 8695405048,
+          "observed_group_rss_bytes": 8708177920,
+          "observed_group_physical_footprint_bytes": 8672746144,
+          "stage_witness_seconds": 0.438283,
+          "stage_public_setup_seconds": 0.671248,
+          "stage_prove_batch_seconds": 22.972633,
+          "stage_serialization_seconds": 0.02035,
+          "binary_sha256": "dfec85c16dc65a86b9f1571b6ef7195925f353a4be336596decec248d7733312",
+          "source_id": "c45a75d2785f81b09c201745253275c5f8b477108097a25cbcacd571b71ebea5",
+          "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+          "run_receipt_sha256": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "frozen_receipt_sha256": "5a5d0ca98d445c8ee27d36b5cb34cc002e6278c2410f8da05eea77acac42dee5",
+          "measurement_receipt_sha256": "e564385faa4ba9a8146f92be89bf62a9b32f7c0f304a2243cc1d64af6e0f3e5b",
+          "artifact_id": "c3afb06553146e80c896846bc811a9dd96677c660020f509a25abcb36a427ce1",
+          "artifact_sha256": "56ec83bfdad0701d7826aaffff7b941ebfdf5939dd72052836a80cba457e66f8",
+          "artifact_path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-4/variant-a-small-sha/measure-warm3/proofs/full-2048-cold.bin",
+          "artifact_relative_path": "variant-a-small-sha/measure-warm3/proofs/full-2048-cold.bin",
+          "independent_expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+          "verification_accepted": true
+        },
+        {
+          "run_id": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "run": "run-4",
+          "variant": "variant-a-small-sha",
+          "outer_trial": "warm3",
+          "phase": "verify",
+          "api_seconds": 1.021316666,
+          "proof_bytes": 19321083,
+          "maximum_rss_bytes": 226770944,
+          "peak_memory_footprint_bytes": 209617424,
+          "observed_group_rss_bytes": 219906048,
+          "observed_group_physical_footprint_bytes": 181388008,
+          "stage_decode_seconds": 0.029594,
+          "stage_verifier_public_setup_seconds": 0.673458,
+          "stage_verify_batch_seconds": 0.317119,
+          "binary_sha256": "dfec85c16dc65a86b9f1571b6ef7195925f353a4be336596decec248d7733312",
+          "source_id": "c45a75d2785f81b09c201745253275c5f8b477108097a25cbcacd571b71ebea5",
+          "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+          "run_receipt_sha256": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "frozen_receipt_sha256": "5a5d0ca98d445c8ee27d36b5cb34cc002e6278c2410f8da05eea77acac42dee5",
+          "measurement_receipt_sha256": "e564385faa4ba9a8146f92be89bf62a9b32f7c0f304a2243cc1d64af6e0f3e5b",
+          "artifact_id": "c3afb06553146e80c896846bc811a9dd96677c660020f509a25abcb36a427ce1",
+          "artifact_sha256": "56ec83bfdad0701d7826aaffff7b941ebfdf5939dd72052836a80cba457e66f8",
+          "artifact_path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-4/variant-a-small-sha/measure-warm3/proofs/full-2048-cold.bin",
+          "artifact_relative_path": "variant-a-small-sha/measure-warm3/proofs/full-2048-cold.bin",
+          "independent_expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+          "verification_accepted": true
+        },
+        {
+          "run_id": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "run": "run-4",
+          "variant": "variant-b-sha-current-only",
+          "outer_trial": "cold",
+          "phase": "prove",
+          "api_seconds": 29.59841975,
+          "proof_bytes": 25441726,
+          "maximum_rss_bytes": 8822325248,
+          "peak_memory_footprint_bytes": 9107561216,
+          "observed_group_rss_bytes": 8779579392,
+          "observed_group_physical_footprint_bytes": 9059244992,
+          "stage_witness_seconds": 0.463145,
+          "stage_public_setup_seconds": 0.862212,
+          "stage_prove_batch_seconds": 28.238378,
+          "stage_serialization_seconds": 0.030816,
+          "binary_sha256": "b19e72e490d5c249f889e372150a04f7ec07e4751a8988ed47fda0ea53489ee0",
+          "source_id": "fe5dff9c3a1954e52d39299d6c1f19a13aacc605b813d499a41f37b77d52aca2",
+          "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+          "run_receipt_sha256": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "frozen_receipt_sha256": "83fff7dc8bb18eca3e75c45171686b55650a38d80c310c0891556fadeb5a0963",
+          "measurement_receipt_sha256": "5b18c14af1d879cacd420f86131d63afc0eeedb1b751fbaeb72abe64a03aff82",
+          "artifact_id": "c98d1a713492e2a2f33089eea1096509765e39f0aa2da8e3bbd2517ed1e8027d",
+          "artifact_sha256": "8d89198ea03168eb7eace7c6a65b6f10adf8386d1e67861924654b50c6cac76d",
+          "artifact_path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-4/variant-b-sha-current-only/measure-cold/proofs/full-2048-cold.bin",
+          "artifact_relative_path": "variant-b-sha-current-only/measure-cold/proofs/full-2048-cold.bin",
+          "independent_expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+          "verification_accepted": true
+        },
+        {
+          "run_id": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "run": "run-4",
+          "variant": "variant-b-sha-current-only",
+          "outer_trial": "cold",
+          "phase": "verify",
+          "api_seconds": 1.307973208,
+          "proof_bytes": 25441726,
+          "maximum_rss_bytes": 250036224,
+          "peak_memory_footprint_bytes": 228213264,
+          "observed_group_rss_bytes": 237240320,
+          "observed_group_physical_footprint_bytes": 198673128,
+          "stage_decode_seconds": 0.032717,
+          "stage_verifier_public_setup_seconds": 0.828747,
+          "stage_verify_batch_seconds": 0.445114,
+          "binary_sha256": "b19e72e490d5c249f889e372150a04f7ec07e4751a8988ed47fda0ea53489ee0",
+          "source_id": "fe5dff9c3a1954e52d39299d6c1f19a13aacc605b813d499a41f37b77d52aca2",
+          "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+          "run_receipt_sha256": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "frozen_receipt_sha256": "83fff7dc8bb18eca3e75c45171686b55650a38d80c310c0891556fadeb5a0963",
+          "measurement_receipt_sha256": "5b18c14af1d879cacd420f86131d63afc0eeedb1b751fbaeb72abe64a03aff82",
+          "artifact_id": "c98d1a713492e2a2f33089eea1096509765e39f0aa2da8e3bbd2517ed1e8027d",
+          "artifact_sha256": "8d89198ea03168eb7eace7c6a65b6f10adf8386d1e67861924654b50c6cac76d",
+          "artifact_path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-4/variant-b-sha-current-only/measure-cold/proofs/full-2048-cold.bin",
+          "artifact_relative_path": "variant-b-sha-current-only/measure-cold/proofs/full-2048-cold.bin",
+          "independent_expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+          "verification_accepted": true
+        },
+        {
+          "run_id": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "run": "run-4",
+          "variant": "variant-b-sha-current-only",
+          "outer_trial": "warm1",
+          "phase": "prove",
+          "api_seconds": 27.049714208,
+          "proof_bytes": 25432936,
+          "maximum_rss_bytes": 9103458304,
+          "peak_memory_footprint_bytes": 9068485376,
+          "observed_group_rss_bytes": 9078964224,
+          "observed_group_physical_footprint_bytes": 9068665792,
+          "stage_witness_seconds": 0.458773,
+          "stage_public_setup_seconds": 0.852225,
+          "stage_prove_batch_seconds": 25.71043,
+          "stage_serialization_seconds": 0.025745,
+          "binary_sha256": "b19e72e490d5c249f889e372150a04f7ec07e4751a8988ed47fda0ea53489ee0",
+          "source_id": "fe5dff9c3a1954e52d39299d6c1f19a13aacc605b813d499a41f37b77d52aca2",
+          "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+          "run_receipt_sha256": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "frozen_receipt_sha256": "83fff7dc8bb18eca3e75c45171686b55650a38d80c310c0891556fadeb5a0963",
+          "measurement_receipt_sha256": "0ee6d7373637fed5455e0263b05cb590af4f3639d6763b451de0704af7978e38",
+          "artifact_id": "22d65707572a631e1ce2c74d8f3b7bf059605d0ba83e2b135f58223225d9d04c",
+          "artifact_sha256": "c9c9a3a3d885643f87d169f43a80b4b305c2becf91b2cea7a5b886109e786ae2",
+          "artifact_path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-4/variant-b-sha-current-only/measure-warm1/proofs/full-2048-cold.bin",
+          "artifact_relative_path": "variant-b-sha-current-only/measure-warm1/proofs/full-2048-cold.bin",
+          "independent_expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+          "verification_accepted": true
+        },
+        {
+          "run_id": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "run": "run-4",
+          "variant": "variant-b-sha-current-only",
+          "outer_trial": "warm1",
+          "phase": "verify",
+          "api_seconds": 1.27374325,
+          "proof_bytes": 25432936,
+          "maximum_rss_bytes": 251133952,
+          "peak_memory_footprint_bytes": 228164112,
+          "observed_group_rss_bytes": 237289472,
+          "observed_group_physical_footprint_bytes": 198722280,
+          "stage_decode_seconds": 0.034039,
+          "stage_verifier_public_setup_seconds": 0.815537,
+          "stage_verify_batch_seconds": 0.422763,
+          "binary_sha256": "b19e72e490d5c249f889e372150a04f7ec07e4751a8988ed47fda0ea53489ee0",
+          "source_id": "fe5dff9c3a1954e52d39299d6c1f19a13aacc605b813d499a41f37b77d52aca2",
+          "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+          "run_receipt_sha256": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "frozen_receipt_sha256": "83fff7dc8bb18eca3e75c45171686b55650a38d80c310c0891556fadeb5a0963",
+          "measurement_receipt_sha256": "0ee6d7373637fed5455e0263b05cb590af4f3639d6763b451de0704af7978e38",
+          "artifact_id": "22d65707572a631e1ce2c74d8f3b7bf059605d0ba83e2b135f58223225d9d04c",
+          "artifact_sha256": "c9c9a3a3d885643f87d169f43a80b4b305c2becf91b2cea7a5b886109e786ae2",
+          "artifact_path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-4/variant-b-sha-current-only/measure-warm1/proofs/full-2048-cold.bin",
+          "artifact_relative_path": "variant-b-sha-current-only/measure-warm1/proofs/full-2048-cold.bin",
+          "independent_expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+          "verification_accepted": true
+        },
+        {
+          "run_id": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "run": "run-4",
+          "variant": "variant-b-sha-current-only",
+          "outer_trial": "warm2",
+          "phase": "prove",
+          "api_seconds": 26.643673917,
+          "proof_bytes": 25416138,
+          "maximum_rss_bytes": 8985706496,
+          "peak_memory_footprint_bytes": 9106758400,
+          "observed_group_rss_bytes": 8939552768,
+          "observed_group_physical_footprint_bytes": 9048824744,
+          "stage_witness_seconds": 0.459147,
+          "stage_public_setup_seconds": 0.824752,
+          "stage_prove_batch_seconds": 25.325608,
+          "stage_serialization_seconds": 0.03043,
+          "binary_sha256": "b19e72e490d5c249f889e372150a04f7ec07e4751a8988ed47fda0ea53489ee0",
+          "source_id": "fe5dff9c3a1954e52d39299d6c1f19a13aacc605b813d499a41f37b77d52aca2",
+          "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+          "run_receipt_sha256": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "frozen_receipt_sha256": "83fff7dc8bb18eca3e75c45171686b55650a38d80c310c0891556fadeb5a0963",
+          "measurement_receipt_sha256": "379f94db12cf349dca5880265995131510a7fa54adbf31991203c44c7e591ebc",
+          "artifact_id": "a5c43b945d81ecf7870dc51d6ca54ff89c75f959e8aeb6d9dec6df957f223e9e",
+          "artifact_sha256": "438250ed3ccb6d6119a9c2525bd565fecdbf5299316da62c5dd53c30a2d89148",
+          "artifact_path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-4/variant-b-sha-current-only/measure-warm2/proofs/full-2048-cold.bin",
+          "artifact_relative_path": "variant-b-sha-current-only/measure-warm2/proofs/full-2048-cold.bin",
+          "independent_expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+          "verification_accepted": true
+        },
+        {
+          "run_id": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "run": "run-4",
+          "variant": "variant-b-sha-current-only",
+          "outer_trial": "warm2",
+          "phase": "verify",
+          "api_seconds": 1.274455917,
+          "proof_bytes": 25416138,
+          "maximum_rss_bytes": 250511360,
+          "peak_memory_footprint_bytes": 228114960,
+          "observed_group_rss_bytes": 238206976,
+          "observed_group_physical_footprint_bytes": 199639784,
+          "stage_decode_seconds": 0.033281,
+          "stage_verifier_public_setup_seconds": 0.818493,
+          "stage_verify_batch_seconds": 0.421435,
+          "binary_sha256": "b19e72e490d5c249f889e372150a04f7ec07e4751a8988ed47fda0ea53489ee0",
+          "source_id": "fe5dff9c3a1954e52d39299d6c1f19a13aacc605b813d499a41f37b77d52aca2",
+          "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+          "run_receipt_sha256": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "frozen_receipt_sha256": "83fff7dc8bb18eca3e75c45171686b55650a38d80c310c0891556fadeb5a0963",
+          "measurement_receipt_sha256": "379f94db12cf349dca5880265995131510a7fa54adbf31991203c44c7e591ebc",
+          "artifact_id": "a5c43b945d81ecf7870dc51d6ca54ff89c75f959e8aeb6d9dec6df957f223e9e",
+          "artifact_sha256": "438250ed3ccb6d6119a9c2525bd565fecdbf5299316da62c5dd53c30a2d89148",
+          "artifact_path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-4/variant-b-sha-current-only/measure-warm2/proofs/full-2048-cold.bin",
+          "artifact_relative_path": "variant-b-sha-current-only/measure-warm2/proofs/full-2048-cold.bin",
+          "independent_expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+          "verification_accepted": true
+        },
+        {
+          "run_id": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "run": "run-4",
+          "variant": "variant-b-sha-current-only",
+          "outer_trial": "warm3",
+          "phase": "prove",
+          "api_seconds": 25.0970035,
+          "proof_bytes": 25436873,
+          "maximum_rss_bytes": 9073999872,
+          "peak_memory_footprint_bytes": 9068681984,
+          "observed_group_rss_bytes": 9033498624,
+          "observed_group_physical_footprint_bytes": 9045007272,
+          "stage_witness_seconds": 0.459133,
+          "stage_public_setup_seconds": 0.846441,
+          "stage_prove_batch_seconds": 23.757288,
+          "stage_serialization_seconds": 0.029668,
+          "binary_sha256": "b19e72e490d5c249f889e372150a04f7ec07e4751a8988ed47fda0ea53489ee0",
+          "source_id": "fe5dff9c3a1954e52d39299d6c1f19a13aacc605b813d499a41f37b77d52aca2",
+          "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+          "run_receipt_sha256": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "frozen_receipt_sha256": "83fff7dc8bb18eca3e75c45171686b55650a38d80c310c0891556fadeb5a0963",
+          "measurement_receipt_sha256": "5f76efda52e721ce080c460b056c274ec1f3dfcc70c5a0d4d96dfdf9bcab1840",
+          "artifact_id": "42881f11f9f68959d6702a500f8a98cb474ecfa6965accd01654f41a36883fc9",
+          "artifact_sha256": "09d447ea443f8a1879e7b0ac1c6980659c08d22cdc5d079a0bf15dd231cbbed3",
+          "artifact_path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-4/variant-b-sha-current-only/measure-warm3/proofs/full-2048-cold.bin",
+          "artifact_relative_path": "variant-b-sha-current-only/measure-warm3/proofs/full-2048-cold.bin",
+          "independent_expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+          "verification_accepted": true
+        },
+        {
+          "run_id": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "run": "run-4",
+          "variant": "variant-b-sha-current-only",
+          "outer_trial": "warm3",
+          "phase": "verify",
+          "api_seconds": 1.279808667,
+          "proof_bytes": 25436873,
+          "maximum_rss_bytes": 250019840,
+          "peak_memory_footprint_bytes": 228114960,
+          "observed_group_rss_bytes": 237223936,
+          "observed_group_physical_footprint_bytes": 198656744,
+          "stage_decode_seconds": 0.036792,
+          "stage_verifier_public_setup_seconds": 0.814032,
+          "stage_verify_batch_seconds": 0.427526,
+          "binary_sha256": "b19e72e490d5c249f889e372150a04f7ec07e4751a8988ed47fda0ea53489ee0",
+          "source_id": "fe5dff9c3a1954e52d39299d6c1f19a13aacc605b813d499a41f37b77d52aca2",
+          "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+          "run_receipt_sha256": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "frozen_receipt_sha256": "83fff7dc8bb18eca3e75c45171686b55650a38d80c310c0891556fadeb5a0963",
+          "measurement_receipt_sha256": "5f76efda52e721ce080c460b056c274ec1f3dfcc70c5a0d4d96dfdf9bcab1840",
+          "artifact_id": "42881f11f9f68959d6702a500f8a98cb474ecfa6965accd01654f41a36883fc9",
+          "artifact_sha256": "09d447ea443f8a1879e7b0ac1c6980659c08d22cdc5d079a0bf15dd231cbbed3",
+          "artifact_path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-4/variant-b-sha-current-only/measure-warm3/proofs/full-2048-cold.bin",
+          "artifact_relative_path": "variant-b-sha-current-only/measure-warm3/proofs/full-2048-cold.bin",
+          "independent_expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+          "verification_accepted": true
+        },
+        {
+          "run_id": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "run": "run-4",
+          "variant": "variant-c-packed-pbkdf2",
+          "outer_trial": "cold",
+          "phase": "prove",
+          "api_seconds": 21.54707375,
+          "proof_bytes": 26085635,
+          "maximum_rss_bytes": 9110339584,
+          "peak_memory_footprint_bytes": 9075088128,
+          "observed_group_rss_bytes": 9085976576,
+          "observed_group_physical_footprint_bytes": 9050430400,
+          "stage_witness_seconds": 0.457158,
+          "stage_public_setup_seconds": 0.831733,
+          "stage_prove_batch_seconds": 20.228921,
+          "stage_serialization_seconds": 0.026397,
+          "binary_sha256": "ff0cd35e7049ae48a32099d1a50cb28552e07c735e67b5629e6d4295bf67ae44",
+          "source_id": "68fd23e9ad6df62405d76328e27176c25d192823c24e7534c5346f26d2027c4b",
+          "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+          "run_receipt_sha256": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "frozen_receipt_sha256": "c3780aad18d0e768d51224f83b9bfc75a439194585c3d54371de663587881ec2",
+          "measurement_receipt_sha256": "b8033795051fd5d7f397ffae8ca3fb2bf61ba31ec2ad0b84fcff288c28e9dc13",
+          "artifact_id": "2b2095ad44ad2292eebb72ea028c97b7273f0f79ba061de81f553c1c3aaf3a1e",
+          "artifact_sha256": "65f2ebe3c75879b59a9b793596b156b4a807dc7e1f72426f22adf17656181fed",
+          "artifact_path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-4/variant-c-packed-pbkdf2/measure-cold/proofs/full-2048-cold.bin",
+          "artifact_relative_path": "variant-c-packed-pbkdf2/measure-cold/proofs/full-2048-cold.bin",
+          "independent_expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+          "verification_accepted": true
+        },
+        {
+          "run_id": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "run": "run-4",
+          "variant": "variant-c-packed-pbkdf2",
+          "outer_trial": "cold",
+          "phase": "verify",
+          "api_seconds": 1.2604265,
+          "proof_bytes": 26085635,
+          "maximum_rss_bytes": 252313600,
+          "peak_memory_footprint_bytes": 230212112,
+          "observed_group_rss_bytes": 238551040,
+          "observed_group_physical_footprint_bytes": 199869160,
+          "stage_decode_seconds": 0.031243,
+          "stage_verifier_public_setup_seconds": 0.803751,
+          "stage_verify_batch_seconds": 0.424142,
+          "binary_sha256": "ff0cd35e7049ae48a32099d1a50cb28552e07c735e67b5629e6d4295bf67ae44",
+          "source_id": "68fd23e9ad6df62405d76328e27176c25d192823c24e7534c5346f26d2027c4b",
+          "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+          "run_receipt_sha256": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "frozen_receipt_sha256": "c3780aad18d0e768d51224f83b9bfc75a439194585c3d54371de663587881ec2",
+          "measurement_receipt_sha256": "b8033795051fd5d7f397ffae8ca3fb2bf61ba31ec2ad0b84fcff288c28e9dc13",
+          "artifact_id": "2b2095ad44ad2292eebb72ea028c97b7273f0f79ba061de81f553c1c3aaf3a1e",
+          "artifact_sha256": "65f2ebe3c75879b59a9b793596b156b4a807dc7e1f72426f22adf17656181fed",
+          "artifact_path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-4/variant-c-packed-pbkdf2/measure-cold/proofs/full-2048-cold.bin",
+          "artifact_relative_path": "variant-c-packed-pbkdf2/measure-cold/proofs/full-2048-cold.bin",
+          "independent_expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+          "verification_accepted": true
+        },
+        {
+          "run_id": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "run": "run-4",
+          "variant": "variant-c-packed-pbkdf2",
+          "outer_trial": "warm1",
+          "phase": "prove",
+          "api_seconds": 24.653169041,
+          "proof_bytes": 26085809,
+          "maximum_rss_bytes": 8914976768,
+          "peak_memory_footprint_bytes": 9074907904,
+          "observed_group_rss_bytes": 8848703488,
+          "observed_group_physical_footprint_bytes": 9049627560,
+          "stage_witness_seconds": 0.458522,
+          "stage_public_setup_seconds": 0.838608,
+          "stage_prove_batch_seconds": 23.322155,
+          "stage_serialization_seconds": 0.031165,
+          "binary_sha256": "ff0cd35e7049ae48a32099d1a50cb28552e07c735e67b5629e6d4295bf67ae44",
+          "source_id": "68fd23e9ad6df62405d76328e27176c25d192823c24e7534c5346f26d2027c4b",
+          "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+          "run_receipt_sha256": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "frozen_receipt_sha256": "c3780aad18d0e768d51224f83b9bfc75a439194585c3d54371de663587881ec2",
+          "measurement_receipt_sha256": "a12d1fab9843ce61d995338c52cc733113b6a6a4aa3a5d97149b6edb41b92603",
+          "artifact_id": "2d4f780b683b195263acad64954873335bd8a0644e982b561869253d6b26af85",
+          "artifact_sha256": "4435055c77f5e214f5ba6ddb3eb54470f7dc2a0b55fc7245eeb30b35729a0033",
+          "artifact_path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-4/variant-c-packed-pbkdf2/measure-warm1/proofs/full-2048-cold.bin",
+          "artifact_relative_path": "variant-c-packed-pbkdf2/measure-warm1/proofs/full-2048-cold.bin",
+          "independent_expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+          "verification_accepted": true
+        },
+        {
+          "run_id": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "run": "run-4",
+          "variant": "variant-c-packed-pbkdf2",
+          "outer_trial": "warm1",
+          "phase": "verify",
+          "api_seconds": 1.266496542,
+          "proof_bytes": 26085809,
+          "maximum_rss_bytes": 267173888,
+          "peak_memory_footprint_bytes": 230228496,
+          "observed_group_rss_bytes": 242532352,
+          "observed_group_physical_footprint_bytes": 203801320,
+          "stage_decode_seconds": 0.03795,
+          "stage_verifier_public_setup_seconds": 0.797975,
+          "stage_verify_batch_seconds": 0.429319,
+          "binary_sha256": "ff0cd35e7049ae48a32099d1a50cb28552e07c735e67b5629e6d4295bf67ae44",
+          "source_id": "68fd23e9ad6df62405d76328e27176c25d192823c24e7534c5346f26d2027c4b",
+          "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+          "run_receipt_sha256": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "frozen_receipt_sha256": "c3780aad18d0e768d51224f83b9bfc75a439194585c3d54371de663587881ec2",
+          "measurement_receipt_sha256": "a12d1fab9843ce61d995338c52cc733113b6a6a4aa3a5d97149b6edb41b92603",
+          "artifact_id": "2d4f780b683b195263acad64954873335bd8a0644e982b561869253d6b26af85",
+          "artifact_sha256": "4435055c77f5e214f5ba6ddb3eb54470f7dc2a0b55fc7245eeb30b35729a0033",
+          "artifact_path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-4/variant-c-packed-pbkdf2/measure-warm1/proofs/full-2048-cold.bin",
+          "artifact_relative_path": "variant-c-packed-pbkdf2/measure-warm1/proofs/full-2048-cold.bin",
+          "independent_expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+          "verification_accepted": true
+        },
+        {
+          "run_id": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "run": "run-4",
+          "variant": "variant-c-packed-pbkdf2",
+          "outer_trial": "warm2",
+          "phase": "prove",
+          "api_seconds": 24.349694125,
+          "proof_bytes": 26083672,
+          "maximum_rss_bytes": 9063858176,
+          "peak_memory_footprint_bytes": 9061833472,
+          "observed_group_rss_bytes": 9060876288,
+          "observed_group_physical_footprint_bytes": 9049742272,
+          "stage_witness_seconds": 0.458058,
+          "stage_public_setup_seconds": 0.810034,
+          "stage_prove_batch_seconds": 23.045544,
+          "stage_serialization_seconds": 0.030395,
+          "binary_sha256": "ff0cd35e7049ae48a32099d1a50cb28552e07c735e67b5629e6d4295bf67ae44",
+          "source_id": "68fd23e9ad6df62405d76328e27176c25d192823c24e7534c5346f26d2027c4b",
+          "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+          "run_receipt_sha256": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "frozen_receipt_sha256": "c3780aad18d0e768d51224f83b9bfc75a439194585c3d54371de663587881ec2",
+          "measurement_receipt_sha256": "277d81da7b1cfae540aae08e81b0de310acf1a2a27e21d2de2a2ff51b8a49ae6",
+          "artifact_id": "56440d25fd1cad500f529e3b8d76e7c1433459d1c0836eec92cbaa4f0acf57a9",
+          "artifact_sha256": "8d359ab2a403b71c7712dfa9c2eece4952babe9d03cc9812a382d9fe5e92590d",
+          "artifact_path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-4/variant-c-packed-pbkdf2/measure-warm2/proofs/full-2048-cold.bin",
+          "artifact_relative_path": "variant-c-packed-pbkdf2/measure-warm2/proofs/full-2048-cold.bin",
+          "independent_expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+          "verification_accepted": true
+        },
+        {
+          "run_id": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "run": "run-4",
+          "variant": "variant-c-packed-pbkdf2",
+          "outer_trial": "warm2",
+          "phase": "verify",
+          "api_seconds": 1.259805375,
+          "proof_bytes": 26083672,
+          "maximum_rss_bytes": 266682368,
+          "peak_memory_footprint_bytes": 230244880,
+          "observed_group_rss_bytes": 242532352,
+          "observed_group_physical_footprint_bytes": 203801344,
+          "stage_decode_seconds": 0.035894,
+          "stage_verifier_public_setup_seconds": 0.794172,
+          "stage_verify_batch_seconds": 0.428428,
+          "binary_sha256": "ff0cd35e7049ae48a32099d1a50cb28552e07c735e67b5629e6d4295bf67ae44",
+          "source_id": "68fd23e9ad6df62405d76328e27176c25d192823c24e7534c5346f26d2027c4b",
+          "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+          "run_receipt_sha256": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "frozen_receipt_sha256": "c3780aad18d0e768d51224f83b9bfc75a439194585c3d54371de663587881ec2",
+          "measurement_receipt_sha256": "277d81da7b1cfae540aae08e81b0de310acf1a2a27e21d2de2a2ff51b8a49ae6",
+          "artifact_id": "56440d25fd1cad500f529e3b8d76e7c1433459d1c0836eec92cbaa4f0acf57a9",
+          "artifact_sha256": "8d359ab2a403b71c7712dfa9c2eece4952babe9d03cc9812a382d9fe5e92590d",
+          "artifact_path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-4/variant-c-packed-pbkdf2/measure-warm2/proofs/full-2048-cold.bin",
+          "artifact_relative_path": "variant-c-packed-pbkdf2/measure-warm2/proofs/full-2048-cold.bin",
+          "independent_expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+          "verification_accepted": true
+        },
+        {
+          "run_id": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "run": "run-4",
+          "variant": "variant-c-packed-pbkdf2",
+          "outer_trial": "warm3",
+          "phase": "prove",
+          "api_seconds": 22.38922175,
+          "proof_bytes": 26083067,
+          "maximum_rss_bytes": 8977481728,
+          "peak_memory_footprint_bytes": 9076497176,
+          "observed_group_rss_bytes": 8879833088,
+          "observed_group_physical_footprint_bytes": 9048251328,
+          "stage_witness_seconds": 0.458266,
+          "stage_public_setup_seconds": 0.822305,
+          "stage_prove_batch_seconds": 21.073708,
+          "stage_serialization_seconds": 0.030022,
+          "binary_sha256": "ff0cd35e7049ae48a32099d1a50cb28552e07c735e67b5629e6d4295bf67ae44",
+          "source_id": "68fd23e9ad6df62405d76328e27176c25d192823c24e7534c5346f26d2027c4b",
+          "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+          "run_receipt_sha256": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "frozen_receipt_sha256": "c3780aad18d0e768d51224f83b9bfc75a439194585c3d54371de663587881ec2",
+          "measurement_receipt_sha256": "fd44efcd04da279a87428de983a261983f0477d1478d55b228a2c10c0d9f7096",
+          "artifact_id": "aa251cdc66f3f7c859927d9fa7cf564d8e6aa1b3a8b095bc127086ae1636c065",
+          "artifact_sha256": "a070921604328630929617622531649e1206acfe4db330ec6897638d4cbb42b3",
+          "artifact_path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-4/variant-c-packed-pbkdf2/measure-warm3/proofs/full-2048-cold.bin",
+          "artifact_relative_path": "variant-c-packed-pbkdf2/measure-warm3/proofs/full-2048-cold.bin",
+          "independent_expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+          "verification_accepted": true
+        },
+        {
+          "run_id": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "run": "run-4",
+          "variant": "variant-c-packed-pbkdf2",
+          "outer_trial": "warm3",
+          "phase": "verify",
+          "api_seconds": 1.254447,
+          "proof_bytes": 26083067,
+          "maximum_rss_bytes": 267223040,
+          "peak_memory_footprint_bytes": 230179320,
+          "observed_group_rss_bytes": 242647040,
+          "observed_group_physical_footprint_bytes": 202932992,
+          "stage_decode_seconds": 0.035759,
+          "stage_verifier_public_setup_seconds": 0.792813,
+          "stage_verify_batch_seconds": 0.424542,
+          "binary_sha256": "ff0cd35e7049ae48a32099d1a50cb28552e07c735e67b5629e6d4295bf67ae44",
+          "source_id": "68fd23e9ad6df62405d76328e27176c25d192823c24e7534c5346f26d2027c4b",
+          "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+          "run_receipt_sha256": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "frozen_receipt_sha256": "c3780aad18d0e768d51224f83b9bfc75a439194585c3d54371de663587881ec2",
+          "measurement_receipt_sha256": "fd44efcd04da279a87428de983a261983f0477d1478d55b228a2c10c0d9f7096",
+          "artifact_id": "aa251cdc66f3f7c859927d9fa7cf564d8e6aa1b3a8b095bc127086ae1636c065",
+          "artifact_sha256": "a070921604328630929617622531649e1206acfe4db330ec6897638d4cbb42b3",
+          "artifact_path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-4/variant-c-packed-pbkdf2/measure-warm3/proofs/full-2048-cold.bin",
+          "artifact_relative_path": "variant-c-packed-pbkdf2/measure-warm3/proofs/full-2048-cold.bin",
+          "independent_expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+          "verification_accepted": true
+        },
+        {
+          "run_id": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "run": "run-4",
+          "variant": "variant-d-sha-inline",
+          "outer_trial": "cold",
+          "phase": "prove",
+          "api_seconds": 25.810457916,
+          "proof_bytes": 24837307,
+          "maximum_rss_bytes": 8556150784,
+          "peak_memory_footprint_bytes": 8521128320,
+          "observed_group_rss_bytes": 8531705856,
+          "observed_group_physical_footprint_bytes": 8496421416,
+          "stage_witness_seconds": 0.444745,
+          "stage_public_setup_seconds": 0.915388,
+          "stage_prove_batch_seconds": 24.422279,
+          "stage_serialization_seconds": 0.025807,
+          "binary_sha256": "470fc209715a5fefb0fd16569f726dfc042f4ec77bc4edd109c64466a98a803f",
+          "source_id": "efd403d7e67fbd55bd05f19863fc714e42da95af72684d9c460fe70957f45fcf",
+          "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+          "run_receipt_sha256": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "frozen_receipt_sha256": "c974188a15bce528a7c628856e1b64492764fca24b310355689bdb06a94e553e",
+          "measurement_receipt_sha256": "e8b675ffdd180cae93de402bc1e36c2980eea3b224f80aadcdcd9fc0a05f998d",
+          "artifact_id": "1ab9090b430890f591f235ffcb69e2e1f72711bc745c64ff22e2f9934d3a0577",
+          "artifact_sha256": "19ac83bbefbb0df29ac291795c55f1cb795f8e54ef6bc4936cab3d66ef59dc45",
+          "artifact_path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-4/variant-d-sha-inline/measure-cold/proofs/full-2048-cold.bin",
+          "artifact_relative_path": "variant-d-sha-inline/measure-cold/proofs/full-2048-cold.bin",
+          "independent_expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+          "verification_accepted": true
+        },
+        {
+          "run_id": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "run": "run-4",
+          "variant": "variant-d-sha-inline",
+          "outer_trial": "cold",
+          "phase": "verify",
+          "api_seconds": 1.429590458,
+          "proof_bytes": 24837307,
+          "maximum_rss_bytes": 249004032,
+          "peak_memory_footprint_bytes": 228065832,
+          "observed_group_rss_bytes": 237174784,
+          "observed_group_physical_footprint_bytes": 210731752,
+          "stage_decode_seconds": 0.032321,
+          "stage_verifier_public_setup_seconds": 0.887649,
+          "stage_verify_batch_seconds": 0.50829,
+          "binary_sha256": "470fc209715a5fefb0fd16569f726dfc042f4ec77bc4edd109c64466a98a803f",
+          "source_id": "efd403d7e67fbd55bd05f19863fc714e42da95af72684d9c460fe70957f45fcf",
+          "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+          "run_receipt_sha256": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "frozen_receipt_sha256": "c974188a15bce528a7c628856e1b64492764fca24b310355689bdb06a94e553e",
+          "measurement_receipt_sha256": "e8b675ffdd180cae93de402bc1e36c2980eea3b224f80aadcdcd9fc0a05f998d",
+          "artifact_id": "1ab9090b430890f591f235ffcb69e2e1f72711bc745c64ff22e2f9934d3a0577",
+          "artifact_sha256": "19ac83bbefbb0df29ac291795c55f1cb795f8e54ef6bc4936cab3d66ef59dc45",
+          "artifact_path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-4/variant-d-sha-inline/measure-cold/proofs/full-2048-cold.bin",
+          "artifact_relative_path": "variant-d-sha-inline/measure-cold/proofs/full-2048-cold.bin",
+          "independent_expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+          "verification_accepted": true
+        },
+        {
+          "run_id": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "run": "run-4",
+          "variant": "variant-d-sha-inline",
+          "outer_trial": "warm1",
+          "phase": "prove",
+          "api_seconds": 24.789532792,
+          "proof_bytes": 24841736,
+          "maximum_rss_bytes": 8556888064,
+          "peak_memory_footprint_bytes": 8522029440,
+          "observed_group_rss_bytes": 8471216128,
+          "observed_group_physical_footprint_bytes": 8438241784,
+          "stage_witness_seconds": 0.446442,
+          "stage_public_setup_seconds": 0.923604,
+          "stage_prove_batch_seconds": 23.390521,
+          "stage_serialization_seconds": 0.026782,
+          "binary_sha256": "470fc209715a5fefb0fd16569f726dfc042f4ec77bc4edd109c64466a98a803f",
+          "source_id": "efd403d7e67fbd55bd05f19863fc714e42da95af72684d9c460fe70957f45fcf",
+          "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+          "run_receipt_sha256": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "frozen_receipt_sha256": "c974188a15bce528a7c628856e1b64492764fca24b310355689bdb06a94e553e",
+          "measurement_receipt_sha256": "4d0d4c2422ce77e50a1ce5ab6b8936f279d79ef60de09c82255f9a92c186baf6",
+          "artifact_id": "afbd1dc66fea470c7a0378ffb10f48a9af03a663379b5721cd594726f88dbf28",
+          "artifact_sha256": "7e436698435688575b85b3a5b932c8199d9428c4e7ba00f9a87dfe40876f87d9",
+          "artifact_path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-4/variant-d-sha-inline/measure-warm1/proofs/full-2048-cold.bin",
+          "artifact_relative_path": "variant-d-sha-inline/measure-warm1/proofs/full-2048-cold.bin",
+          "independent_expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+          "verification_accepted": true
+        },
+        {
+          "run_id": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "run": "run-4",
+          "variant": "variant-d-sha-inline",
+          "outer_trial": "warm1",
+          "phase": "verify",
+          "api_seconds": 1.425941583,
+          "proof_bytes": 24841736,
+          "maximum_rss_bytes": 265699328,
+          "peak_memory_footprint_bytes": 228147752,
+          "observed_group_rss_bytes": 264650752,
+          "observed_group_physical_footprint_bytes": 225657600,
+          "stage_decode_seconds": 0.03606,
+          "stage_verifier_public_setup_seconds": 0.888489,
+          "stage_verify_batch_seconds": 0.499928,
+          "binary_sha256": "470fc209715a5fefb0fd16569f726dfc042f4ec77bc4edd109c64466a98a803f",
+          "source_id": "efd403d7e67fbd55bd05f19863fc714e42da95af72684d9c460fe70957f45fcf",
+          "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+          "run_receipt_sha256": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "frozen_receipt_sha256": "c974188a15bce528a7c628856e1b64492764fca24b310355689bdb06a94e553e",
+          "measurement_receipt_sha256": "4d0d4c2422ce77e50a1ce5ab6b8936f279d79ef60de09c82255f9a92c186baf6",
+          "artifact_id": "afbd1dc66fea470c7a0378ffb10f48a9af03a663379b5721cd594726f88dbf28",
+          "artifact_sha256": "7e436698435688575b85b3a5b932c8199d9428c4e7ba00f9a87dfe40876f87d9",
+          "artifact_path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-4/variant-d-sha-inline/measure-warm1/proofs/full-2048-cold.bin",
+          "artifact_relative_path": "variant-d-sha-inline/measure-warm1/proofs/full-2048-cold.bin",
+          "independent_expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+          "verification_accepted": true
+        },
+        {
+          "run_id": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "run": "run-4",
+          "variant": "variant-d-sha-inline",
+          "outer_trial": "warm2",
+          "phase": "prove",
+          "api_seconds": 27.75180525,
+          "proof_bytes": 24821197,
+          "maximum_rss_bytes": 8555741184,
+          "peak_memory_footprint_bytes": 8520718720,
+          "observed_group_rss_bytes": 8531492864,
+          "observed_group_physical_footprint_bytes": 8496208424,
+          "stage_witness_seconds": 0.444166,
+          "stage_public_setup_seconds": 0.912068,
+          "stage_prove_batch_seconds": 26.367413,
+          "stage_serialization_seconds": 0.025888,
+          "binary_sha256": "470fc209715a5fefb0fd16569f726dfc042f4ec77bc4edd109c64466a98a803f",
+          "source_id": "efd403d7e67fbd55bd05f19863fc714e42da95af72684d9c460fe70957f45fcf",
+          "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+          "run_receipt_sha256": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "frozen_receipt_sha256": "c974188a15bce528a7c628856e1b64492764fca24b310355689bdb06a94e553e",
+          "measurement_receipt_sha256": "f21f5afb795f12f15b58a6cdbae76f27d76d2e380a3da99040cc451b5f5b55d8",
+          "artifact_id": "e7ef9fbfed15e349ba951bf35461edeff7ce05dc2ffd347c1694ee22bc920e56",
+          "artifact_sha256": "de6b7c2ef8a981f87c76300096712226d4410bb4d30ea9713f96d6cd861e10d6",
+          "artifact_path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-4/variant-d-sha-inline/measure-warm2/proofs/full-2048-cold.bin",
+          "artifact_relative_path": "variant-d-sha-inline/measure-warm2/proofs/full-2048-cold.bin",
+          "independent_expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+          "verification_accepted": true
+        },
+        {
+          "run_id": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "run": "run-4",
+          "variant": "variant-d-sha-inline",
+          "outer_trial": "warm2",
+          "phase": "verify",
+          "api_seconds": 1.38792,
+          "proof_bytes": 24821197,
+          "maximum_rss_bytes": 264650752,
+          "peak_memory_footprint_bytes": 228000296,
+          "observed_group_rss_bytes": 263979008,
+          "observed_group_physical_footprint_bytes": 226345728,
+          "stage_decode_seconds": 0.03332,
+          "stage_verifier_public_setup_seconds": 0.88668,
+          "stage_verify_batch_seconds": 0.466543,
+          "binary_sha256": "470fc209715a5fefb0fd16569f726dfc042f4ec77bc4edd109c64466a98a803f",
+          "source_id": "efd403d7e67fbd55bd05f19863fc714e42da95af72684d9c460fe70957f45fcf",
+          "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+          "run_receipt_sha256": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "frozen_receipt_sha256": "c974188a15bce528a7c628856e1b64492764fca24b310355689bdb06a94e553e",
+          "measurement_receipt_sha256": "f21f5afb795f12f15b58a6cdbae76f27d76d2e380a3da99040cc451b5f5b55d8",
+          "artifact_id": "e7ef9fbfed15e349ba951bf35461edeff7ce05dc2ffd347c1694ee22bc920e56",
+          "artifact_sha256": "de6b7c2ef8a981f87c76300096712226d4410bb4d30ea9713f96d6cd861e10d6",
+          "artifact_path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-4/variant-d-sha-inline/measure-warm2/proofs/full-2048-cold.bin",
+          "artifact_relative_path": "variant-d-sha-inline/measure-warm2/proofs/full-2048-cold.bin",
+          "independent_expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+          "verification_accepted": true
+        },
+        {
+          "run_id": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "run": "run-4",
+          "variant": "variant-d-sha-inline",
+          "outer_trial": "warm3",
+          "phase": "prove",
+          "api_seconds": 25.427965166,
+          "proof_bytes": 24832410,
+          "maximum_rss_bytes": 8560951296,
+          "peak_memory_footprint_bytes": 8526076288,
+          "observed_group_rss_bytes": 8532099072,
+          "observed_group_physical_footprint_bytes": 8496962088,
+          "stage_witness_seconds": 0.445998,
+          "stage_public_setup_seconds": 0.897715,
+          "stage_prove_batch_seconds": 24.055594,
+          "stage_serialization_seconds": 0.026462,
+          "binary_sha256": "470fc209715a5fefb0fd16569f726dfc042f4ec77bc4edd109c64466a98a803f",
+          "source_id": "efd403d7e67fbd55bd05f19863fc714e42da95af72684d9c460fe70957f45fcf",
+          "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+          "run_receipt_sha256": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "frozen_receipt_sha256": "c974188a15bce528a7c628856e1b64492764fca24b310355689bdb06a94e553e",
+          "measurement_receipt_sha256": "ea5e7db9ff933e7313ac6d4ab5225165f7dca14f94e919c081464da05d9a5eb2",
+          "artifact_id": "31a90b8d6fc1ffac92cc5e5149a9d6a59fd021f838639ca4398f4d378ba26015",
+          "artifact_sha256": "66e3cb3159e6b1eb0c34f48de194238b732a8c7cfafc56834e836c2ed35e3c68",
+          "artifact_path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-4/variant-d-sha-inline/measure-warm3/proofs/full-2048-cold.bin",
+          "artifact_relative_path": "variant-d-sha-inline/measure-warm3/proofs/full-2048-cold.bin",
+          "independent_expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+          "verification_accepted": true
+        },
+        {
+          "run_id": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "run": "run-4",
+          "variant": "variant-d-sha-inline",
+          "outer_trial": "warm3",
+          "phase": "verify",
+          "api_seconds": 1.408021083,
+          "proof_bytes": 24832410,
+          "maximum_rss_bytes": 257638400,
+          "peak_memory_footprint_bytes": 228049448,
+          "observed_group_rss_bytes": 257015808,
+          "observed_group_physical_footprint_bytes": 218022656,
+          "stage_decode_seconds": 0.036432,
+          "stage_verifier_public_setup_seconds": 0.876828,
+          "stage_verify_batch_seconds": 0.493386,
+          "binary_sha256": "470fc209715a5fefb0fd16569f726dfc042f4ec77bc4edd109c64466a98a803f",
+          "source_id": "efd403d7e67fbd55bd05f19863fc714e42da95af72684d9c460fe70957f45fcf",
+          "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+          "run_receipt_sha256": "3fca51b9ec4ecb6c8f258f025b542cc55842ce81afe90b86f4f34f3ecc5ebc9f",
+          "frozen_receipt_sha256": "c974188a15bce528a7c628856e1b64492764fca24b310355689bdb06a94e553e",
+          "measurement_receipt_sha256": "ea5e7db9ff933e7313ac6d4ab5225165f7dca14f94e919c081464da05d9a5eb2",
+          "artifact_id": "31a90b8d6fc1ffac92cc5e5149a9d6a59fd021f838639ca4398f4d378ba26015",
+          "artifact_sha256": "66e3cb3159e6b1eb0c34f48de194238b732a8c7cfafc56834e836c2ed35e3c68",
+          "artifact_path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-4/variant-d-sha-inline/measure-warm3/proofs/full-2048-cold.bin",
+          "artifact_relative_path": "variant-d-sha-inline/measure-warm3/proofs/full-2048-cold.bin",
+          "independent_expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+          "verification_accepted": true
+        }
+      ]
+    },
+    {
+      "run_id": "07d05f79cc2ca5c45d9038198c4c85ee6999aab9ca5ae210fbf8e517a93de993",
+      "run": "run-combined-1",
+      "run_root": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-combined-1",
+      "receipt_sha256": "07d05f79cc2ca5c45d9038198c4c85ee6999aab9ca5ae210fbf8e517a93de993",
+      "global_measurement_order": [
+        {
+          "sequence": 1,
+          "round": 1,
+          "trial": "cold",
+          "directory": "baseline"
+        },
+        {
+          "sequence": 2,
+          "round": 1,
+          "trial": "cold",
+          "directory": "variant-e-combined"
+        },
+        {
+          "sequence": 3,
+          "round": 2,
+          "trial": "warm1",
+          "directory": "variant-e-combined"
+        },
+        {
+          "sequence": 4,
+          "round": 2,
+          "trial": "warm1",
+          "directory": "baseline"
+        },
+        {
+          "sequence": 5,
+          "round": 3,
+          "trial": "warm2",
+          "directory": "baseline"
+        },
+        {
+          "sequence": 6,
+          "round": 3,
+          "trial": "warm2",
+          "directory": "variant-e-combined"
+        },
+        {
+          "sequence": 7,
+          "round": 4,
+          "trial": "warm3",
+          "directory": "variant-e-combined"
+        },
+        {
+          "sequence": 8,
+          "round": 4,
+          "trial": "warm3",
+          "directory": "baseline"
+        }
+      ],
+      "provenance_note": "Source and configuration IDs summarize recorded inputs and declared settings; they are not runtime configuration introspection.",
+      "snapshots": [
+        {
+          "variant": "baseline",
+          "binary_sha256": "bffa4eb87fefaa95aaddca1f2b8959f317e412e1cc603625b241974d603b7b0e",
+          "source_id": "454f74b0c3ad7bce5dea7e241adf7fd89dde876108e333118b8951749f2355a2",
+          "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+          "configuration": {
+            "release_profile": {
+              "lto": "thin",
+              "codegen-units": 1,
+              "strip": "symbols",
+              "panic": "abort",
+              "opt-level": 3
+            },
+            "configuration_declared": {
+              "log_blowup": 3,
+              "log_final_poly_len": 0,
+              "max_log_arity": 1,
+              "num_queries": 78,
+              "commit_pow_bits": 0,
+              "query_pow_bits": 24,
+              "num_random_codewords": 4,
+              "hash": "keccak",
+              "hiding": true,
+              "parallel": false
+            },
+            "build_flags": "release opt-level=3 lto=thin codegen-units=1; no RUSTFLAGS; -j1",
+            "toolchain": "Rust 1.95.0",
+            "environment": {
+              "RUSTFLAGS": null,
+              "CARGO_ENCODED_RUSTFLAGS": null,
+              "RUSTUP_TOOLCHAIN": "1.95.0",
+              "CARGO_BUILD_TARGET": null,
+              "RAYON_NUM_THREADS": null
+            }
+          },
+          "warm": {
+            "prove": {
+              "api_seconds": {
+                "median": 26.107603125,
+                "min": 24.982714042,
+                "max": 26.569256416
+              },
+              "proof_bytes": {
+                "median": 26413616,
+                "min": 26410025,
+                "max": 26417285
+              },
+              "maximum_rss_bytes": {
+                "median": 9037856768,
+                "min": 9028665344,
+                "max": 9106489344
+              },
+              "peak_memory_footprint_bytes": {
+                "median": 9084689152,
+                "min": 9083132672,
+                "max": 9088064256
+              },
+              "observed_group_rss_bytes": {
+                "median": 9003171840,
+                "min": 9002811392,
+                "max": 9077932032
+              },
+              "observed_group_physical_footprint_bytes": {
+                "median": 9059802048,
+                "min": 9042254760,
+                "max": 9085033408
+              },
+              "stage_witness_seconds": {
+                "median": 0.471749,
+                "min": 0.466069,
+                "max": 0.474002
+              },
+              "stage_public_setup_seconds": {
+                "median": 0.829779,
+                "min": 0.825782,
+                "max": 0.830112
+              },
+              "stage_prove_batch_seconds": {
+                "median": 24.777219,
+                "min": 23.64829,
+                "max": 25.230236
+              },
+              "stage_serialization_seconds": {
+                "median": 0.030573,
+                "min": 0.027694,
+                "max": 0.031796
+              }
+            },
+            "verify": {
+              "api_seconds": {
+                "median": 1.290789083,
+                "min": 1.272954583,
+                "max": 1.297349625
+              },
+              "proof_bytes": {
+                "median": 26413616,
+                "min": 26410025,
+                "max": 26417285
+              },
+              "maximum_rss_bytes": {
+                "median": 254345216,
+                "min": 252149760,
+                "max": 268894208
+              },
+              "peak_memory_footprint_bytes": {
+                "median": 231375400,
+                "min": 231375400,
+                "max": 231375400
+              },
+              "observed_group_rss_bytes": {
+                "median": 240074752,
+                "min": 240009216,
+                "max": 243990528
+              },
+              "observed_group_physical_footprint_bytes": {
+                "median": 201310952,
+                "min": 201261800,
+                "max": 204276456
+              },
+              "stage_decode_seconds": {
+                "median": 0.034937,
+                "min": 0.033835,
+                "max": 0.036358
+              },
+              "stage_verifier_public_setup_seconds": {
+                "median": 0.814978,
+                "min": 0.809723,
+                "max": 0.817148
+              },
+              "stage_verify_batch_seconds": {
+                "median": 0.439427,
+                "min": 0.425633,
+                "max": 0.444955
+              }
+            }
+          },
+          "cold": [
+            {
+              "run_id": "07d05f79cc2ca5c45d9038198c4c85ee6999aab9ca5ae210fbf8e517a93de993",
+              "run": "run-combined-1",
+              "variant": "baseline",
+              "outer_trial": "cold",
+              "phase": "prove",
+              "api_seconds": 26.5784685,
+              "proof_bytes": 26406944,
+              "maximum_rss_bytes": 8672149504,
+              "peak_memory_footprint_bytes": 9118243584,
+              "observed_group_rss_bytes": 8610283520,
+              "observed_group_physical_footprint_bytes": 9078152104,
+              "stage_witness_seconds": 0.458947,
+              "stage_public_setup_seconds": 0.827701,
+              "stage_prove_batch_seconds": 25.255628,
+              "stage_serialization_seconds": 0.03206,
+              "binary_sha256": "bffa4eb87fefaa95aaddca1f2b8959f317e412e1cc603625b241974d603b7b0e",
+              "source_id": "454f74b0c3ad7bce5dea7e241adf7fd89dde876108e333118b8951749f2355a2",
+              "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+              "run_receipt_sha256": "07d05f79cc2ca5c45d9038198c4c85ee6999aab9ca5ae210fbf8e517a93de993",
+              "frozen_receipt_sha256": "810d7f072c61e6e20fac30560f5f1f0c2ed7ef9258e96eafa9c273364dac3b15",
+              "measurement_receipt_sha256": "9a37b8f15de8b2eac72b390844221423830e1a2eedaf83c651e2176811913f9d",
+              "artifact_id": "44be6f4ccef4c425f81416deda05a07a2d28ae8c16ffdf5e50155b4969bdf8ba",
+              "artifact_sha256": "2ebd6a3b7346d83ecebdd2b1a802a9847747443e49e4525de3dab2b995bfb5c8",
+              "artifact_path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-combined-1/baseline/measure-cold/proofs/full-2048-cold.bin",
+              "artifact_relative_path": "baseline/measure-cold/proofs/full-2048-cold.bin",
+              "independent_expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+              "verification_accepted": true
+            },
+            {
+              "run_id": "07d05f79cc2ca5c45d9038198c4c85ee6999aab9ca5ae210fbf8e517a93de993",
+              "run": "run-combined-1",
+              "variant": "baseline",
+              "outer_trial": "cold",
+              "phase": "verify",
+              "api_seconds": 1.310024542,
+              "proof_bytes": 26406944,
+              "maximum_rss_bytes": 264978432,
+              "peak_memory_footprint_bytes": 231277096,
+              "observed_group_rss_bytes": 240943104,
+              "observed_group_physical_footprint_bytes": 202212072,
+              "stage_decode_seconds": 0.03764,
+              "stage_verifier_public_setup_seconds": 0.819467,
+              "stage_verify_batch_seconds": 0.45146,
+              "binary_sha256": "bffa4eb87fefaa95aaddca1f2b8959f317e412e1cc603625b241974d603b7b0e",
+              "source_id": "454f74b0c3ad7bce5dea7e241adf7fd89dde876108e333118b8951749f2355a2",
+              "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+              "run_receipt_sha256": "07d05f79cc2ca5c45d9038198c4c85ee6999aab9ca5ae210fbf8e517a93de993",
+              "frozen_receipt_sha256": "810d7f072c61e6e20fac30560f5f1f0c2ed7ef9258e96eafa9c273364dac3b15",
+              "measurement_receipt_sha256": "9a37b8f15de8b2eac72b390844221423830e1a2eedaf83c651e2176811913f9d",
+              "artifact_id": "44be6f4ccef4c425f81416deda05a07a2d28ae8c16ffdf5e50155b4969bdf8ba",
+              "artifact_sha256": "2ebd6a3b7346d83ecebdd2b1a802a9847747443e49e4525de3dab2b995bfb5c8",
+              "artifact_path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-combined-1/baseline/measure-cold/proofs/full-2048-cold.bin",
+              "artifact_relative_path": "baseline/measure-cold/proofs/full-2048-cold.bin",
+              "independent_expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+              "verification_accepted": true
+            }
+          ]
+        },
+        {
+          "variant": "variant-e-combined",
+          "binary_sha256": "b841b4d2dcabf334b71b826c6262668a95883d4a899c44d77af6236675edc8a0",
+          "source_id": "d55d5f9553e7d7258ef3c174cb91773931e01b9988018a2369d499757087bb1a",
+          "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+          "configuration": {
+            "release_profile": {
+              "lto": "thin",
+              "codegen-units": 1,
+              "strip": "symbols",
+              "panic": "abort",
+              "opt-level": 3
+            },
+            "configuration_declared": {
+              "log_blowup": 3,
+              "log_final_poly_len": 0,
+              "max_log_arity": 1,
+              "num_queries": 78,
+              "commit_pow_bits": 0,
+              "query_pow_bits": 24,
+              "num_random_codewords": 4,
+              "hash": "keccak",
+              "hiding": true,
+              "parallel": false
+            },
+            "build_flags": "release opt-level=3 lto=thin codegen-units=1; no RUSTFLAGS; -j1",
+            "toolchain": "Rust 1.95.0",
+            "environment": {
+              "RUSTFLAGS": null,
+              "CARGO_ENCODED_RUSTFLAGS": null,
+              "RUSTUP_TOOLCHAIN": "1.95.0",
+              "CARGO_BUILD_TARGET": null,
+              "RAYON_NUM_THREADS": null
+            }
+          },
+          "warm": {
+            "prove": {
+              "api_seconds": {
+                "median": 21.3270425,
+                "min": 20.926807167,
+                "max": 22.725443542
+              },
+              "proof_bytes": {
+                "median": 17332810,
+                "min": 17328585,
+                "max": 17334859
+              },
+              "maximum_rss_bytes": {
+                "median": 8200929280,
+                "min": 8200781824,
+                "max": 8203026432
+              },
+              "peak_memory_footprint_bytes": {
+                "median": 8166234256,
+                "min": 8165496976,
+                "max": 8167856272
+              },
+              "observed_group_rss_bytes": {
+                "median": 8181628928,
+                "min": 8179466240,
+                "max": 8183644160
+              },
+              "observed_group_physical_footprint_bytes": {
+                "median": 8146180408,
+                "min": 8143919440,
+                "max": 8148670776
+              },
+              "stage_witness_seconds": {
+                "median": 0.426798,
+                "min": 0.420719,
+                "max": 0.428569
+              },
+              "stage_public_setup_seconds": {
+                "median": 0.692399,
+                "min": 0.687276,
+                "max": 0.693856
+              },
+              "stage_prove_batch_seconds": {
+                "median": 20.19868,
+                "min": 19.787197,
+                "max": 21.582406
+              },
+              "stage_serialization_seconds": {
+                "median": 0.018617,
+                "min": 0.018602,
+                "max": 0.018828
+              }
+            },
+            "verify": {
+              "api_seconds": {
+                "median": 1.037756792,
+                "min": 1.030313792,
+                "max": 1.038327792
+              },
+              "proof_bytes": {
+                "median": 17332810,
+                "min": 17328585,
+                "max": 17334859
+              },
+              "maximum_rss_bytes": {
+                "median": 217923584,
+                "min": 217841664,
+                "max": 218611712
+              },
+              "peak_memory_footprint_bytes": {
+                "median": 204718584,
+                "min": 204177912,
+                "max": 204751376
+              },
+              "observed_group_rss_bytes": {
+                "median": 213549056,
+                "min": 213385216,
+                "max": 213598208
+              },
+              "observed_group_physical_footprint_bytes": {
+                "median": 174719672,
+                "min": 174686928,
+                "max": 175030968
+              },
+              "stage_decode_seconds": {
+                "median": 0.020733,
+                "min": 0.020577,
+                "max": 0.026505
+              },
+              "stage_verifier_public_setup_seconds": {
+                "median": 0.694779,
+                "min": 0.693153,
+                "max": 0.696444
+              },
+              "stage_verify_batch_seconds": {
+                "median": 0.320292,
+                "min": 0.309624,
+                "max": 0.321208
+              }
+            }
+          },
+          "cold": [
+            {
+              "run_id": "07d05f79cc2ca5c45d9038198c4c85ee6999aab9ca5ae210fbf8e517a93de993",
+              "run": "run-combined-1",
+              "variant": "variant-e-combined",
+              "outer_trial": "cold",
+              "phase": "prove",
+              "api_seconds": 19.786069875,
+              "proof_bytes": 17332029,
+              "maximum_rss_bytes": 8201273344,
+              "peak_memory_footprint_bytes": 8165169272,
+              "observed_group_rss_bytes": 8170979328,
+              "observed_group_physical_footprint_bytes": 8139118904,
+              "stage_witness_seconds": 0.413009,
+              "stage_public_setup_seconds": 0.685717,
+              "stage_prove_batch_seconds": 18.666529,
+              "stage_serialization_seconds": 0.018999,
+              "binary_sha256": "b841b4d2dcabf334b71b826c6262668a95883d4a899c44d77af6236675edc8a0",
+              "source_id": "d55d5f9553e7d7258ef3c174cb91773931e01b9988018a2369d499757087bb1a",
+              "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+              "run_receipt_sha256": "07d05f79cc2ca5c45d9038198c4c85ee6999aab9ca5ae210fbf8e517a93de993",
+              "frozen_receipt_sha256": "d73422faa3c2b1b1f4aec497a53d0698adeddfb922b6137c86c2f5eef46322d1",
+              "measurement_receipt_sha256": "c836cd4a6dd7b382bfb3da887ab56837da2af4a2bf32a8e8b49e07da654cfafd",
+              "artifact_id": "a6b7efc3df7c2c7e3cce5b5d3af039e6e1f1481893e5b76d17c5beb8e6a930b3",
+              "artifact_sha256": "d9f97544f29543ba7127c757cb36d7c8298b05bd73bd76c78a322e1f6dbf4f28",
+              "artifact_path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-combined-1/variant-e-combined/measure-cold/proofs/full-2048-cold.bin",
+              "artifact_relative_path": "variant-e-combined/measure-cold/proofs/full-2048-cold.bin",
+              "independent_expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+              "verification_accepted": true
+            },
+            {
+              "run_id": "07d05f79cc2ca5c45d9038198c4c85ee6999aab9ca5ae210fbf8e517a93de993",
+              "run": "run-combined-1",
+              "variant": "variant-e-combined",
+              "outer_trial": "cold",
+              "phase": "verify",
+              "api_seconds": 1.049343917,
+              "proof_bytes": 17332029,
+              "maximum_rss_bytes": 218021888,
+              "peak_memory_footprint_bytes": 204702200,
+              "observed_group_rss_bytes": 213647360,
+              "observed_group_physical_footprint_bytes": 187450040,
+              "stage_decode_seconds": 0.028082,
+              "stage_verifier_public_setup_seconds": 0.699874,
+              "stage_verify_batch_seconds": 0.320366,
+              "binary_sha256": "b841b4d2dcabf334b71b826c6262668a95883d4a899c44d77af6236675edc8a0",
+              "source_id": "d55d5f9553e7d7258ef3c174cb91773931e01b9988018a2369d499757087bb1a",
+              "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+              "run_receipt_sha256": "07d05f79cc2ca5c45d9038198c4c85ee6999aab9ca5ae210fbf8e517a93de993",
+              "frozen_receipt_sha256": "d73422faa3c2b1b1f4aec497a53d0698adeddfb922b6137c86c2f5eef46322d1",
+              "measurement_receipt_sha256": "c836cd4a6dd7b382bfb3da887ab56837da2af4a2bf32a8e8b49e07da654cfafd",
+              "artifact_id": "a6b7efc3df7c2c7e3cce5b5d3af039e6e1f1481893e5b76d17c5beb8e6a930b3",
+              "artifact_sha256": "d9f97544f29543ba7127c757cb36d7c8298b05bd73bd76c78a322e1f6dbf4f28",
+              "artifact_path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-combined-1/variant-e-combined/measure-cold/proofs/full-2048-cold.bin",
+              "artifact_relative_path": "variant-e-combined/measure-cold/proofs/full-2048-cold.bin",
+              "independent_expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+              "verification_accepted": true
+            }
+          ]
+        }
+      ],
+      "artifacts": {
+        "44be6f4ccef4c425f81416deda05a07a2d28ae8c16ffdf5e50155b4969bdf8ba": {
+          "sha256": "2ebd6a3b7346d83ecebdd2b1a802a9847747443e49e4525de3dab2b995bfb5c8",
+          "bytes": 26406944,
+          "path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-combined-1/baseline/measure-cold/proofs/full-2048-cold.bin",
+          "relative_path": "baseline/measure-cold/proofs/full-2048-cold.bin"
+        },
+        "abe873b7ba94338ef9a82270453c3f4caa86b5c295d2c8bb4f5f3e9d4a226ca7": {
+          "sha256": "07d8bca08d9f63f350a9185ecdc99ba97b96bd8fd9069cb67521c11993cd80a3",
+          "bytes": 26417285,
+          "path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-combined-1/baseline/measure-warm1/proofs/full-2048-cold.bin",
+          "relative_path": "baseline/measure-warm1/proofs/full-2048-cold.bin"
+        },
+        "92d3e20c08d9f31991b9cea810491f77933a87d0c2f0e1bd07489d2ea9047ab8": {
+          "sha256": "9970ee6e1148ff38401680f8f16d4d9328f2242f3fb319d6fa691c114c2517bc",
+          "bytes": 26413616,
+          "path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-combined-1/baseline/measure-warm2/proofs/full-2048-cold.bin",
+          "relative_path": "baseline/measure-warm2/proofs/full-2048-cold.bin"
+        },
+        "6a7b72e56ba4108c532d845cdf785b5e56b31f36415c2708bdec6728440b7be1": {
+          "sha256": "56b5dde4771b9b1c20eef6cb1a23ed487bc7949ee50b479e1b557f9a8c645888",
+          "bytes": 26410025,
+          "path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-combined-1/baseline/measure-warm3/proofs/full-2048-cold.bin",
+          "relative_path": "baseline/measure-warm3/proofs/full-2048-cold.bin"
+        },
+        "a6b7efc3df7c2c7e3cce5b5d3af039e6e1f1481893e5b76d17c5beb8e6a930b3": {
+          "sha256": "d9f97544f29543ba7127c757cb36d7c8298b05bd73bd76c78a322e1f6dbf4f28",
+          "bytes": 17332029,
+          "path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-combined-1/variant-e-combined/measure-cold/proofs/full-2048-cold.bin",
+          "relative_path": "variant-e-combined/measure-cold/proofs/full-2048-cold.bin"
+        },
+        "b9b17804c244dab015b7d79aaf74ce1c7448af037c011e09049fae6c97276540": {
+          "sha256": "458fff8b5a09da44255467ffd28ce6bb27bc793d2cc48c8e38cdc630b48a68f3",
+          "bytes": 17328585,
+          "path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-combined-1/variant-e-combined/measure-warm1/proofs/full-2048-cold.bin",
+          "relative_path": "variant-e-combined/measure-warm1/proofs/full-2048-cold.bin"
+        },
+        "b79c157dd8ce60c75c9edd7ebea64acded405045b61c405c854c2fa88d1c707a": {
+          "sha256": "1e6aa6329bd61ae7c8415925fe403b491034d3549e48f3a0e198c112d3b9399d",
+          "bytes": 17334859,
+          "path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-combined-1/variant-e-combined/measure-warm2/proofs/full-2048-cold.bin",
+          "relative_path": "variant-e-combined/measure-warm2/proofs/full-2048-cold.bin"
+        },
+        "c3842da89e78de318d346af880b3c7f745365f96226aaee60400a202e71c34ee": {
+          "sha256": "704bc3d048bde6e6f4ce81800c3ac360bc776e408a3f2cd5769bf46590603e18",
+          "bytes": 17332810,
+          "path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-combined-1/variant-e-combined/measure-warm3/proofs/full-2048-cold.bin",
+          "relative_path": "variant-e-combined/measure-warm3/proofs/full-2048-cold.bin"
+        }
+      },
+      "trials": [
+        {
+          "run_id": "07d05f79cc2ca5c45d9038198c4c85ee6999aab9ca5ae210fbf8e517a93de993",
+          "run": "run-combined-1",
+          "variant": "baseline",
+          "outer_trial": "cold",
+          "phase": "prove",
+          "api_seconds": 26.5784685,
+          "proof_bytes": 26406944,
+          "maximum_rss_bytes": 8672149504,
+          "peak_memory_footprint_bytes": 9118243584,
+          "observed_group_rss_bytes": 8610283520,
+          "observed_group_physical_footprint_bytes": 9078152104,
+          "stage_witness_seconds": 0.458947,
+          "stage_public_setup_seconds": 0.827701,
+          "stage_prove_batch_seconds": 25.255628,
+          "stage_serialization_seconds": 0.03206,
+          "binary_sha256": "bffa4eb87fefaa95aaddca1f2b8959f317e412e1cc603625b241974d603b7b0e",
+          "source_id": "454f74b0c3ad7bce5dea7e241adf7fd89dde876108e333118b8951749f2355a2",
+          "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+          "run_receipt_sha256": "07d05f79cc2ca5c45d9038198c4c85ee6999aab9ca5ae210fbf8e517a93de993",
+          "frozen_receipt_sha256": "810d7f072c61e6e20fac30560f5f1f0c2ed7ef9258e96eafa9c273364dac3b15",
+          "measurement_receipt_sha256": "9a37b8f15de8b2eac72b390844221423830e1a2eedaf83c651e2176811913f9d",
+          "artifact_id": "44be6f4ccef4c425f81416deda05a07a2d28ae8c16ffdf5e50155b4969bdf8ba",
+          "artifact_sha256": "2ebd6a3b7346d83ecebdd2b1a802a9847747443e49e4525de3dab2b995bfb5c8",
+          "artifact_path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-combined-1/baseline/measure-cold/proofs/full-2048-cold.bin",
+          "artifact_relative_path": "baseline/measure-cold/proofs/full-2048-cold.bin",
+          "independent_expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+          "verification_accepted": true
+        },
+        {
+          "run_id": "07d05f79cc2ca5c45d9038198c4c85ee6999aab9ca5ae210fbf8e517a93de993",
+          "run": "run-combined-1",
+          "variant": "baseline",
+          "outer_trial": "cold",
+          "phase": "verify",
+          "api_seconds": 1.310024542,
+          "proof_bytes": 26406944,
+          "maximum_rss_bytes": 264978432,
+          "peak_memory_footprint_bytes": 231277096,
+          "observed_group_rss_bytes": 240943104,
+          "observed_group_physical_footprint_bytes": 202212072,
+          "stage_decode_seconds": 0.03764,
+          "stage_verifier_public_setup_seconds": 0.819467,
+          "stage_verify_batch_seconds": 0.45146,
+          "binary_sha256": "bffa4eb87fefaa95aaddca1f2b8959f317e412e1cc603625b241974d603b7b0e",
+          "source_id": "454f74b0c3ad7bce5dea7e241adf7fd89dde876108e333118b8951749f2355a2",
+          "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+          "run_receipt_sha256": "07d05f79cc2ca5c45d9038198c4c85ee6999aab9ca5ae210fbf8e517a93de993",
+          "frozen_receipt_sha256": "810d7f072c61e6e20fac30560f5f1f0c2ed7ef9258e96eafa9c273364dac3b15",
+          "measurement_receipt_sha256": "9a37b8f15de8b2eac72b390844221423830e1a2eedaf83c651e2176811913f9d",
+          "artifact_id": "44be6f4ccef4c425f81416deda05a07a2d28ae8c16ffdf5e50155b4969bdf8ba",
+          "artifact_sha256": "2ebd6a3b7346d83ecebdd2b1a802a9847747443e49e4525de3dab2b995bfb5c8",
+          "artifact_path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-combined-1/baseline/measure-cold/proofs/full-2048-cold.bin",
+          "artifact_relative_path": "baseline/measure-cold/proofs/full-2048-cold.bin",
+          "independent_expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+          "verification_accepted": true
+        },
+        {
+          "run_id": "07d05f79cc2ca5c45d9038198c4c85ee6999aab9ca5ae210fbf8e517a93de993",
+          "run": "run-combined-1",
+          "variant": "baseline",
+          "outer_trial": "warm1",
+          "phase": "prove",
+          "api_seconds": 26.569256416,
+          "proof_bytes": 26417285,
+          "maximum_rss_bytes": 9037856768,
+          "peak_memory_footprint_bytes": 9088064256,
+          "observed_group_rss_bytes": 9003171840,
+          "observed_group_physical_footprint_bytes": 9085033408,
+          "stage_witness_seconds": 0.471749,
+          "stage_public_setup_seconds": 0.830112,
+          "stage_prove_batch_seconds": 25.230236,
+          "stage_serialization_seconds": 0.030573,
+          "binary_sha256": "bffa4eb87fefaa95aaddca1f2b8959f317e412e1cc603625b241974d603b7b0e",
+          "source_id": "454f74b0c3ad7bce5dea7e241adf7fd89dde876108e333118b8951749f2355a2",
+          "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+          "run_receipt_sha256": "07d05f79cc2ca5c45d9038198c4c85ee6999aab9ca5ae210fbf8e517a93de993",
+          "frozen_receipt_sha256": "810d7f072c61e6e20fac30560f5f1f0c2ed7ef9258e96eafa9c273364dac3b15",
+          "measurement_receipt_sha256": "2d84de1229a39f770fd0e45977aaba5d67acc73761c3557e42c684e70c4e5a12",
+          "artifact_id": "abe873b7ba94338ef9a82270453c3f4caa86b5c295d2c8bb4f5f3e9d4a226ca7",
+          "artifact_sha256": "07d8bca08d9f63f350a9185ecdc99ba97b96bd8fd9069cb67521c11993cd80a3",
+          "artifact_path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-combined-1/baseline/measure-warm1/proofs/full-2048-cold.bin",
+          "artifact_relative_path": "baseline/measure-warm1/proofs/full-2048-cold.bin",
+          "independent_expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+          "verification_accepted": true
+        },
+        {
+          "run_id": "07d05f79cc2ca5c45d9038198c4c85ee6999aab9ca5ae210fbf8e517a93de993",
+          "run": "run-combined-1",
+          "variant": "baseline",
+          "outer_trial": "warm1",
+          "phase": "verify",
+          "api_seconds": 1.272954583,
+          "proof_bytes": 26417285,
+          "maximum_rss_bytes": 268894208,
+          "peak_memory_footprint_bytes": 231375400,
+          "observed_group_rss_bytes": 243990528,
+          "observed_group_physical_footprint_bytes": 204276456,
+          "stage_decode_seconds": 0.036358,
+          "stage_verifier_public_setup_seconds": 0.809723,
+          "stage_verify_batch_seconds": 0.425633,
+          "binary_sha256": "bffa4eb87fefaa95aaddca1f2b8959f317e412e1cc603625b241974d603b7b0e",
+          "source_id": "454f74b0c3ad7bce5dea7e241adf7fd89dde876108e333118b8951749f2355a2",
+          "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+          "run_receipt_sha256": "07d05f79cc2ca5c45d9038198c4c85ee6999aab9ca5ae210fbf8e517a93de993",
+          "frozen_receipt_sha256": "810d7f072c61e6e20fac30560f5f1f0c2ed7ef9258e96eafa9c273364dac3b15",
+          "measurement_receipt_sha256": "2d84de1229a39f770fd0e45977aaba5d67acc73761c3557e42c684e70c4e5a12",
+          "artifact_id": "abe873b7ba94338ef9a82270453c3f4caa86b5c295d2c8bb4f5f3e9d4a226ca7",
+          "artifact_sha256": "07d8bca08d9f63f350a9185ecdc99ba97b96bd8fd9069cb67521c11993cd80a3",
+          "artifact_path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-combined-1/baseline/measure-warm1/proofs/full-2048-cold.bin",
+          "artifact_relative_path": "baseline/measure-warm1/proofs/full-2048-cold.bin",
+          "independent_expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+          "verification_accepted": true
+        },
+        {
+          "run_id": "07d05f79cc2ca5c45d9038198c4c85ee6999aab9ca5ae210fbf8e517a93de993",
+          "run": "run-combined-1",
+          "variant": "baseline",
+          "outer_trial": "warm2",
+          "phase": "prove",
+          "api_seconds": 26.107603125,
+          "proof_bytes": 26413616,
+          "maximum_rss_bytes": 9028665344,
+          "peak_memory_footprint_bytes": 9084689152,
+          "observed_group_rss_bytes": 9002811392,
+          "observed_group_physical_footprint_bytes": 9059802048,
+          "stage_witness_seconds": 0.466069,
+          "stage_public_setup_seconds": 0.825782,
+          "stage_prove_batch_seconds": 24.777219,
+          "stage_serialization_seconds": 0.031796,
+          "binary_sha256": "bffa4eb87fefaa95aaddca1f2b8959f317e412e1cc603625b241974d603b7b0e",
+          "source_id": "454f74b0c3ad7bce5dea7e241adf7fd89dde876108e333118b8951749f2355a2",
+          "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+          "run_receipt_sha256": "07d05f79cc2ca5c45d9038198c4c85ee6999aab9ca5ae210fbf8e517a93de993",
+          "frozen_receipt_sha256": "810d7f072c61e6e20fac30560f5f1f0c2ed7ef9258e96eafa9c273364dac3b15",
+          "measurement_receipt_sha256": "828117c7ba66d8e38ee48f264a991558d126cf1a61b71a81c5a6de174328e646",
+          "artifact_id": "92d3e20c08d9f31991b9cea810491f77933a87d0c2f0e1bd07489d2ea9047ab8",
+          "artifact_sha256": "9970ee6e1148ff38401680f8f16d4d9328f2242f3fb319d6fa691c114c2517bc",
+          "artifact_path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-combined-1/baseline/measure-warm2/proofs/full-2048-cold.bin",
+          "artifact_relative_path": "baseline/measure-warm2/proofs/full-2048-cold.bin",
+          "independent_expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+          "verification_accepted": true
+        },
+        {
+          "run_id": "07d05f79cc2ca5c45d9038198c4c85ee6999aab9ca5ae210fbf8e517a93de993",
+          "run": "run-combined-1",
+          "variant": "baseline",
+          "outer_trial": "warm2",
+          "phase": "verify",
+          "api_seconds": 1.290789083,
+          "proof_bytes": 26413616,
+          "maximum_rss_bytes": 254345216,
+          "peak_memory_footprint_bytes": 231375400,
+          "observed_group_rss_bytes": 240009216,
+          "observed_group_physical_footprint_bytes": 201261800,
+          "stage_decode_seconds": 0.034937,
+          "stage_verifier_public_setup_seconds": 0.814978,
+          "stage_verify_batch_seconds": 0.439427,
+          "binary_sha256": "bffa4eb87fefaa95aaddca1f2b8959f317e412e1cc603625b241974d603b7b0e",
+          "source_id": "454f74b0c3ad7bce5dea7e241adf7fd89dde876108e333118b8951749f2355a2",
+          "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+          "run_receipt_sha256": "07d05f79cc2ca5c45d9038198c4c85ee6999aab9ca5ae210fbf8e517a93de993",
+          "frozen_receipt_sha256": "810d7f072c61e6e20fac30560f5f1f0c2ed7ef9258e96eafa9c273364dac3b15",
+          "measurement_receipt_sha256": "828117c7ba66d8e38ee48f264a991558d126cf1a61b71a81c5a6de174328e646",
+          "artifact_id": "92d3e20c08d9f31991b9cea810491f77933a87d0c2f0e1bd07489d2ea9047ab8",
+          "artifact_sha256": "9970ee6e1148ff38401680f8f16d4d9328f2242f3fb319d6fa691c114c2517bc",
+          "artifact_path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-combined-1/baseline/measure-warm2/proofs/full-2048-cold.bin",
+          "artifact_relative_path": "baseline/measure-warm2/proofs/full-2048-cold.bin",
+          "independent_expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+          "verification_accepted": true
+        },
+        {
+          "run_id": "07d05f79cc2ca5c45d9038198c4c85ee6999aab9ca5ae210fbf8e517a93de993",
+          "run": "run-combined-1",
+          "variant": "baseline",
+          "outer_trial": "warm3",
+          "phase": "prove",
+          "api_seconds": 24.982714042,
+          "proof_bytes": 26410025,
+          "maximum_rss_bytes": 9106489344,
+          "peak_memory_footprint_bytes": 9083132672,
+          "observed_group_rss_bytes": 9077932032,
+          "observed_group_physical_footprint_bytes": 9042254760,
+          "stage_witness_seconds": 0.474002,
+          "stage_public_setup_seconds": 0.829779,
+          "stage_prove_batch_seconds": 23.64829,
+          "stage_serialization_seconds": 0.027694,
+          "binary_sha256": "bffa4eb87fefaa95aaddca1f2b8959f317e412e1cc603625b241974d603b7b0e",
+          "source_id": "454f74b0c3ad7bce5dea7e241adf7fd89dde876108e333118b8951749f2355a2",
+          "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+          "run_receipt_sha256": "07d05f79cc2ca5c45d9038198c4c85ee6999aab9ca5ae210fbf8e517a93de993",
+          "frozen_receipt_sha256": "810d7f072c61e6e20fac30560f5f1f0c2ed7ef9258e96eafa9c273364dac3b15",
+          "measurement_receipt_sha256": "675873ed5936a5e55e9ec7cdd7ed46704021fe129a3c0f92a21626d60c95c92b",
+          "artifact_id": "6a7b72e56ba4108c532d845cdf785b5e56b31f36415c2708bdec6728440b7be1",
+          "artifact_sha256": "56b5dde4771b9b1c20eef6cb1a23ed487bc7949ee50b479e1b557f9a8c645888",
+          "artifact_path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-combined-1/baseline/measure-warm3/proofs/full-2048-cold.bin",
+          "artifact_relative_path": "baseline/measure-warm3/proofs/full-2048-cold.bin",
+          "independent_expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+          "verification_accepted": true
+        },
+        {
+          "run_id": "07d05f79cc2ca5c45d9038198c4c85ee6999aab9ca5ae210fbf8e517a93de993",
+          "run": "run-combined-1",
+          "variant": "baseline",
+          "outer_trial": "warm3",
+          "phase": "verify",
+          "api_seconds": 1.297349625,
+          "proof_bytes": 26410025,
+          "maximum_rss_bytes": 252149760,
+          "peak_memory_footprint_bytes": 231375400,
+          "observed_group_rss_bytes": 240074752,
+          "observed_group_physical_footprint_bytes": 201310952,
+          "stage_decode_seconds": 0.033835,
+          "stage_verifier_public_setup_seconds": 0.817148,
+          "stage_verify_batch_seconds": 0.444955,
+          "binary_sha256": "bffa4eb87fefaa95aaddca1f2b8959f317e412e1cc603625b241974d603b7b0e",
+          "source_id": "454f74b0c3ad7bce5dea7e241adf7fd89dde876108e333118b8951749f2355a2",
+          "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+          "run_receipt_sha256": "07d05f79cc2ca5c45d9038198c4c85ee6999aab9ca5ae210fbf8e517a93de993",
+          "frozen_receipt_sha256": "810d7f072c61e6e20fac30560f5f1f0c2ed7ef9258e96eafa9c273364dac3b15",
+          "measurement_receipt_sha256": "675873ed5936a5e55e9ec7cdd7ed46704021fe129a3c0f92a21626d60c95c92b",
+          "artifact_id": "6a7b72e56ba4108c532d845cdf785b5e56b31f36415c2708bdec6728440b7be1",
+          "artifact_sha256": "56b5dde4771b9b1c20eef6cb1a23ed487bc7949ee50b479e1b557f9a8c645888",
+          "artifact_path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-combined-1/baseline/measure-warm3/proofs/full-2048-cold.bin",
+          "artifact_relative_path": "baseline/measure-warm3/proofs/full-2048-cold.bin",
+          "independent_expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+          "verification_accepted": true
+        },
+        {
+          "run_id": "07d05f79cc2ca5c45d9038198c4c85ee6999aab9ca5ae210fbf8e517a93de993",
+          "run": "run-combined-1",
+          "variant": "variant-e-combined",
+          "outer_trial": "cold",
+          "phase": "prove",
+          "api_seconds": 19.786069875,
+          "proof_bytes": 17332029,
+          "maximum_rss_bytes": 8201273344,
+          "peak_memory_footprint_bytes": 8165169272,
+          "observed_group_rss_bytes": 8170979328,
+          "observed_group_physical_footprint_bytes": 8139118904,
+          "stage_witness_seconds": 0.413009,
+          "stage_public_setup_seconds": 0.685717,
+          "stage_prove_batch_seconds": 18.666529,
+          "stage_serialization_seconds": 0.018999,
+          "binary_sha256": "b841b4d2dcabf334b71b826c6262668a95883d4a899c44d77af6236675edc8a0",
+          "source_id": "d55d5f9553e7d7258ef3c174cb91773931e01b9988018a2369d499757087bb1a",
+          "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+          "run_receipt_sha256": "07d05f79cc2ca5c45d9038198c4c85ee6999aab9ca5ae210fbf8e517a93de993",
+          "frozen_receipt_sha256": "d73422faa3c2b1b1f4aec497a53d0698adeddfb922b6137c86c2f5eef46322d1",
+          "measurement_receipt_sha256": "c836cd4a6dd7b382bfb3da887ab56837da2af4a2bf32a8e8b49e07da654cfafd",
+          "artifact_id": "a6b7efc3df7c2c7e3cce5b5d3af039e6e1f1481893e5b76d17c5beb8e6a930b3",
+          "artifact_sha256": "d9f97544f29543ba7127c757cb36d7c8298b05bd73bd76c78a322e1f6dbf4f28",
+          "artifact_path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-combined-1/variant-e-combined/measure-cold/proofs/full-2048-cold.bin",
+          "artifact_relative_path": "variant-e-combined/measure-cold/proofs/full-2048-cold.bin",
+          "independent_expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+          "verification_accepted": true
+        },
+        {
+          "run_id": "07d05f79cc2ca5c45d9038198c4c85ee6999aab9ca5ae210fbf8e517a93de993",
+          "run": "run-combined-1",
+          "variant": "variant-e-combined",
+          "outer_trial": "cold",
+          "phase": "verify",
+          "api_seconds": 1.049343917,
+          "proof_bytes": 17332029,
+          "maximum_rss_bytes": 218021888,
+          "peak_memory_footprint_bytes": 204702200,
+          "observed_group_rss_bytes": 213647360,
+          "observed_group_physical_footprint_bytes": 187450040,
+          "stage_decode_seconds": 0.028082,
+          "stage_verifier_public_setup_seconds": 0.699874,
+          "stage_verify_batch_seconds": 0.320366,
+          "binary_sha256": "b841b4d2dcabf334b71b826c6262668a95883d4a899c44d77af6236675edc8a0",
+          "source_id": "d55d5f9553e7d7258ef3c174cb91773931e01b9988018a2369d499757087bb1a",
+          "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+          "run_receipt_sha256": "07d05f79cc2ca5c45d9038198c4c85ee6999aab9ca5ae210fbf8e517a93de993",
+          "frozen_receipt_sha256": "d73422faa3c2b1b1f4aec497a53d0698adeddfb922b6137c86c2f5eef46322d1",
+          "measurement_receipt_sha256": "c836cd4a6dd7b382bfb3da887ab56837da2af4a2bf32a8e8b49e07da654cfafd",
+          "artifact_id": "a6b7efc3df7c2c7e3cce5b5d3af039e6e1f1481893e5b76d17c5beb8e6a930b3",
+          "artifact_sha256": "d9f97544f29543ba7127c757cb36d7c8298b05bd73bd76c78a322e1f6dbf4f28",
+          "artifact_path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-combined-1/variant-e-combined/measure-cold/proofs/full-2048-cold.bin",
+          "artifact_relative_path": "variant-e-combined/measure-cold/proofs/full-2048-cold.bin",
+          "independent_expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+          "verification_accepted": true
+        },
+        {
+          "run_id": "07d05f79cc2ca5c45d9038198c4c85ee6999aab9ca5ae210fbf8e517a93de993",
+          "run": "run-combined-1",
+          "variant": "variant-e-combined",
+          "outer_trial": "warm1",
+          "phase": "prove",
+          "api_seconds": 22.725443542,
+          "proof_bytes": 17328585,
+          "maximum_rss_bytes": 8200781824,
+          "peak_memory_footprint_bytes": 8165496976,
+          "observed_group_rss_bytes": 8179466240,
+          "observed_group_physical_footprint_bytes": 8143919440,
+          "stage_witness_seconds": 0.428569,
+          "stage_public_setup_seconds": 0.693856,
+          "stage_prove_batch_seconds": 21.582406,
+          "stage_serialization_seconds": 0.018828,
+          "binary_sha256": "b841b4d2dcabf334b71b826c6262668a95883d4a899c44d77af6236675edc8a0",
+          "source_id": "d55d5f9553e7d7258ef3c174cb91773931e01b9988018a2369d499757087bb1a",
+          "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+          "run_receipt_sha256": "07d05f79cc2ca5c45d9038198c4c85ee6999aab9ca5ae210fbf8e517a93de993",
+          "frozen_receipt_sha256": "d73422faa3c2b1b1f4aec497a53d0698adeddfb922b6137c86c2f5eef46322d1",
+          "measurement_receipt_sha256": "ccb854c63d02793e9821a9e4afde09c8a91a2946a75d7886d5b08ea7da5bebab",
+          "artifact_id": "b9b17804c244dab015b7d79aaf74ce1c7448af037c011e09049fae6c97276540",
+          "artifact_sha256": "458fff8b5a09da44255467ffd28ce6bb27bc793d2cc48c8e38cdc630b48a68f3",
+          "artifact_path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-combined-1/variant-e-combined/measure-warm1/proofs/full-2048-cold.bin",
+          "artifact_relative_path": "variant-e-combined/measure-warm1/proofs/full-2048-cold.bin",
+          "independent_expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+          "verification_accepted": true
+        },
+        {
+          "run_id": "07d05f79cc2ca5c45d9038198c4c85ee6999aab9ca5ae210fbf8e517a93de993",
+          "run": "run-combined-1",
+          "variant": "variant-e-combined",
+          "outer_trial": "warm1",
+          "phase": "verify",
+          "api_seconds": 1.030313792,
+          "proof_bytes": 17328585,
+          "maximum_rss_bytes": 217923584,
+          "peak_memory_footprint_bytes": 204751376,
+          "observed_group_rss_bytes": 213549056,
+          "observed_group_physical_footprint_bytes": 174686928,
+          "stage_decode_seconds": 0.026505,
+          "stage_verifier_public_setup_seconds": 0.693153,
+          "stage_verify_batch_seconds": 0.309624,
+          "binary_sha256": "b841b4d2dcabf334b71b826c6262668a95883d4a899c44d77af6236675edc8a0",
+          "source_id": "d55d5f9553e7d7258ef3c174cb91773931e01b9988018a2369d499757087bb1a",
+          "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+          "run_receipt_sha256": "07d05f79cc2ca5c45d9038198c4c85ee6999aab9ca5ae210fbf8e517a93de993",
+          "frozen_receipt_sha256": "d73422faa3c2b1b1f4aec497a53d0698adeddfb922b6137c86c2f5eef46322d1",
+          "measurement_receipt_sha256": "ccb854c63d02793e9821a9e4afde09c8a91a2946a75d7886d5b08ea7da5bebab",
+          "artifact_id": "b9b17804c244dab015b7d79aaf74ce1c7448af037c011e09049fae6c97276540",
+          "artifact_sha256": "458fff8b5a09da44255467ffd28ce6bb27bc793d2cc48c8e38cdc630b48a68f3",
+          "artifact_path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-combined-1/variant-e-combined/measure-warm1/proofs/full-2048-cold.bin",
+          "artifact_relative_path": "variant-e-combined/measure-warm1/proofs/full-2048-cold.bin",
+          "independent_expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+          "verification_accepted": true
+        },
+        {
+          "run_id": "07d05f79cc2ca5c45d9038198c4c85ee6999aab9ca5ae210fbf8e517a93de993",
+          "run": "run-combined-1",
+          "variant": "variant-e-combined",
+          "outer_trial": "warm2",
+          "phase": "prove",
+          "api_seconds": 21.3270425,
+          "proof_bytes": 17334859,
+          "maximum_rss_bytes": 8200929280,
+          "peak_memory_footprint_bytes": 8166234256,
+          "observed_group_rss_bytes": 8183644160,
+          "observed_group_physical_footprint_bytes": 8148670776,
+          "stage_witness_seconds": 0.420719,
+          "stage_public_setup_seconds": 0.687276,
+          "stage_prove_batch_seconds": 20.19868,
+          "stage_serialization_seconds": 0.018602,
+          "binary_sha256": "b841b4d2dcabf334b71b826c6262668a95883d4a899c44d77af6236675edc8a0",
+          "source_id": "d55d5f9553e7d7258ef3c174cb91773931e01b9988018a2369d499757087bb1a",
+          "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+          "run_receipt_sha256": "07d05f79cc2ca5c45d9038198c4c85ee6999aab9ca5ae210fbf8e517a93de993",
+          "frozen_receipt_sha256": "d73422faa3c2b1b1f4aec497a53d0698adeddfb922b6137c86c2f5eef46322d1",
+          "measurement_receipt_sha256": "02e0d13844c3c322b6313bdb0824235e9d90089a4587e94e5842f9b635a2a233",
+          "artifact_id": "b79c157dd8ce60c75c9edd7ebea64acded405045b61c405c854c2fa88d1c707a",
+          "artifact_sha256": "1e6aa6329bd61ae7c8415925fe403b491034d3549e48f3a0e198c112d3b9399d",
+          "artifact_path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-combined-1/variant-e-combined/measure-warm2/proofs/full-2048-cold.bin",
+          "artifact_relative_path": "variant-e-combined/measure-warm2/proofs/full-2048-cold.bin",
+          "independent_expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+          "verification_accepted": true
+        },
+        {
+          "run_id": "07d05f79cc2ca5c45d9038198c4c85ee6999aab9ca5ae210fbf8e517a93de993",
+          "run": "run-combined-1",
+          "variant": "variant-e-combined",
+          "outer_trial": "warm2",
+          "phase": "verify",
+          "api_seconds": 1.037756792,
+          "proof_bytes": 17334859,
+          "maximum_rss_bytes": 217841664,
+          "peak_memory_footprint_bytes": 204718584,
+          "observed_group_rss_bytes": 213598208,
+          "observed_group_physical_footprint_bytes": 174719672,
+          "stage_decode_seconds": 0.020733,
+          "stage_verifier_public_setup_seconds": 0.694779,
+          "stage_verify_batch_seconds": 0.321208,
+          "binary_sha256": "b841b4d2dcabf334b71b826c6262668a95883d4a899c44d77af6236675edc8a0",
+          "source_id": "d55d5f9553e7d7258ef3c174cb91773931e01b9988018a2369d499757087bb1a",
+          "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+          "run_receipt_sha256": "07d05f79cc2ca5c45d9038198c4c85ee6999aab9ca5ae210fbf8e517a93de993",
+          "frozen_receipt_sha256": "d73422faa3c2b1b1f4aec497a53d0698adeddfb922b6137c86c2f5eef46322d1",
+          "measurement_receipt_sha256": "02e0d13844c3c322b6313bdb0824235e9d90089a4587e94e5842f9b635a2a233",
+          "artifact_id": "b79c157dd8ce60c75c9edd7ebea64acded405045b61c405c854c2fa88d1c707a",
+          "artifact_sha256": "1e6aa6329bd61ae7c8415925fe403b491034d3549e48f3a0e198c112d3b9399d",
+          "artifact_path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-combined-1/variant-e-combined/measure-warm2/proofs/full-2048-cold.bin",
+          "artifact_relative_path": "variant-e-combined/measure-warm2/proofs/full-2048-cold.bin",
+          "independent_expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+          "verification_accepted": true
+        },
+        {
+          "run_id": "07d05f79cc2ca5c45d9038198c4c85ee6999aab9ca5ae210fbf8e517a93de993",
+          "run": "run-combined-1",
+          "variant": "variant-e-combined",
+          "outer_trial": "warm3",
+          "phase": "prove",
+          "api_seconds": 20.926807167,
+          "proof_bytes": 17332810,
+          "maximum_rss_bytes": 8203026432,
+          "peak_memory_footprint_bytes": 8167856272,
+          "observed_group_rss_bytes": 8181628928,
+          "observed_group_physical_footprint_bytes": 8146180408,
+          "stage_witness_seconds": 0.426798,
+          "stage_public_setup_seconds": 0.692399,
+          "stage_prove_batch_seconds": 19.787197,
+          "stage_serialization_seconds": 0.018617,
+          "binary_sha256": "b841b4d2dcabf334b71b826c6262668a95883d4a899c44d77af6236675edc8a0",
+          "source_id": "d55d5f9553e7d7258ef3c174cb91773931e01b9988018a2369d499757087bb1a",
+          "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+          "run_receipt_sha256": "07d05f79cc2ca5c45d9038198c4c85ee6999aab9ca5ae210fbf8e517a93de993",
+          "frozen_receipt_sha256": "d73422faa3c2b1b1f4aec497a53d0698adeddfb922b6137c86c2f5eef46322d1",
+          "measurement_receipt_sha256": "c7cdeec4319f3cb88371963be778e477d066e3dd7fd52d5c36e12186689a2bb1",
+          "artifact_id": "c3842da89e78de318d346af880b3c7f745365f96226aaee60400a202e71c34ee",
+          "artifact_sha256": "704bc3d048bde6e6f4ce81800c3ac360bc776e408a3f2cd5769bf46590603e18",
+          "artifact_path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-combined-1/variant-e-combined/measure-warm3/proofs/full-2048-cold.bin",
+          "artifact_relative_path": "variant-e-combined/measure-warm3/proofs/full-2048-cold.bin",
+          "independent_expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+          "verification_accepted": true
+        },
+        {
+          "run_id": "07d05f79cc2ca5c45d9038198c4c85ee6999aab9ca5ae210fbf8e517a93de993",
+          "run": "run-combined-1",
+          "variant": "variant-e-combined",
+          "outer_trial": "warm3",
+          "phase": "verify",
+          "api_seconds": 1.038327792,
+          "proof_bytes": 17332810,
+          "maximum_rss_bytes": 218611712,
+          "peak_memory_footprint_bytes": 204177912,
+          "observed_group_rss_bytes": 213385216,
+          "observed_group_physical_footprint_bytes": 175030968,
+          "stage_decode_seconds": 0.020577,
+          "stage_verifier_public_setup_seconds": 0.696444,
+          "stage_verify_batch_seconds": 0.320292,
+          "binary_sha256": "b841b4d2dcabf334b71b826c6262668a95883d4a899c44d77af6236675edc8a0",
+          "source_id": "d55d5f9553e7d7258ef3c174cb91773931e01b9988018a2369d499757087bb1a",
+          "config_id": "fdd2100d94fe80d49c13778380680e96aa3f84de2b34f26e22af18e327d02b28",
+          "run_receipt_sha256": "07d05f79cc2ca5c45d9038198c4c85ee6999aab9ca5ae210fbf8e517a93de993",
+          "frozen_receipt_sha256": "d73422faa3c2b1b1f4aec497a53d0698adeddfb922b6137c86c2f5eef46322d1",
+          "measurement_receipt_sha256": "c7cdeec4319f3cb88371963be778e477d066e3dd7fd52d5c36e12186689a2bb1",
+          "artifact_id": "c3842da89e78de318d346af880b3c7f745365f96226aaee60400a202e71c34ee",
+          "artifact_sha256": "704bc3d048bde6e6f4ce81800c3ac360bc776e408a3f2cd5769bf46590603e18",
+          "artifact_path": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/circuit-optimization-2026-12-05/run-combined-1/variant-e-combined/measure-warm3/proofs/full-2048-cold.bin",
+          "artifact_relative_path": "variant-e-combined/measure-warm3/proofs/full-2048-cold.bin",
+          "independent_expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+          "verification_accepted": true
+        }
+      ]
+    }
+  ]
+}

@@ -35,12 +35,12 @@
 use core::borrow::{Borrow, BorrowMut};
 use core::mem::size_of;
 
+use crate::lookup_compat::LookupAir;
+use crate::lookup_compat::{Direction, Kind, Lookup};
 use p3_air::symbolic::{AirLayout, SymbolicAirBuilder};
 use p3_air::{Air, AirBuilder, BaseAir, SymbolicExpression, WindowAccess};
 use p3_batch_stark::{prove_batch, verify_batch, ProverData, StarkInstance};
 use p3_field::{Field, PrimeCharacteristicRing};
-use crate::lookup_compat::{Direction, Kind, Lookup};
-use crate::lookup_compat::LookupAir;
 use p3_matrix::dense::RowMajorMatrix;
 use p3_matrix::Matrix;
 
@@ -48,7 +48,8 @@ use crate::hmac_air::helpers::compression_tuple;
 use crate::sha512_air::air::Sha512Air;
 use crate::sha512_air::columns::{Sha512Cols, NUM_SHA512_COLS};
 use crate::sha512_air::constants::{
-    BLOCK_WORDS, SHA512_COMPRESSIONS_BUS_NAME, SHA512_IV, STATE_WORDS, U64_LIMBS, WORD_BITS,
+    BITS_PER_LIMB, BLOCK_WORDS, SHA512_COMPRESSIONS_BUS_NAME, SHA512_IV, STATE_WORDS, U64_LIMBS,
+    WORD_BITS,
 };
 use crate::sha512_air::generation::generate_trace as generate_sha512_trace;
 use crate::{make_config, Val};
@@ -63,7 +64,7 @@ use crate::{make_config, Val};
 #[repr(C)]
 struct MirrorCols<T> {
     /// Input chaining state, 16-bit-limb-packed (low-first, matching
-    /// `Sha512Cols::h_in`).
+    /// the SHA compression bus tuple).
     h_in_packed: [[T; U64_LIMBS]; STATE_WORDS],
     /// Message block in bit-form (LSB-first, matching `Sha512Cols::w[0..16]`).
     block_bits: [[T; WORD_BITS]; BLOCK_WORDS],
@@ -175,8 +176,15 @@ impl<F: PrimeCharacteristicRing + Clone + Send + Sync> BaseAir<F> for BusBatched
     fn width(&self) -> usize {
         match self {
             Self::Sha512(inner) => <Sha512Air as BaseAir<F>>::width(inner),
+            Self::MirrorConsumer(inner) => <Sha512MirrorConsumerAir as BaseAir<F>>::width(inner),
+        }
+    }
+
+    fn main_next_row_columns(&self) -> Vec<usize> {
+        match self {
+            Self::Sha512(inner) => <Sha512Air as BaseAir<F>>::main_next_row_columns(inner),
             Self::MirrorConsumer(inner) => {
-                <Sha512MirrorConsumerAir as BaseAir<F>>::width(inner)
+                <Sha512MirrorConsumerAir as BaseAir<F>>::main_next_row_columns(inner)
             }
         }
     }
@@ -210,9 +218,7 @@ impl<F: PrimeCharacteristicRing + Clone + Send + Sync> BaseAir<F> for BusBatched
 
     fn preprocessed_next_row_columns(&self) -> Vec<usize> {
         match self {
-            Self::Sha512(inner) => {
-                <Sha512Air as BaseAir<F>>::preprocessed_next_row_columns(inner)
-            }
+            Self::Sha512(inner) => <Sha512Air as BaseAir<F>>::preprocessed_next_row_columns(inner),
             Self::MirrorConsumer(inner) => {
                 <Sha512MirrorConsumerAir as BaseAir<F>>::preprocessed_next_row_columns(inner)
             }
@@ -257,8 +263,8 @@ impl<F: Field> LookupAir<F> for BusBatchedAir {
 
 // ── Trace generators ───────────────────────────────────────────────────
 
-/// Build the mirror trace by copying `(h_in_packed, w[0..16], h_out)`
-/// directly out of an honest SHA-512 trace, row by row. Same row count
+/// Build the mirror trace by packing initial-state bits and copying
+/// `(w[0..16], h_out)` out of an honest SHA-512 trace, row by row. Same row count
 /// → 1:1 multiset balance with the sender.
 fn build_mirror_trace_from_sha_trace(sha_trace: &RowMajorMatrix<Val>) -> RowMajorMatrix<Val> {
     use p3_matrix::Matrix;
@@ -267,24 +273,32 @@ fn build_mirror_trace_from_sha_trace(sha_trace: &RowMajorMatrix<Val>) -> RowMajo
     let mut values = vec![Val::ZERO; row_count * NUM_MIRROR_COLS];
 
     for row_index in 0..row_count {
-        let sha_row: &[Val] = &sha_trace.values
-            [row_index * NUM_SHA512_COLS..(row_index + 1) * NUM_SHA512_COLS];
+        let sha_row: &[Val] =
+            &sha_trace.values[row_index * NUM_SHA512_COLS..(row_index + 1) * NUM_SHA512_COLS];
         let sha_cols: &Sha512Cols<Val> = sha_row.borrow();
 
-        let mirror_row: &mut [Val] = &mut values
-            [row_index * NUM_MIRROR_COLS..(row_index + 1) * NUM_MIRROR_COLS];
+        let mirror_row: &mut [Val] =
+            &mut values[row_index * NUM_MIRROR_COLS..(row_index + 1) * NUM_MIRROR_COLS];
         let mirror_cols: &mut MirrorCols<Val> = mirror_row.borrow_mut();
 
         for word_index in 0..STATE_WORDS {
+            let h_in_bits = if word_index < 4 {
+                &sha_cols.a_chain[3 - word_index]
+            } else {
+                &sha_cols.e_chain[7 - word_index]
+            };
             for limb_index in 0..U64_LIMBS {
-                mirror_cols.h_in_packed[word_index][limb_index] =
-                    sha_cols.h_in[word_index][limb_index];
+                let mut limb = Val::ZERO;
+                for bit_offset in 0..BITS_PER_LIMB {
+                    let weight = Val::from_u32(1u32 << bit_offset);
+                    limb += weight * h_in_bits[limb_index * BITS_PER_LIMB + bit_offset];
+                }
+                mirror_cols.h_in_packed[word_index][limb_index] = limb;
             }
         }
         for word_index in 0..BLOCK_WORDS {
             for bit_index in 0..WORD_BITS {
-                mirror_cols.block_bits[word_index][bit_index] =
-                    sha_cols.w[word_index][bit_index];
+                mirror_cols.block_bits[word_index][bit_index] = sha_cols.w[word_index][bit_index];
             }
         }
         for word_index in 0..STATE_WORDS {
@@ -363,18 +377,15 @@ fn assert_mirror_bus_balances(
     ];
 
     let config = make_config();
-    let prover_data = ProverData::from_airs_and_degrees(
-        &config,
-        &mut airs,
-        &[ext_log_height, ext_log_height],
-    ).expect("valid STARK proving inputs");
+    let prover_data =
+        ProverData::from_airs_and_degrees(&config, &mut airs, &[ext_log_height, ext_log_height])
+            .expect("valid STARK proving inputs");
 
     let traces = [&sha_trace, &mirror_trace];
     let public_values_per_instance = [Vec::<Val>::new(), Vec::<Val>::new()];
 
     let common = &prover_data.common;
-    let instances =
-        StarkInstance::new_multiple(&airs, &traces, &public_values_per_instance);
+    let instances = StarkInstance::new_multiple(&airs, &traces, &public_values_per_instance);
     let proof = prove_batch(&config, &instances, &prover_data);
     if corrupt_receiver && proof.is_err() {
         return;
@@ -383,6 +394,9 @@ fn assert_mirror_bus_balances(
 
     let public_values = vec![Vec::<Val>::new(), Vec::<Val>::new()];
     let verified = verify_batch(&config, &airs, &proof, &public_values, common);
-    assert_eq!(verified.is_ok(), !corrupt_receiver,
-        "bus verification must accept exactly the matching multiset: {verified:?}");
+    assert_eq!(
+        verified.is_ok(),
+        !corrupt_receiver,
+        "bus verification must accept exactly the matching multiset: {verified:?}"
+    );
 }

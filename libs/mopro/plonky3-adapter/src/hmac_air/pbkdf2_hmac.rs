@@ -23,17 +23,16 @@
 //!   ...
 //!   row 2c-1: i=c-1, role=outer, msg = h_out of row 2c-2 (64 bytes)
 //!
-//! Per-row committed columns (~1024 cells; `h_in_packed` is NOT
-//! committed — we reference the `ipad_state` / `opad_state` PV
-//! inputs directly in the LogUp tuples, saving 32 cells/row × 4096
-//! rows ≈ 130k cells of RAM. Documented deviation from spec §6.3.2's
-//! "h_in_packed: 32" entry):
+//! Per-row committed columns (128 cells):
 //!
-//!   - `msg_bits`:    512 bits in **byte-flat** layout (64 bytes max).
-//!     For row 0 only the first 96 bits hold the salt+INT(1) message;
-//!     bits [96, 512) are constrained to zero by the boundary.
-//!   - `h_out_bits`:  512 bits in **word-flat** layout matching
-//!     `Sha512Cols::h_out`.
+//!   - `msg_packed`: 32 sixteen-bit limbs for a 64-byte message buffer.
+//!   - `ipad_state`, `opad_state`: 32 limbs each for private state binding.
+//!   - `h_out_packed`: 32 limbs for the compression output.
+//!
+//! All packed words use low-first sixteen-bit limbs of a big-endian u64.
+//! On row 0 the complete message buffer is pinned to salt || INT(1) || zeros.
+//! The complete 128-element compression bus tuple retains the SHA sender's
+//! constrained bit representation and therefore binds real-row limb ranges.
 //!
 //! Per-row preprocessed columns (3 cells):
 //!
@@ -74,13 +73,10 @@ use p3_air::{Air, AirBuilder, BaseAir, SymbolicExpression, WindowAccess};
 use p3_field::{Field, PrimeCharacteristicRing, PrimeField64};
 use p3_matrix::dense::RowMajorMatrix;
 
-use crate::hmac_air::helpers::{
-    compression_tuple, inline_block_bits_for_padded_msg, BLOCK_BIT_COUNT_WORD_FLAT,
-    H_IN_LIMB_COUNT, H_OUT_BIT_COUNT,
-};
+use crate::hmac_air::helpers::{compression_tuple_from_limbs, H_IN_LIMB_COUNT};
 use crate::sha512_air::columns::NUM_SHA512_COLS;
 use crate::sha512_air::constants::{
-    SHA512_COMPRESSIONS_BUS_NAME, STATE_WORDS, U64_LIMBS, WORD_BITS,
+    BLOCK_WORDS, SHA512_COMPRESSIONS_BUS_NAME, STATE_WORDS, U64_LIMBS,
 };
 use crate::sha512_air::generation::{fill_row_u64, h_out_bytes_be};
 
@@ -116,18 +112,12 @@ pub const OPAD_PV_OFFSET: usize = H_IN_LIMB_COUNT;
 pub const ROLE_INNER: u32 = 0;
 pub const ROLE_OUTER: u32 = 1;
 
-/// Width of `msg_bits`: 64 bytes × 8 bits = 512 cells, **byte-flat**
-/// (`msg_bits[byte_idx * 8 + bit_in_byte]`, LSB-first within each
-/// byte). For row 0 the first `FIRST_ITER_MSG_BYTE_LEN * 8 = 96` bits
-/// hold the actual message; bits `[96, 512)` are constrained to zero
-/// at the first-row boundary.
-pub const NUM_MSG_BITS: usize = STANDARD_MSG_BYTE_LEN * 8;
-
-/// Width of `h_out_bits`: 8 state words × 64 bits = 512 cells, **word-flat**.
-pub const NUM_H_OUT_BITS: usize = STATE_WORDS * WORD_BITS;
+/// Message and output carrier width: eight words with four low-first limbs each.
+pub const NUM_MSG_LIMBS: usize = STATE_WORDS * U64_LIMBS;
+pub const NUM_H_OUT_LIMBS: usize = STATE_WORDS * U64_LIMBS;
 
 /// Name of the global LogUp bus that pairs Pbkdf2HmacAir's per-iteration
-/// HMAC output (the `U_i` digest at the outer row's `h_out_bits`) with
+/// HMAC output (the `U_i` digest at the outer row's `h_out_packed`) with
 /// the Pbkdf2Air orchestrator's `u_packed` row. Spec source:
 /// `docs/pipeline-spec.md` §6.3.2 ("Output bus") and §7. Tuple shape:
 /// `[iter_index, U_i_limb_0, ..., U_i_limb_31]` (33 elements; `U_i`
@@ -139,17 +129,13 @@ pub const PBKDF2_OUTPUTS_BUS_NAME: &str = "pbkdf2_outputs";
 
 #[repr(C)]
 pub struct Pbkdf2HmacCols<T> {
-    /// Message bits in **byte-flat** layout. For row 0 only the first
-    /// 96 bits are semantically the message (salt+INT(1)); the rest
-    /// are zero-padding bits. For rows ≥ 1 all 512 bits are the
-    /// message.
-    pub msg_bits: [T; NUM_MSG_BITS],
+    /// Full message buffer in word order, with low-first sixteen-bit limbs.
+    /// Row 0 has salt || INT(1) followed by zeros; other real rows use all 64 bytes.
+    pub msg_packed: [T; NUM_MSG_LIMBS],
     pub ipad_state: [T; 32],
     pub opad_state: [T; 32],
-    /// Compression output in **word-flat** layout matching
-    /// `Sha512Cols::h_out` (`h_out_bits[word][bit_in_word]`,
-    /// LSB-first within each 64-bit word).
-    pub h_out_bits: [[T; WORD_BITS]; STATE_WORDS],
+    /// SHA compression output in the same canonical limb order.
+    pub h_out_packed: [T; NUM_H_OUT_LIMBS],
 }
 
 pub const NUM_PBKDF2_HMAC_COLS: usize = size_of::<Pbkdf2HmacCols<u8>>();
@@ -266,10 +252,9 @@ impl<F: PrimeCharacteristicRing + Clone + Send + Sync> BaseAir<F> for Pbkdf2Hmac
     }
 
     fn max_constraint_degree(&self) -> Option<usize> {
-        // `Air::eval` constraints: bool checks (deg 1), per-bit
-        // transition `next.msg_bits = local.h_out_bits` (deg 1),
-        // first-row boundary on row 0's msg_bits (deg 1). LogUp
-        // transition is deg 2 (per the three-Lookup split). Cap 3.
+        // Packed chaining/state constraints are linear, gated by one selector.
+        // First-row constants have degree two including their boundary selector.
+        // Compression tuples remain linear; retain the existing native degree cap.
         Some(3)
     }
 
@@ -334,49 +319,12 @@ where
         let preprocessed_local: &Pbkdf2HmacPreprocessedCols<AB::Var> =
             (*preprocessed_window.current_slice()).borrow();
 
-        let msg_bits_local = local.msg_bits;
-        let h_out_bits_local = local.h_out_bits;
-        let msg_bits_next = next.msg_bits;
-        let _role_var = preprocessed_local.role;
-        let _is_first_inner_var = preprocessed_local.is_first_inner;
-
-        // 1. Boolean range checks on primitive bit columns.
-        for &bit in msg_bits_local.iter() {
-            builder.assert_bool(bit);
-        }
-        for word in h_out_bits_local.iter() {
-            for &bit in word.iter() {
-                builder.assert_bool(bit);
-            }
-        }
-
-        // 2. Cross-row chaining: `next.msg_bits == local.h_out_bits`,
-        //    bit-by-bit. This is the central PBKDF2 invariant — every
-        //    compression's output flows into the next compression's
-        //    message slot:
-        //      outer row's msg_bits = its inner row's h_out (the inner
-        //        SHA-512 digest)
-        //      next iter's inner row's msg_bits = previous iter's
-        //        outer row's h_out (= U_{i-1})
-        //    Both cases are the same constraint shape.
-        //
-        //    The mapping: `local.h_out_bits[word][bit_in_word]` is in
-        //    word-flat layout; `next.msg_bits[byte * 8 + bit_in_byte]`
-        //    is in byte-flat layout. We translate index-by-index.
+        // Real-row ranges are supplied by the complete matching SHA tuple.
+        // There is no separate bit carrier or independent range-check relation here.
+        // Both inner -> outer and outer -> next inner have the same limb order.
         let mut when_trans = builder.when(preprocessed_local.is_real_transition);
-        for word_index in 0..STATE_WORDS {
-            for bit_in_word in 0..WORD_BITS {
-                // word-flat → byte-flat translation (same as the
-                // helpers' convention; see `hmac_air/helpers.rs`):
-                //   byte_in_word = 7 - bit_in_word / 8 (BE byte order)
-                //   bit_in_byte  = bit_in_word % 8
-                let byte_in_word = 7 - bit_in_word / 8;
-                let byte_idx = word_index * 8 + byte_in_word;
-                let bit_in_byte = bit_in_word % 8;
-                let next_msg_bit = msg_bits_next[byte_idx * 8 + bit_in_byte];
-                let local_h_out_bit = h_out_bits_local[word_index][bit_in_word];
-                when_trans.assert_eq(next_msg_bit, local_h_out_bit);
-            }
+        for limb in 0..NUM_MSG_LIMBS {
+            when_trans.assert_eq(next.msg_packed[limb], local.h_out_packed[limb]);
         }
 
         if self.mode == crate::private_links::LinkMode::PrivateBus {
@@ -389,29 +337,14 @@ where
                     .assert_eq(local.opad_state[i], next.opad_state[i]);
             }
         }
-        // 3. First-row boundary: row 0's msg_bits hold salt+INT(1).
-        //    BIP-39 v1: salt = "mnemonic" || INT(1) = 12 bytes
-        //    (8-byte ASCII + 4-byte big-endian counter).
-        //    The first 96 bits are these constants; the remaining
-        //    [96, 512) bits are constrained to zero so the first-iter
-        //    Lookup's `msg_byte_len = 12` slice is well-defined.
-        let mut salt_int1 = [0u8; FIRST_ITER_MSG_BYTE_LEN];
-        salt_int1[..BIP39_SALT_BYTES.len()].copy_from_slice(BIP39_SALT_BYTES);
-        salt_int1[BIP39_SALT_BYTES.len()..].copy_from_slice(&1u32.to_be_bytes());
-
+        // Pin every first-row carrier limb, including the unused zero tail.
+        // Block padding is inserted separately into the complete compression tuple.
+        let mut first_msg = [0u8; STANDARD_MSG_BYTE_LEN];
+        first_msg[..FIRST_ITER_MSG_BYTE_LEN].copy_from_slice(&bip39_salt_plus_int1());
+        let expected = packed_words_from_bytes(&first_msg);
         let mut when_first_row = builder.when_first_row();
-        for byte_index in 0..FIRST_ITER_MSG_BYTE_LEN {
-            let byte_value = salt_int1[byte_index];
-            for bit_in_byte in 0..8 {
-                let expected_bit = ((byte_value >> bit_in_byte) & 1) as u32;
-                let cell: AB::Expr = msg_bits_local[byte_index * 8 + bit_in_byte].into();
-                when_first_row.assert_zero(cell - AB::Expr::from_u32(expected_bit));
-            }
-        }
-        // Zero-pad bits [96, 512) on row 0 only.
-        for bit_index in (FIRST_ITER_MSG_BYTE_LEN * 8)..NUM_MSG_BITS {
-            let cell: AB::Expr = msg_bits_local[bit_index].into();
-            when_first_row.assert_zero(cell);
+        for (limb, value) in expected.into_iter().enumerate() {
+            when_first_row.assert_eq(local.msg_packed[limb], AB::Expr::from_u32(value as u32));
         }
     }
 }
@@ -463,55 +396,33 @@ impl<F: Field> LookupAir<F> for Pbkdf2HmacAir {
             });
         }
 
-        // h_out_bits expressions from this row's committed cells.
-        let mut h_out_bits_exprs: Vec<SymbolicExpression<F>> = Vec::with_capacity(H_OUT_BIT_COUNT);
-        for word_index in 0..STATE_WORDS {
-            for bit_in_word in 0..WORD_BITS {
-                h_out_bits_exprs.push(main_local.h_out_bits[word_index][bit_in_word].into());
-            }
-        }
-
-        // block_bits per category: each uses
-        // `inline_block_bits_for_padded_msg` with the appropriate
-        // msg slice + `msg_byte_len`.
-        // Inner / outer compressions both follow the keyschedule's
-        // pre-compressed K'⊕ipad / K'⊕opad block — `prior_block_bytes
-        // = 128` so the length suffix in the padded block encodes the
-        // full HMAC input length (FIPS 180-4 §5.1.2 padding rule).
-        const HMAC_PRIOR_BLOCK_BYTES: usize = 128;
-        let first_inner_block_bits = inline_block_bits_for_padded_msg::<SymbolicAirBuilder<F>>(
-            &main_local.msg_bits[..FIRST_ITER_MSG_BYTE_LEN * 8],
-            FIRST_ITER_MSG_BYTE_LEN,
-            HMAC_PRIOR_BLOCK_BYTES,
+        let h_out_limbs: Vec<SymbolicExpression<F>> = main_local
+            .h_out_packed.iter().map(|&limb| limb.into()).collect();
+        // Prefix length is 128 bytes for both HMAC categories.
+        // First-inner and standard blocks retain all 64 block limbs, including
+        // separator, zero padding, and the complete 128-bit big-endian length.
+        let first_inner_block_limbs = packed_block_for_padded_msg::<F>(
+            &main_local.msg_packed.map(Into::into), FIRST_ITER_MSG_BYTE_LEN,
         );
-        debug_assert_eq!(first_inner_block_bits.len(), BLOCK_BIT_COUNT_WORD_FLAT);
-        let standard_block_bits = inline_block_bits_for_padded_msg::<SymbolicAirBuilder<F>>(
-            &main_local.msg_bits[..STANDARD_MSG_BYTE_LEN * 8],
-            STANDARD_MSG_BYTE_LEN,
-            HMAC_PRIOR_BLOCK_BYTES,
+        let standard_block_limbs = packed_block_for_padded_msg::<F>(
+            &main_local.msg_packed.map(Into::into), STANDARD_MSG_BYTE_LEN,
         );
-        debug_assert_eq!(standard_block_bits.len(), BLOCK_BIT_COUNT_WORD_FLAT);
 
-        // Multiplicities, all preprocessed-derived (deg 1 or 2):
-        //   L_first_inner: is_first_inner               (deg 1)
-        //   L_other_inner: (1 - role) · (1 - is_first)  (deg 2)
-        //   L_outer:        role                         (deg 1)
+        // Multiplicities retain the preprocessed real-row selectors unchanged:
+        // first inner, other real inner, and real outer (all degree one).
         let role: SymbolicExpression<F> = preprocessed_local.role.into();
-        let one_minus_role: SymbolicExpression<F> = SymbolicExpression::from(F::ONE) - role.clone();
         let is_first_inner: SymbolicExpression<F> = preprocessed_local.is_first_inner.into();
-        let one_minus_is_first: SymbolicExpression<F> =
-            SymbolicExpression::from(F::ONE) - is_first_inner.clone();
 
         let mult_first_inner = is_first_inner;
         let mult_other_inner: SymbolicExpression<F> = preprocessed_local.is_other_inner.into();
         let mult_outer = role;
 
         let tuple_first_inner =
-            compression_tuple::<F>(&h_in_limbs_ipad, &first_inner_block_bits, &h_out_bits_exprs);
+            compression_tuple_from_limbs::<F>(&h_in_limbs_ipad, &first_inner_block_limbs, &h_out_limbs);
         let tuple_other_inner =
-            compression_tuple::<F>(&h_in_limbs_ipad, &standard_block_bits, &h_out_bits_exprs);
+            compression_tuple_from_limbs::<F>(&h_in_limbs_ipad, &standard_block_limbs, &h_out_limbs);
         let tuple_outer =
-            compression_tuple::<F>(&h_in_limbs_opad, &standard_block_bits, &h_out_bits_exprs);
+            compression_tuple_from_limbs::<F>(&h_in_limbs_opad, &standard_block_limbs, &h_out_limbs);
 
         let bus_kind = || Kind::Global(SHA512_COMPRESSIONS_BUS_NAME.to_string());
         let mut lookups: Vec<Lookup<F>> = Vec::with_capacity(4);
@@ -539,27 +450,10 @@ impl<F: Field> LookupAir<F> for Pbkdf2HmacAir {
         // (the same canonical packing used inside `compression_tuple`'s
         // h_out portion). Multiplicity = role (= 1 only on outer rows).
         // Spec §6.3.2 "Output bus".
-        let mut u_i_packed_inline: Vec<SymbolicExpression<F>> = Vec::with_capacity(H_IN_LIMB_COUNT);
-        for word_index in 0..STATE_WORDS {
-            for limb_index in 0..U64_LIMBS {
-                let mut limb_expr: SymbolicExpression<F> = F::ZERO.into();
-                for bit_offset in 0..16 {
-                    let pow: SymbolicExpression<F> = F::from_u32(1u32 << bit_offset).into();
-                    let bit_idx = word_index * WORD_BITS + limb_index * 16 + bit_offset;
-                    let bit_expr: SymbolicExpression<F> =
-                        main_local.h_out_bits[word_index][limb_index * 16 + bit_offset].into();
-                    let _ = bit_idx;
-                    limb_expr = limb_expr + pow * bit_expr;
-                }
-                u_i_packed_inline.push(limb_expr);
-            }
-        }
-        debug_assert_eq!(u_i_packed_inline.len(), H_IN_LIMB_COUNT);
-
         let mut output_bus_tuple: Vec<SymbolicExpression<F>> =
             Vec::with_capacity(1 + H_IN_LIMB_COUNT);
         output_bus_tuple.push(preprocessed_local.iter_index.into());
-        output_bus_tuple.extend(u_i_packed_inline);
+        output_bus_tuple.extend(h_out_limbs);
 
         let inputs_output_bus = [(output_bus_tuple, mult_outer, Direction::Send)];
         lookups.push(LookupAir::register_lookup(
@@ -645,12 +539,12 @@ where
     // logically only 12 bytes (salt+INT(1)), but we carry it as a
     // 64-byte buffer with leading zeros in the unused tail to keep the
     // row layout uniform; the AIR's first-row boundary pins those tail
-    // bits to zero anyway.
+    // limbs to zero anyway.
     for iter_index in 0..num_iterations {
         // ── Inner compression ─────────────────────────────────────────
         let (inner_msg_bytes, inner_msg_byte_len) = if iter_index == 0 {
             // First iter: 12-byte salt+INT(1), zero-padded to 64 bytes
-            // for the trace's msg_bits column.
+            // for the trace's msg_packed column.
             let mut buf = [0u8; STANDARD_MSG_BYTE_LEN];
             buf[..FIRST_ITER_MSG_BYTE_LEN].copy_from_slice(salt_plus_int1_bytes);
             (buf, FIRST_ITER_MSG_BYTE_LEN)
@@ -726,36 +620,45 @@ where
     }
 }
 
-/// Fill one row's main-trace cells from a 64-byte message buffer
-/// (byte-flat → bit-flat) and an 8 × u64 `h_out` state (decomposed
-/// into 64 word-flat bits).
+/// Pack a big-endian byte string as four low-first sixteen-bit limbs per u64.
+fn packed_words_from_bytes(bytes: &[u8; STANDARD_MSG_BYTE_LEN]) -> [u16; NUM_MSG_LIMBS] {
+    core::array::from_fn(|limb| {
+        let word = limb / U64_LIMBS;
+        let byte = word * 8 + 6 - 2 * (limb % U64_LIMBS);
+        u16::from_be_bytes([bytes[byte], bytes[byte + 1]])
+    })
+}
+
+/// Full SHA block in canonical limb order for either twelve- or sixty-four-byte messages.
+/// Both message lengths end on limb boundaries; padding never shares a message limb.
+fn packed_block_for_padded_msg<F: Field>(
+    msg: &[SymbolicExpression<F>; NUM_MSG_LIMBS],
+    msg_byte_len: usize,
+) -> Vec<SymbolicExpression<F>> {
+    assert!(matches!(msg_byte_len, FIRST_ITER_MSG_BYTE_LEN | STANDARD_MSG_BYTE_LEN));
+    let zero_msg = [0u8; STANDARD_MSG_BYTE_LEN];
+    let padding_words = sha512_pad_single_block(&zero_msg[..msg_byte_len], 128);
+    (0..BLOCK_WORDS * U64_LIMBS).map(|limb| {
+        let word = limb / U64_LIMBS;
+        let in_word = limb % U64_LIMBS;
+        let byte = word * 8 + 6 - 2 * in_word;
+        if byte < msg_byte_len {
+            msg[word * U64_LIMBS + in_word].clone()
+        } else {
+            F::from_u64((padding_words[word] >> (16 * in_word)) & 0xffff).into()
+        }
+    }).collect()
+}
+
+/// Fill the message and output carriers without committing duplicate bit decompositions.
 fn fill_pbkdf2_row<F: PrimeField64>(
     row_slice: &mut [F],
     msg_bytes: &[u8; STANDARD_MSG_BYTE_LEN],
     h_out_bytes: &[u8; 64],
 ) {
     let cols: &mut Pbkdf2HmacCols<F> = row_slice.borrow_mut();
-
-    // msg_bits in byte-flat layout (LSB-first within each byte).
-    for byte_index in 0..STANDARD_MSG_BYTE_LEN {
-        let byte_value = msg_bytes[byte_index];
-        for bit_in_byte in 0..8 {
-            let bit_value = ((byte_value >> bit_in_byte) & 1) as u64;
-            cols.msg_bits[byte_index * 8 + bit_in_byte] = F::from_u64(bit_value);
-        }
-    }
-
-    // h_out_bytes is a 64-byte big-endian digest = 8 u64 words.
-    // Decompose each into 64 word-flat LSB-first bits.
-    for word_index in 0..STATE_WORDS {
-        let mut word_bytes = [0u8; 8];
-        word_bytes.copy_from_slice(&h_out_bytes[word_index * 8..(word_index + 1) * 8]);
-        let word_value = u64::from_be_bytes(word_bytes);
-        for bit_in_word in 0..WORD_BITS {
-            let bit_value = ((word_value >> bit_in_word) & 1) as u64;
-            cols.h_out_bits[word_index][bit_in_word] = F::from_u64(bit_value);
-        }
-    }
+    cols.msg_packed = packed_words_from_bytes(msg_bytes).map(|limb| F::from_u32(limb as u32));
+    cols.h_out_packed = packed_words_from_bytes(h_out_bytes).map(|limb| F::from_u32(limb as u32));
 }
 
 /// SHA-512-pad a single final message block, mirroring what
