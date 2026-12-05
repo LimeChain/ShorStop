@@ -34,6 +34,8 @@ The regular non-test library build also passed.
 Checks cover independent RFC 8032 and SLIP-0010 fixtures, canonical curve outputs, disconnected private derivation wires, wrong seeds and targets, public context and path changes, malformed artifacts and trailing transcripts.
 The [structured summary](benchmarks/binius-recovery-summary.json) retains the source, binary, artifact, log and build receipt hashes.
 The measured native Rust sources are preserved in this package; publication also adds documentation, CI and a reusable build command.
+The [historical source snapshot](benchmarks/binius-recovery-frozen-source.zip) contains the exact allowlisted source files from the measured run, with their hashes and base commit in its manifest.
+It excludes executables, proof artifacts, logs and local runtime state.
 
 ## Reproduce
 
@@ -51,6 +53,8 @@ The driver validates all eight checks before measurement, then records an initia
 Its run directory contains frozen source, the test executable, raw logs, proof artifacts, hashes and `summary.json` with recomputed warm aggregates.
 The 120-second operational timeout per attempt is distinct from the 30-second proving acceptance budget.
 The native measurement guard is 3,000,000,000 bytes for process RSS and physical footprint.
+For an exact historical source restoration, check out the manifest's base commit separately and extract the archive's `source/` contents over that checkout.
+Regenerating the original report from raw receipts additionally requires the original logs and proof artifacts, whose hashes are retained in the structured summary.
 
 These results do not establish phone performance, chain compute units, EVM gas, or a complete recovery transaction.
 The approximately 543 KiB artifact has not met the one-transaction delivery goal.
