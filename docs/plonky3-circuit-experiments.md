@@ -67,4 +67,4 @@ The table reports warm1–warm3 medians and ranges from `run-combined-1`; it com
 Against that paired baseline, E's medians show 18.31% lower proving time, 19.60% lower verification time, 34.38% smaller proof size, 9.26% lower peak RSS, and 10.11% lower Darwin footprint.
 The combined E circuit is adopted in the adapter source; the retained patches reproduce the historical experiments.
 See the [combined manifest](benchmarks/plonky3-circuit-combined-manifest.json) for its inputs.
-The earlier [Plonky3 corrected comparison](plonky3-corrected-comparison.md) compares engine versions and is a separate study.
+Earlier engine-version comparisons are a separate study and are not the paired baseline reported here.
