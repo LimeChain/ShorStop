@@ -18,6 +18,7 @@
 //! derivation metadata, and native proof bytes.
 //! Verifier setup independently reconstructs the canonical public preprocessing.
 
+use crate::compact_seed_sha::CompactSeedShaAir;
 use crate::lookup_compat::Lookup;
 use crate::lookup_compat::LookupAir;
 use p3_air::{Air, BaseAir};
@@ -80,7 +81,7 @@ const SOLANA_COIN_TYPE: u32 = HARDENED_BIT | 501;
 /// Assemble the 4-step path indices for a Solana derivation. The
 /// caller supplies the unhardened account / change numbers; this
 /// function applies the SLIP-0010 hardening bit.
-const fn solana_path_indices(account_index: u32, change_index: u32) -> [u32; 4] {
+pub(crate) const fn solana_path_indices(account_index: u32, change_index: u32) -> [u32; 4] {
     [
         BIP44_PURPOSE,
         SOLANA_COIN_TYPE,
@@ -139,6 +140,7 @@ pub struct Bip39ToSolanaArtifact {
 #[derive(Clone)]
 pub enum ChainAir {
     Sha512(Sha512Air),
+    CompactSeedSha(CompactSeedShaAir),
     HmacKeysched(HmacKeyschedAir),
     Pbkdf2Hmac(Pbkdf2HmacAir),
     Pbkdf2(Pbkdf2Air),
@@ -153,6 +155,7 @@ impl<F: PrimeCharacteristicRing + Clone + Send + Sync> BaseAir<F> for ChainAir {
     fn width(&self) -> usize {
         match self {
             Self::Sha512(x) => <Sha512Air as BaseAir<F>>::width(x),
+            Self::CompactSeedSha(x) => <CompactSeedShaAir as BaseAir<F>>::width(x),
             Self::HmacKeysched(x) => <HmacKeyschedAir as BaseAir<F>>::width(x),
             Self::Pbkdf2Hmac(x) => <Pbkdf2HmacAir as BaseAir<F>>::width(x),
             Self::Pbkdf2(x) => <Pbkdf2Air as BaseAir<F>>::width(x),
@@ -166,6 +169,7 @@ impl<F: PrimeCharacteristicRing + Clone + Send + Sync> BaseAir<F> for ChainAir {
     fn main_next_row_columns(&self) -> Vec<usize> {
         match self {
             Self::Sha512(x) => <Sha512Air as BaseAir<F>>::main_next_row_columns(x),
+            Self::CompactSeedSha(x) => <CompactSeedShaAir as BaseAir<F>>::main_next_row_columns(x),
             Self::HmacKeysched(x) => <HmacKeyschedAir as BaseAir<F>>::main_next_row_columns(x),
             Self::Pbkdf2Hmac(x) => <Pbkdf2HmacAir as BaseAir<F>>::main_next_row_columns(x),
             Self::Pbkdf2(x) => <Pbkdf2Air as BaseAir<F>>::main_next_row_columns(x),
@@ -179,6 +183,7 @@ impl<F: PrimeCharacteristicRing + Clone + Send + Sync> BaseAir<F> for ChainAir {
     fn max_constraint_degree(&self) -> Option<usize> {
         match self {
             Self::Sha512(x) => <Sha512Air as BaseAir<F>>::max_constraint_degree(x),
+            Self::CompactSeedSha(x) => <CompactSeedShaAir as BaseAir<F>>::max_constraint_degree(x),
             Self::HmacKeysched(x) => <HmacKeyschedAir as BaseAir<F>>::max_constraint_degree(x),
             Self::Pbkdf2Hmac(x) => <Pbkdf2HmacAir as BaseAir<F>>::max_constraint_degree(x),
             Self::Pbkdf2(x) => <Pbkdf2Air as BaseAir<F>>::max_constraint_degree(x),
@@ -192,6 +197,7 @@ impl<F: PrimeCharacteristicRing + Clone + Send + Sync> BaseAir<F> for ChainAir {
     fn preprocessed_width(&self) -> usize {
         match self {
             Self::Sha512(x) => <Sha512Air as BaseAir<F>>::preprocessed_width(x),
+            Self::CompactSeedSha(x) => <CompactSeedShaAir as BaseAir<F>>::preprocessed_width(x),
             Self::HmacKeysched(x) => <HmacKeyschedAir as BaseAir<F>>::preprocessed_width(x),
             Self::Pbkdf2Hmac(x) => <Pbkdf2HmacAir as BaseAir<F>>::preprocessed_width(x),
             Self::Pbkdf2(x) => <Pbkdf2Air as BaseAir<F>>::preprocessed_width(x),
@@ -206,6 +212,7 @@ impl<F: PrimeCharacteristicRing + Clone + Send + Sync> BaseAir<F> for ChainAir {
     fn preprocessed_trace(&self) -> Option<RowMajorMatrix<F>> {
         match self {
             Self::Sha512(x) => <Sha512Air as BaseAir<F>>::preprocessed_trace(x),
+            Self::CompactSeedSha(x) => <CompactSeedShaAir as BaseAir<F>>::preprocessed_trace(x),
             Self::HmacKeysched(x) => <HmacKeyschedAir as BaseAir<F>>::preprocessed_trace(x),
             Self::Pbkdf2Hmac(x) => <Pbkdf2HmacAir as BaseAir<F>>::preprocessed_trace(x),
             Self::Pbkdf2(x) => <Pbkdf2Air as BaseAir<F>>::preprocessed_trace(x),
@@ -219,6 +226,9 @@ impl<F: PrimeCharacteristicRing + Clone + Send + Sync> BaseAir<F> for ChainAir {
     fn preprocessed_next_row_columns(&self) -> Vec<usize> {
         match self {
             Self::Sha512(x) => <Sha512Air as BaseAir<F>>::preprocessed_next_row_columns(x),
+            Self::CompactSeedSha(x) => {
+                <CompactSeedShaAir as BaseAir<F>>::preprocessed_next_row_columns(x)
+            }
             Self::HmacKeysched(x) => {
                 <HmacKeyschedAir as BaseAir<F>>::preprocessed_next_row_columns(x)
             }
@@ -238,6 +248,7 @@ impl<F: PrimeCharacteristicRing + Clone + Send + Sync> BaseAir<F> for ChainAir {
     fn num_public_values(&self) -> usize {
         match self {
             Self::Sha512(x) => <Sha512Air as BaseAir<F>>::num_public_values(x),
+            Self::CompactSeedSha(x) => <CompactSeedShaAir as BaseAir<F>>::num_public_values(x),
             Self::HmacKeysched(x) => <HmacKeyschedAir as BaseAir<F>>::num_public_values(x),
             Self::Pbkdf2Hmac(x) => <Pbkdf2HmacAir as BaseAir<F>>::num_public_values(x),
             Self::Pbkdf2(x) => <Pbkdf2Air as BaseAir<F>>::num_public_values(x),
@@ -258,6 +269,7 @@ where
         crate::lookup_compat::eval_lookups(self, b);
         match self {
             Self::Sha512(x) => <Sha512Air as Air<AB>>::eval(x, b),
+            Self::CompactSeedSha(x) => <CompactSeedShaAir as Air<AB>>::eval(x, b),
             Self::HmacKeysched(x) => <HmacKeyschedAir as Air<AB>>::eval(x, b),
             Self::Pbkdf2Hmac(x) => <Pbkdf2HmacAir as Air<AB>>::eval(x, b),
             Self::Pbkdf2(x) => <Pbkdf2Air as Air<AB>>::eval(x, b),
@@ -274,6 +286,7 @@ impl<F: Field> LookupAir<F> for ChainAir {
     fn add_lookup_columns(&mut self) -> Vec<usize> {
         match self {
             Self::Sha512(x) => LookupAir::<F>::add_lookup_columns(x),
+            Self::CompactSeedSha(x) => LookupAir::<F>::add_lookup_columns(x),
             Self::HmacKeysched(x) => LookupAir::<F>::add_lookup_columns(x),
             Self::Pbkdf2Hmac(x) => LookupAir::<F>::add_lookup_columns(x),
             Self::Pbkdf2(x) => LookupAir::<F>::add_lookup_columns(x),
@@ -287,6 +300,7 @@ impl<F: Field> LookupAir<F> for ChainAir {
     fn get_lookups(&mut self) -> Vec<Lookup<F>> {
         match self {
             Self::Sha512(x) => LookupAir::<F>::get_lookups(x),
+            Self::CompactSeedSha(x) => LookupAir::<F>::get_lookups(x),
             Self::HmacKeysched(x) => LookupAir::<F>::get_lookups(x),
             Self::Pbkdf2Hmac(x) => LookupAir::<F>::get_lookups(x),
             Self::Pbkdf2(x) => LookupAir::<F>::get_lookups(x),
@@ -424,7 +438,7 @@ fn slip10_build_step(key: &[u8], msg: &[u8]) -> [Slip10CompressionInput; 4] {
     ]
 }
 
-fn build_slip10_chain(
+pub(crate) fn build_slip10_chain(
     seed: &[u8; 64],
     path_indices: [u32; 4],
 ) -> (
@@ -460,7 +474,7 @@ fn build_slip10_chain(
     (out, step_keys)
 }
 
-fn build_sha512_inputs_for_slip10(
+pub(crate) fn build_sha512_inputs_for_slip10(
     chain: &[Slip10CompressionInput; NUM_REAL_SLIP10_ROWS],
 ) -> Vec<([u64; STATE_WORDS], [u64; BLOCK_WORDS])> {
     chain
@@ -1497,6 +1511,9 @@ mod corrected_tests {
             let declared = <ChainAir as BaseAir<Val>>::main_next_row_columns(&air);
             let expected = match &air {
                 ChainAir::Sha512(_) => Vec::new(),
+                ChainAir::CompactSeedSha(x) => {
+                    <CompactSeedShaAir as BaseAir<Val>>::main_next_row_columns(x)
+                }
                 ChainAir::HmacKeysched(x) => {
                     <HmacKeyschedAir as BaseAir<Val>>::main_next_row_columns(x)
                 }

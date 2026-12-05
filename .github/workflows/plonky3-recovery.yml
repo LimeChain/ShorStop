@@ -1,0 +1,54 @@
+name: Plonky3 recovery profiles
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/plonky3-recovery.yml'
+      - 'libs/mopro/plonky3-adapter/**'
+      - 'libs/mopro/Cargo.toml'
+      - 'libs/mopro/Cargo.lock'
+      - 'libs/mopro/rust-toolchain.toml'
+      - 'scripts/plonky3_upgrade_bench.rs'
+      - 'scripts/recovery_profiles_bench.rs'
+      - 'scripts/recovery_proof_inspection.rs'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/plonky3-recovery.yml'
+      - 'libs/mopro/plonky3-adapter/**'
+      - 'libs/mopro/Cargo.toml'
+      - 'libs/mopro/Cargo.lock'
+      - 'libs/mopro/rust-toolchain.toml'
+      - 'scripts/plonky3_upgrade_bench.rs'
+      - 'scripts/recovery_profiles_bench.rs'
+      - 'scripts/recovery_proof_inspection.rs'
+
+permissions:
+  contents: read
+
+jobs:
+  recovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CARGO_BUILD_JOBS: '1'
+      RAYON_NUM_THREADS: '1'
+    defaults:
+      run:
+        working-directory: libs/mopro
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Install Rust
+        run: rustup toolchain install 1.99.0 --profile minimal
+      - name: Build non-test library
+        run: cargo +1.99.0 build --release --locked --lib -p plonky3-adapter
+      # NIST SHA tests read untracked reference files at runtime.
+      # Their references are not needed to compile these focused checks.
+      - name: Compact SHA constraints
+        run: cargo +1.99.0 test --release --locked --lib -p plonky3-adapter compact_seed_sha -- --test-threads=1
+      - name: All recovery profiles and private-boundary regressions
+        run: cargo +1.99.0 test --release --locked --lib -p plonky3-adapter recovery_profiles_tests -- --include-ignored --test-threads=1
+      - name: Lookup privacy regressions
+        run: cargo +1.99.0 test --release --locked --lib -p plonky3-adapter lookup_privacy_tests -- --include-ignored --test-threads=1
+      - name: Private seed root compatibility
+        run: cargo +1.99.0 test --release --locked --lib -p plonky3-adapter private_seed_root -- --test-threads=1

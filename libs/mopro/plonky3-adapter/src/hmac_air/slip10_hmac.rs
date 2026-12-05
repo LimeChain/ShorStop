@@ -343,6 +343,7 @@ const fn byte_flat_to_word_flat(byte_flat_bit: usize) -> usize {
 pub struct Slip10HmacAir {
     num_lookups: usize,
     mode: crate::private_links::LinkMode,
+    seed_root: bool,
 }
 
 impl Slip10HmacAir {
@@ -350,6 +351,15 @@ impl Slip10HmacAir {
         Self {
             mode: crate::private_links::LinkMode::PrivateBus,
             ..Self::default()
+        }
+    }
+
+    /// Accept a private seed witness without requiring an upstream seed producer.
+    /// All computation and downstream private lookup bindings remain enabled.
+    pub fn new_private_seed_root() -> Self {
+        Self {
+            seed_root: true,
+            ..Self::new_private()
         }
     }
 }
@@ -948,7 +958,7 @@ impl<F: Field> LookupAir<F> for Slip10HmacAir {
             &priv_inputs,
         ));
 
-        if self.mode == crate::private_links::LinkMode::PrivateBus {
+        if self.mode == crate::private_links::LinkMode::PrivateBus && !self.seed_root {
             let mut seed = Vec::with_capacity(32);
             for word in 0..8 {
                 for limb in 0..4 {
@@ -1141,4 +1151,78 @@ pub fn public_values_for_instance<F: PrimeField64>(
     pv.extend_from_slice(purpose_be_bytes);
     pv.extend_from_slice(coin_type_be_bytes);
     pv
+}
+
+#[cfg(test)]
+mod seed_root_tests {
+    use super::*;
+    use p3_baby_bear::BabyBear;
+    use p3_lookup::InteractionSymbolicBuilder;
+
+    fn declarations(air: &mut Slip10HmacAir) -> Vec<Lookup<BabyBear>> {
+        air.get_lookups()
+    }
+
+    fn signature(lookup: &Lookup<BabyBear>) -> String {
+        // Auxiliary column indices may change when a declaration is omitted.
+        format!(
+            "{:?}:{:?}:{:?}",
+            lookup.kind, lookup.element_exprs, lookup.multiplicities_exprs
+        )
+    }
+
+    #[test]
+    fn private_seed_root_omits_only_pbkdf2_receive() {
+        let public = declarations(&mut Slip10HmacAir::default());
+        let private = declarations(&mut Slip10HmacAir::new_private());
+        let mut root_air = Slip10HmacAir::new_private_seed_root();
+        let root = declarations(&mut root_air);
+        assert_eq!(public.len(), 2);
+        assert_eq!(private.len(), 3);
+        assert_eq!(root.len(), 2);
+        assert!(matches!(&private[2].kind, Kind::Global(name)
+            if name == crate::private_links::PBKDF2_SEED_BUS_NAME));
+        assert_eq!(private[2].element_exprs[0].len(), 32);
+        for (index, bus) in [SHA512_COMPRESSIONS_BUS_NAME, SLIP10_PRIV_OUTPUTS_BUS_NAME]
+            .into_iter()
+            .enumerate()
+        {
+            assert!(matches!(&root[index].kind, Kind::Global(name) if name == bus));
+            assert_eq!(signature(&root[index]), signature(&private[index]));
+            assert_eq!(signature(&public[index]), signature(&private[index]));
+        }
+        assert_eq!(root[1].element_exprs[0].len(), NUM_PRIV_BITS);
+        assert_eq!(
+            <Slip10HmacAir as BaseAir<BabyBear>>::num_public_values(&root_air),
+            16
+        );
+        assert_eq!(
+            <Slip10HmacAir as BaseAir<BabyBear>>::num_public_values(&Slip10HmacAir::new_private()),
+            16
+        );
+        assert_eq!(
+            <Slip10HmacAir as BaseAir<BabyBear>>::num_public_values(&Slip10HmacAir::default()),
+            NUM_PUBLIC_VALUES
+        );
+        let mut builder = InteractionSymbolicBuilder::<BabyBear, BabyBear>::new(AirLayout {
+            main_width: NUM_SLIP10_HMAC_COLS,
+            preprocessed_width: NUM_SLIP10_HMAC_PREPROCESSED_COLS,
+            num_public_values: 16,
+            ..Default::default()
+        });
+        crate::lookup_compat::eval_lookups(&root_air, &mut builder);
+        let interactions = builder.global_interactions();
+        assert_eq!(interactions.len(), root.len());
+        // Receives have provided counts; sends retain their unit-count bound.
+        assert_eq!(interactions[0].count_weight, 0);
+        for interaction in &interactions[1..] {
+            assert_eq!(interaction.count_weight, 1);
+        }
+        assert_eq!(root_air.mode, crate::private_links::LinkMode::PrivateBus);
+        // Registration is repeatable and resets the auxiliary column counter.
+        assert_eq!(
+            format!("{root:?}"),
+            format!("{:?}", declarations(&mut root_air))
+        );
+    }
 }

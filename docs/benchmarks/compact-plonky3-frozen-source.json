@@ -1,0 +1,8 @@
+{
+  "archive": "compact-plonky3-frozen-source.zip",
+  "sha256": "08805ee6b774334310f7a8eafa081c447af19059de15548515ffa2a1d6c1f602",
+  "bytes": 337067,
+  "base_commit": "13d691d772d1c9579f175dcd313b9d6563617a1a",
+  "source_files": 78,
+  "contents": "Only allowlisted source files and source hashes; no executable, proof, log or local runtime state."
+}

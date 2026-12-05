@@ -143,7 +143,7 @@ fn pack_limb_from_bits<AB: AirBuilder>(bits: &[AB::Var; WORD_BITS], k: usize) ->
 }
 
 /// Pack a 64-bit value's 64 bit-columns into 4 × 16-bit limb expressions.
-fn pack_word<AB: AirBuilder>(bits: &[AB::Var; WORD_BITS]) -> [AB::Expr; U64_LIMBS] {
+pub(crate) fn pack_word<AB: AirBuilder>(bits: &[AB::Var; WORD_BITS]) -> [AB::Expr; U64_LIMBS] {
     core::array::from_fn(|k| pack_limb_from_bits::<AB>(bits, k))
 }
 
@@ -154,7 +154,7 @@ fn packed_to_expr<AB: AirBuilder>(p: &[AB::Var; U64_LIMBS]) -> [AB::Expr; U64_LI
 
 /// Pack 16 per-bit polynomial expressions (one per output bit position
 /// in the 16-bit limb range) into one limb expression.
-fn pack_limb_from_bit_exprs<AB: AirBuilder>(
+pub(crate) fn pack_limb_from_bit_exprs<AB: AirBuilder>(
     k: usize,
     bit_fn: &impl Fn(usize) -> AB::Expr,
 ) -> AB::Expr {
@@ -178,7 +178,7 @@ fn xor3_expr<AB: AirBuilder>(a: AB::Expr, b: AB::Expr, c: AB::Expr) -> AB::Expr 
 }
 
 /// `Σ` (big-sigma) per-bit polynomial: XOR of three rotations.
-fn big_sigma_bit_at<AB: AirBuilder>(
+pub(crate) fn big_sigma_bit_at<AB: AirBuilder>(
     bits: &[AB::Var; WORD_BITS],
     i: usize,
     rots: [u32; 3],
@@ -192,7 +192,7 @@ fn big_sigma_bit_at<AB: AirBuilder>(
 
 /// `σ` (small-sigma) per-bit polynomial: ROTR ⊕ ROTR ⊕ SHR.
 /// `SHR^k` returns 0 for bit positions `i + k ≥ 64`.
-fn small_sigma_bit_at<AB: AirBuilder>(
+pub(crate) fn small_sigma_bit_at<AB: AirBuilder>(
     bits: &[AB::Var; WORD_BITS],
     i: usize,
     rots: [u32; 2],
@@ -339,7 +339,7 @@ fn initial_word<AB: AirBuilder>(local: &Sha512Cols<AB::Var>, i: usize) -> [AB::E
 
 /// The top carry is constrained independently, so nonlinear inputs never
 /// enter a squared or cubed residual. All equations have degree at most three.
-fn assert_add_inline<AB: AirBuilder>(
+pub(crate) fn assert_add_inline<AB: AirBuilder>(
     builder: &mut AB,
     x: &[AB::Expr; U64_LIMBS],
     y: &[AB::Expr; U64_LIMBS],
