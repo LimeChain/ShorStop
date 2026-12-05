@@ -8,18 +8,18 @@ publish.workspace = true
 [lib]
 crate-type = ["lib"]
 
-# Use the stable Plonky3 0.8.0 release across all direct dependencies.
-# Pin to a single version across all p3-* deps to avoid resolver skew.
+# Pin the upstream lookup-privacy fix across all direct Plonky3 dependencies.
+# Keep every p3-* crate on the same unchanged upstream revision.
 [dependencies]
-p3-air         = "=0.8.0"
-p3-baby-bear   = "=0.8.0"
+p3-air         = { git = "https://github.com/Plonky3/Plonky3", rev = "62b250308b405e4a03181f0884d55b504d1657f3" }
+p3-baby-bear   = { git = "https://github.com/Plonky3/Plonky3", rev = "62b250308b405e4a03181f0884d55b504d1657f3" }
 # Multi-AIR batched STARK (used for the cross-AIR range-check via global LogUp).
-p3-batch-stark = "=0.8.0"
+p3-batch-stark = { git = "https://github.com/Plonky3/Plonky3", rev = "62b250308b405e4a03181f0884d55b504d1657f3" }
 # LogUp lookup-argument gadget. Wires the ed25519 AIR's accumulator limbs
 # into the 16-bit range-check AIR via a global multiset-equality bus.
-p3-lookup      = "=0.8.0"
-p3-keccak      = "=0.8.0"
-p3-keccak-air  = "=0.8.0"
+p3-lookup      = { git = "https://github.com/Plonky3/Plonky3", rev = "62b250308b405e4a03181f0884d55b504d1657f3" }
+p3-keccak      = { git = "https://github.com/Plonky3/Plonky3", rev = "62b250308b405e4a03181f0884d55b504d1657f3" }
+p3-keccak-air  = { git = "https://github.com/Plonky3/Plonky3", rev = "62b250308b405e4a03181f0884d55b504d1657f3" }
 # Match Plonky3's internal rand version (0.10).
 # `sys_rng` enables `OsRng` for one-time seeding from platform entropy.
 # We deliberately do NOT enable `std_rng` because it pulls in `chacha20`
@@ -31,16 +31,16 @@ rand           = { version = "0.10", default-features = false, features = ["sys_
 # `getentropy(2)` syscalls that dominated ~88% of prove wall time when
 # we fed `OsRng` directly into Hiding-FRI.
 rand_chacha    = "0.10"
-p3-challenger  = "=0.8.0"
-p3-commit      = "=0.8.0"
-p3-dft         = "=0.8.0"
-p3-field       = "=0.8.0"
-p3-fri         = "=0.8.0"
-p3-matrix      = "=0.8.0"
-p3-merkle-tree = "=0.8.0"
-p3-poseidon2   = "=0.8.0"
-p3-symmetric   = "=0.8.0"
-p3-uni-stark   = "=0.8.0"
+p3-challenger  = { git = "https://github.com/Plonky3/Plonky3", rev = "62b250308b405e4a03181f0884d55b504d1657f3" }
+p3-commit      = { git = "https://github.com/Plonky3/Plonky3", rev = "62b250308b405e4a03181f0884d55b504d1657f3" }
+p3-dft         = { git = "https://github.com/Plonky3/Plonky3", rev = "62b250308b405e4a03181f0884d55b504d1657f3" }
+p3-field       = { git = "https://github.com/Plonky3/Plonky3", rev = "62b250308b405e4a03181f0884d55b504d1657f3" }
+p3-fri         = { git = "https://github.com/Plonky3/Plonky3", rev = "62b250308b405e4a03181f0884d55b504d1657f3" }
+p3-matrix      = { git = "https://github.com/Plonky3/Plonky3", rev = "62b250308b405e4a03181f0884d55b504d1657f3" }
+p3-merkle-tree = { git = "https://github.com/Plonky3/Plonky3", rev = "62b250308b405e4a03181f0884d55b504d1657f3" }
+p3-poseidon2   = { git = "https://github.com/Plonky3/Plonky3", rev = "62b250308b405e4a03181f0884d55b504d1657f3" }
+p3-symmetric   = { git = "https://github.com/Plonky3/Plonky3", rev = "62b250308b405e4a03181f0884d55b504d1657f3" }
+p3-uni-stark   = { git = "https://github.com/Plonky3/Plonky3", rev = "62b250308b405e4a03181f0884d55b504d1657f3" }
 
 postcard = { version = "1.0", features = ["alloc"] }
 serde = { version = "1.0", features = ["derive"] }

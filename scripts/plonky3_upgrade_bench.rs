@@ -8,19 +8,29 @@ trait CheckedProof {
     fn checked(self) -> p3_uni_stark::Proof<Cfg>;
 }
 impl CheckedProof for p3_uni_stark::Proof<Cfg> {
-    fn checked(self) -> p3_uni_stark::Proof<Cfg> { self }
+    fn checked(self) -> p3_uni_stark::Proof<Cfg> {
+        self
+    }
 }
 impl<E: std::fmt::Debug> CheckedProof for Result<p3_uni_stark::Proof<Cfg>, E> {
-    fn checked(self) -> p3_uni_stark::Proof<Cfg> { self.expect("proving failed") }
+    fn checked(self) -> p3_uni_stark::Proof<Cfg> {
+        self.expect("proving failed")
+    }
 }
 
 fn number(name: &str, default: usize) -> usize {
-    let n = env::var(name).map(|s| s.parse().expect("positive integer")).unwrap_or(default);
+    let n = env::var(name)
+        .map(|s| s.parse().expect("positive integer"))
+        .unwrap_or(default);
     assert!(n > 0);
     n
 }
-fn path() -> String { env::var("SHORSTOP_PROOF_PATH").expect("SHORSTOP_PROOF_PATH required") }
-fn hex(bytes: &[u8]) -> String { bytes.iter().map(|b| format!("{b:02x}")).collect() }
+fn path() -> String {
+    env::var("SHORSTOP_PROOF_PATH").expect("SHORSTOP_PROOF_PATH required")
+}
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
 fn save(bytes: &[u8], start: Instant) {
     println!("api_seconds={:.9}", start.elapsed().as_secs_f64());
     println!("api_scope=setup+witness+proof+serialization");
@@ -38,7 +48,13 @@ fn sha512_prove() {
     let inputs = vec![(state, block); n];
     let trace = crate::sha512_air::generation::generate_trace::<Val>(&inputs);
     let config = make_config();
-    let proof = p3_uni_stark::prove(&config, &crate::sha512_air::air::Sha512Air::default(), trace, &[]).checked();
+    let proof = p3_uni_stark::prove(
+        &config,
+        &crate::sha512_air::air::Sha512Air::default(),
+        trace,
+        &[],
+    )
+    .checked();
     let bytes = postcard::to_allocvec(&proof).expect("serialize proof");
     save(&bytes, start);
 }
@@ -50,7 +66,13 @@ fn sha512_verify() {
     let start = Instant::now();
     let proof: p3_uni_stark::Proof<Cfg> = postcard::from_bytes(&bytes).expect("decode proof");
     let config = make_config();
-    p3_uni_stark::verify(&config, &crate::sha512_air::air::Sha512Air::default(), &proof, &[]).expect("verify proof");
+    p3_uni_stark::verify(
+        &config,
+        &crate::sha512_air::air::Sha512Air::default(),
+        &proof,
+        &[],
+    )
+    .expect("verify proof");
     println!("api_seconds={:.9}", start.elapsed().as_secs_f64());
     println!("api_scope=deserialization+setup+verification");
     println!("verification_accepted=true");
@@ -69,7 +91,8 @@ fn pipeline_prove() {
         crate::bip39_to_solana::prove_with_iterations(
             mnemonic, &[0; 32], &[0; 32], 0, 0, iterations,
         )
-    }.expect("prove pipeline");
+    }
+    .expect("prove pipeline");
     save(&bytes, start);
 }
 

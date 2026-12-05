@@ -10,11 +10,11 @@
 
 #![cfg(test)]
 
+use crate::lookup_compat::Lookup;
+use crate::lookup_compat::LookupAir;
 use p3_air::{Air, BaseAir};
 use p3_batch_stark::{prove_batch, verify_batch, ProverData, StarkInstance};
 use p3_field::{Field, PrimeCharacteristicRing, PrimeField32};
-use crate::lookup_compat::Lookup;
-use crate::lookup_compat::LookupAir;
 use p3_matrix::dense::RowMajorMatrix;
 use sha2::{Digest, Sha512};
 
@@ -55,7 +55,9 @@ impl<F: PrimeCharacteristicRing + Clone + Send + Sync> BaseAir<F> for FullChainA
     fn main_next_row_columns(&self) -> Vec<usize> {
         match self {
             Self::Sha512(inner) => <Sha512Air as BaseAir<F>>::main_next_row_columns(inner),
-            Self::HmacKeysched(inner) => <HmacKeyschedAir as BaseAir<F>>::main_next_row_columns(inner),
+            Self::HmacKeysched(inner) => {
+                <HmacKeyschedAir as BaseAir<F>>::main_next_row_columns(inner)
+            }
             Self::Pbkdf2Hmac(inner) => <Pbkdf2HmacAir as BaseAir<F>>::main_next_row_columns(inner),
             Self::Pbkdf2(inner) => <Pbkdf2Air as BaseAir<F>>::main_next_row_columns(inner),
         }
@@ -66,18 +68,14 @@ impl<F: PrimeCharacteristicRing + Clone + Send + Sync> BaseAir<F> for FullChainA
             Self::HmacKeysched(inner) => {
                 <HmacKeyschedAir as BaseAir<F>>::max_constraint_degree(inner)
             }
-            Self::Pbkdf2Hmac(inner) => {
-                <Pbkdf2HmacAir as BaseAir<F>>::max_constraint_degree(inner)
-            }
+            Self::Pbkdf2Hmac(inner) => <Pbkdf2HmacAir as BaseAir<F>>::max_constraint_degree(inner),
             Self::Pbkdf2(inner) => <Pbkdf2Air as BaseAir<F>>::max_constraint_degree(inner),
         }
     }
     fn preprocessed_width(&self) -> usize {
         match self {
             Self::Sha512(inner) => <Sha512Air as BaseAir<F>>::preprocessed_width(inner),
-            Self::HmacKeysched(inner) => {
-                <HmacKeyschedAir as BaseAir<F>>::preprocessed_width(inner)
-            }
+            Self::HmacKeysched(inner) => <HmacKeyschedAir as BaseAir<F>>::preprocessed_width(inner),
             Self::Pbkdf2Hmac(inner) => <Pbkdf2HmacAir as BaseAir<F>>::preprocessed_width(inner),
             Self::Pbkdf2(inner) => <Pbkdf2Air as BaseAir<F>>::preprocessed_width(inner),
         }
@@ -86,35 +84,27 @@ impl<F: PrimeCharacteristicRing + Clone + Send + Sync> BaseAir<F> for FullChainA
     fn preprocessed_trace(&self) -> Option<RowMajorMatrix<F>> {
         match self {
             Self::Sha512(inner) => <Sha512Air as BaseAir<F>>::preprocessed_trace(inner),
-            Self::HmacKeysched(inner) => {
-                <HmacKeyschedAir as BaseAir<F>>::preprocessed_trace(inner)
-            }
+            Self::HmacKeysched(inner) => <HmacKeyschedAir as BaseAir<F>>::preprocessed_trace(inner),
             Self::Pbkdf2Hmac(inner) => <Pbkdf2HmacAir as BaseAir<F>>::preprocessed_trace(inner),
             Self::Pbkdf2(inner) => <Pbkdf2Air as BaseAir<F>>::preprocessed_trace(inner),
         }
     }
     fn preprocessed_next_row_columns(&self) -> Vec<usize> {
         match self {
-            Self::Sha512(inner) => {
-                <Sha512Air as BaseAir<F>>::preprocessed_next_row_columns(inner)
-            }
+            Self::Sha512(inner) => <Sha512Air as BaseAir<F>>::preprocessed_next_row_columns(inner),
             Self::HmacKeysched(inner) => {
                 <HmacKeyschedAir as BaseAir<F>>::preprocessed_next_row_columns(inner)
             }
             Self::Pbkdf2Hmac(inner) => {
                 <Pbkdf2HmacAir as BaseAir<F>>::preprocessed_next_row_columns(inner)
             }
-            Self::Pbkdf2(inner) => {
-                <Pbkdf2Air as BaseAir<F>>::preprocessed_next_row_columns(inner)
-            }
+            Self::Pbkdf2(inner) => <Pbkdf2Air as BaseAir<F>>::preprocessed_next_row_columns(inner),
         }
     }
     fn num_public_values(&self) -> usize {
         match self {
             Self::Sha512(inner) => <Sha512Air as BaseAir<F>>::num_public_values(inner),
-            Self::HmacKeysched(inner) => {
-                <HmacKeyschedAir as BaseAir<F>>::num_public_values(inner)
-            }
+            Self::HmacKeysched(inner) => <HmacKeyschedAir as BaseAir<F>>::num_public_values(inner),
             Self::Pbkdf2Hmac(inner) => <Pbkdf2HmacAir as BaseAir<F>>::num_public_values(inner),
             Self::Pbkdf2(inner) => <Pbkdf2Air as BaseAir<F>>::num_public_values(inner),
         }
@@ -230,8 +220,7 @@ fn pbkdf2_air_emits_correct_seed_for_small_chain() {
         for word_index in 0..STATE_WORDS {
             let mut word_value: u64 = 0;
             for limb_index in 0..4 {
-                let limb_u32 = keysched_pv[offset + word_index * 4 + limb_index]
-                    .as_canonical_u32();
+                let limb_u32 = keysched_pv[offset + word_index * 4 + limb_index].as_canonical_u32();
                 word_value |= (limb_u32 as u64) << (limb_index * 16);
             }
             state[word_index] = word_value;
@@ -294,8 +283,8 @@ fn pbkdf2_air_emits_correct_seed_for_small_chain() {
     ];
 
     let config = make_config();
-    let prover_data =
-        ProverData::from_airs_and_degrees(&config, &mut airs, &ext_log_heights).expect("valid STARK proving inputs");
+    let prover_data = ProverData::from_airs_and_degrees(&config, &mut airs, &ext_log_heights)
+        .expect("valid STARK proving inputs");
     let traces = [
         &sha_trace,
         &keysched.trace,
@@ -310,8 +299,7 @@ fn pbkdf2_air_emits_correct_seed_for_small_chain() {
     ];
 
     let common = &prover_data.common;
-    let instances =
-        StarkInstance::new_multiple(&airs, &traces, &public_values_per_instance);
+    let instances = StarkInstance::new_multiple(&airs, &traces, &public_values_per_instance);
     let proof = prove_batch(&config, &instances, &prover_data).expect("valid STARK proving inputs");
 
     let public_values_for_verify = vec![

@@ -27,11 +27,11 @@
 
 use core::borrow::Borrow;
 
+use crate::lookup_compat::Lookup;
+use crate::lookup_compat::LookupAir;
 use p3_air::{Air, BaseAir};
 use p3_batch_stark::{prove_batch, verify_batch, ProverData, StarkInstance};
 use p3_field::{Field, PrimeCharacteristicRing, PrimeField32};
-use crate::lookup_compat::Lookup;
-use crate::lookup_compat::LookupAir;
 use p3_matrix::dense::RowMajorMatrix;
 
 use crate::hmac_air::constants::{IPAD_BYTE, OPAD_BYTE};
@@ -39,11 +39,11 @@ use crate::hmac_air::keysched::{
     generate_keysched_witness, public_values, HmacKeyschedAir, HmacKeyschedCols,
     KEYSCHED_TRACE_HEIGHT, NUM_HMAC_KEYSCHED_COLS, NUM_PUBLIC_VALUES,
 };
-use crate::sha512_air::columns::NUM_SHA512_COLS;
-use crate::sha512_air::generation::{fill_row_u64, h_out_bytes_be};
 use crate::sha512_air::air::Sha512Air;
+use crate::sha512_air::columns::NUM_SHA512_COLS;
 use crate::sha512_air::constants::{BLOCK_WORDS, SHA512_IV, STATE_WORDS};
 use crate::sha512_air::generation::generate_trace as generate_sha512_trace;
+use crate::sha512_air::generation::{fill_row_u64, h_out_bytes_be};
 use crate::{make_config, Val};
 
 // ── Test-local BatchedAir enum (Sha512 + HmacKeysched) ─────────────────
@@ -69,7 +69,9 @@ impl<F: PrimeCharacteristicRing + Clone + Send + Sync> BaseAir<F> for KeyschedBa
     fn main_next_row_columns(&self) -> Vec<usize> {
         match self {
             Self::Sha512(inner) => <Sha512Air as BaseAir<F>>::main_next_row_columns(inner),
-            Self::HmacKeysched(inner) => <HmacKeyschedAir as BaseAir<F>>::main_next_row_columns(inner),
+            Self::HmacKeysched(inner) => {
+                <HmacKeyschedAir as BaseAir<F>>::main_next_row_columns(inner)
+            }
         }
     }
 
@@ -85,26 +87,20 @@ impl<F: PrimeCharacteristicRing + Clone + Send + Sync> BaseAir<F> for KeyschedBa
     fn preprocessed_width(&self) -> usize {
         match self {
             Self::Sha512(inner) => <Sha512Air as BaseAir<F>>::preprocessed_width(inner),
-            Self::HmacKeysched(inner) => {
-                <HmacKeyschedAir as BaseAir<F>>::preprocessed_width(inner)
-            }
+            Self::HmacKeysched(inner) => <HmacKeyschedAir as BaseAir<F>>::preprocessed_width(inner),
         }
     }
 
     fn preprocessed_trace(&self) -> Option<RowMajorMatrix<F>> {
         match self {
             Self::Sha512(inner) => <Sha512Air as BaseAir<F>>::preprocessed_trace(inner),
-            Self::HmacKeysched(inner) => {
-                <HmacKeyschedAir as BaseAir<F>>::preprocessed_trace(inner)
-            }
+            Self::HmacKeysched(inner) => <HmacKeyschedAir as BaseAir<F>>::preprocessed_trace(inner),
         }
     }
 
     fn preprocessed_next_row_columns(&self) -> Vec<usize> {
         match self {
-            Self::Sha512(inner) => {
-                <Sha512Air as BaseAir<F>>::preprocessed_next_row_columns(inner)
-            }
+            Self::Sha512(inner) => <Sha512Air as BaseAir<F>>::preprocessed_next_row_columns(inner),
             Self::HmacKeysched(inner) => {
                 <HmacKeyschedAir as BaseAir<F>>::preprocessed_next_row_columns(inner)
             }
@@ -114,9 +110,7 @@ impl<F: PrimeCharacteristicRing + Clone + Send + Sync> BaseAir<F> for KeyschedBa
     fn num_public_values(&self) -> usize {
         match self {
             Self::Sha512(inner) => <Sha512Air as BaseAir<F>>::num_public_values(inner),
-            Self::HmacKeysched(inner) => {
-                <HmacKeyschedAir as BaseAir<F>>::num_public_values(inner)
-            }
+            Self::HmacKeysched(inner) => <HmacKeyschedAir as BaseAir<F>>::num_public_values(inner),
         }
     }
 }
@@ -235,13 +229,13 @@ fn hmac_keysched_paired_with_sha512_passes_batched_verify() {
         &config,
         &mut airs,
         &[SHA512_EXT_LOG_HEIGHT, KEYSCHED_EXT_LOG_HEIGHT],
-    ).expect("valid STARK proving inputs");
+    )
+    .expect("valid STARK proving inputs");
     let traces = [&sha_trace, &keysched_witness.trace];
     let public_values_per_instance = [Vec::<Val>::new(), pv_vector.clone()];
 
     let common = &prover_data.common;
-    let instances =
-        StarkInstance::new_multiple(&airs, &traces, &public_values_per_instance);
+    let instances = StarkInstance::new_multiple(&airs, &traces, &public_values_per_instance);
     let proof = prove_batch(&config, &instances, &prover_data).expect("valid STARK proving inputs");
 
     let public_values_for_verify = vec![Vec::<Val>::new(), pv_vector];
@@ -286,4 +280,3 @@ fn keysched_witness_h_out_matches_sha512_reference() {
         "keysched row 0 h_out must equal SHA-512(IV, K' ⊕ ipad) byte-for-byte"
     );
 }
-

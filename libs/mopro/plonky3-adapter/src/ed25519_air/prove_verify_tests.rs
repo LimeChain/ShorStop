@@ -19,11 +19,11 @@
 
 #![cfg(test)]
 
-use p3_batch_stark::{ProverData, StarkInstance, prove_batch, verify_batch};
+use p3_batch_stark::{prove_batch, verify_batch, ProverData, StarkInstance};
 
 use crate::ed25519_air::prove_verify_helpers::build_batched_inputs;
 use crate::range_check_u16_air::constants::TABLE_LOG_HEIGHT;
-use crate::{Val, make_config};
+use crate::{make_config, Val};
 
 /// $\log_2$ of the **extended** ed25519 trace height as `from_airs_and_degrees`
 /// expects. The extended degree includes the ZK-padding factor of our
@@ -56,15 +56,17 @@ fn prove_batch_and_verify_batch_succeeds_for_clamped_scalar() {
     let prover_data = ProverData::from_airs_and_degrees(
         &config,
         &mut inputs.airs,
-        &[ED25519_EXT_TRACE_LOG_HEIGHT, RANGE_CHECK_EXT_TABLE_LOG_HEIGHT],
-    ).expect("valid STARK proving inputs");
+        &[
+            ED25519_EXT_TRACE_LOG_HEIGHT,
+            RANGE_CHECK_EXT_TABLE_LOG_HEIGHT,
+        ],
+    )
+    .expect("valid STARK proving inputs");
     let traces = [&inputs.ed25519_trace, &inputs.range_check_trace];
-    let public_values_per_instance =
-        [inputs.ed25519_public_values.clone(), Vec::<Val>::new()];
+    let public_values_per_instance = [inputs.ed25519_public_values.clone(), Vec::<Val>::new()];
 
     let common = &prover_data.common;
-    let instances =
-        StarkInstance::new_multiple(&inputs.airs, &traces, &public_values_per_instance);
+    let instances = StarkInstance::new_multiple(&inputs.airs, &traces, &public_values_per_instance);
     let proof = prove_batch(&config, &instances, &prover_data).expect("valid STARK proving inputs");
 
     let public_values = vec![inputs.ed25519_public_values, Vec::<Val>::new()];
@@ -91,15 +93,17 @@ fn prove_batch_and_verify_batch_succeeds_for_dense_clamped_scalar() {
     let prover_data = ProverData::from_airs_and_degrees(
         &config,
         &mut inputs.airs,
-        &[ED25519_EXT_TRACE_LOG_HEIGHT, RANGE_CHECK_EXT_TABLE_LOG_HEIGHT],
-    ).expect("valid STARK proving inputs");
+        &[
+            ED25519_EXT_TRACE_LOG_HEIGHT,
+            RANGE_CHECK_EXT_TABLE_LOG_HEIGHT,
+        ],
+    )
+    .expect("valid STARK proving inputs");
     let traces = [&inputs.ed25519_trace, &inputs.range_check_trace];
-    let public_values_per_instance =
-        [inputs.ed25519_public_values.clone(), Vec::<Val>::new()];
+    let public_values_per_instance = [inputs.ed25519_public_values.clone(), Vec::<Val>::new()];
 
     let common = &prover_data.common;
-    let instances =
-        StarkInstance::new_multiple(&inputs.airs, &traces, &public_values_per_instance);
+    let instances = StarkInstance::new_multiple(&inputs.airs, &traces, &public_values_per_instance);
     let proof = prove_batch(&config, &instances, &prover_data).expect("valid STARK proving inputs");
 
     let public_values = vec![inputs.ed25519_public_values, Vec::<Val>::new()];

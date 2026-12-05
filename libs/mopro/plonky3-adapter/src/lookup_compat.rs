@@ -48,9 +48,7 @@ pub trait LookupAir<F: Field> {
     fn register_lookup(&mut self, kind: Kind, inputs: &[LookupInput<F>]) -> Lookup<F> {
         let (element_exprs, multiplicities_exprs) = inputs
             .iter()
-            .map(|(fields, mult, direction)| {
-                (fields.clone(), direction.multiplicity(mult.clone()))
-            })
+            .map(|(fields, mult, direction)| (fields.clone(), direction.multiplicity(mult.clone())))
             .unzip();
         Lookup {
             kind,
@@ -77,7 +75,10 @@ where
 {
     let mut declaration = air.clone();
     for lookup in declaration.get_lookups() {
-        assert_eq!(lookup.element_exprs.len(), lookup.multiplicities_exprs.len());
+        assert_eq!(
+            lookup.element_exprs.len(),
+            lookup.multiplicities_exprs.len()
+        );
         assert_eq!(lookup.element_exprs.len(), lookup.directions.len());
         let tuples = lookup
             .element_exprs
@@ -96,7 +97,11 @@ where
             .collect::<Vec<_>>();
         match lookup.kind {
             Kind::Global(name) => {
-                assert_eq!(tuples.len(), 1, "legacy global lookup must contain one tuple");
+                assert_eq!(
+                    tuples.len(),
+                    1,
+                    "legacy global lookup must contain one tuple"
+                );
                 for (fields, count) in tuples {
                     builder.push_interaction(&name, fields, count);
                 }
@@ -153,7 +158,10 @@ mod tests {
     #[test]
     fn preserves_legacy_signs_and_emits_ordered_interactions() {
         let legacy = Declarations.get_lookups();
-        assert_eq!(constant_value(&legacy[0].multiplicities_exprs[0]), F::NEG_ONE);
+        assert_eq!(
+            constant_value(&legacy[0].multiplicities_exprs[0]),
+            F::NEG_ONE
+        );
         assert_eq!(constant_value(&legacy[1].multiplicities_exprs[0]), F::ONE);
 
         let mut builder = InteractionSymbolicBuilder::<F, F>::new(AirLayout::default());

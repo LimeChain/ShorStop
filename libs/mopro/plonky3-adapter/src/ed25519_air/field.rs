@@ -104,8 +104,7 @@ impl FieldLimbs {
         let mut sum_limbs = [0u32; NUM_LIMBS];
         let mut carry: u32 = 0;
         for limb_index in 0..NUM_LIMBS {
-            let limb_sum =
-                self.0[limb_index] as u32 + other.0[limb_index] as u32 + carry;
+            let limb_sum = self.0[limb_index] as u32 + other.0[limb_index] as u32 + carry;
             sum_limbs[limb_index] = limb_sum & (LIMB_MASK as u32);
             carry = limb_sum >> LIMB_BITS;
         }
@@ -135,8 +134,7 @@ impl FieldLimbs {
         let mut difference_limbs = [0i64; NUM_LIMBS];
         let mut borrow: i64 = 0;
         for limb_index in 0..NUM_LIMBS {
-            let signed_difference =
-                self.0[limb_index] as i64 - other.0[limb_index] as i64 - borrow;
+            let signed_difference = self.0[limb_index] as i64 - other.0[limb_index] as i64 - borrow;
             if signed_difference < 0 {
                 difference_limbs[limb_index] = signed_difference + (LIMB_BASE as i64);
                 borrow = 1;
@@ -224,8 +222,7 @@ impl FieldLimbs {
         if reduction_accumulator[NUM_LIMBS] != 0 {
             let mut residual_carry = 38 * reduction_accumulator[NUM_LIMBS];
             for limb_index in 0..NUM_LIMBS {
-                let limb_with_carry =
-                    reduction_accumulator[limb_index] + residual_carry;
+                let limb_with_carry = reduction_accumulator[limb_index] + residual_carry;
                 reduction_accumulator[limb_index] = limb_with_carry & (LIMB_MASK as i64);
                 residual_carry = limb_with_carry >> LIMB_BITS;
                 if residual_carry == 0 {
@@ -324,7 +321,10 @@ mod tests {
     #[test]
     fn p_minus_one_plus_one_is_zero() {
         let prime_minus_one_value = prime_minus_one();
-        assert_eq!(prime_minus_one_value.add(&FieldLimbs::ONE), FieldLimbs::ZERO);
+        assert_eq!(
+            prime_minus_one_value.add(&FieldLimbs::ONE),
+            FieldLimbs::ZERO
+        );
     }
 
     #[test]

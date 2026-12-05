@@ -85,7 +85,8 @@ fn chain_sha_symbolically_inferred_constraint_degree_is_three() {
         crate::sha512_air::columns::NUM_SHA512_PREPROCESSED_COLS,
         "batch symbolic fixture must include the real-row selector"
     );
-    let lookups = Lookups::<BabyBear>::from_air::<crate::Challenge, _>(&air);
+    let lookups = Lookups::<BabyBear>::from_air::<crate::Challenge, _>(&air)
+        .expect("canonical SHA lookup tuple widths");
     assert_eq!(
         lookups.len(),
         1,

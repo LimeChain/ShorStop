@@ -26,7 +26,7 @@
 
 #![cfg(test)]
 
-use p3_batch_stark::{ProverData, StarkInstance, prove_batch, verify_batch};
+use p3_batch_stark::{prove_batch, verify_batch, ProverData, StarkInstance};
 use sha2::{Digest, Sha512};
 
 use crate::ed25519_air::generation::generate_trace as generate_ed25519_trace;
@@ -35,7 +35,7 @@ use crate::ed25519_air::prove_verify_tests::{
     ED25519_EXT_TRACE_LOG_HEIGHT, RANGE_CHECK_EXT_TABLE_LOG_HEIGHT,
 };
 use crate::ed25519_air::test_helpers::compress;
-use crate::{Val, make_config};
+use crate::{make_config, Val};
 
 /// A pinned RFC 8032 §7.1 test vector. `expected_public_key` is the
 /// 32-byte canonical compressed form of $[s] B$ where $s$ is derived
@@ -124,8 +124,7 @@ fn derive_clamped_scalar(secret_key: &[u8; 32]) -> [u8; 32] {
 /// compressed final accumulator equals the published public key.
 fn assert_trace_recovers_rfc_public_key(vector: &Rfc8032Vector) {
     let clamped_scalar_bytes = derive_clamped_scalar(&vector.secret_key);
-    let (_unused_trace, final_accumulator) =
-        generate_ed25519_trace::<Val>(&clamped_scalar_bytes);
+    let (_unused_trace, final_accumulator) = generate_ed25519_trace::<Val>(&clamped_scalar_bytes);
     let recovered_public_key_bytes = compress(&final_accumulator);
     assert_eq!(
         recovered_public_key_bytes, vector.expected_public_key,
@@ -183,15 +182,17 @@ fn rfc8032_test_1_prove_batch_and_verify_batch_succeeds() {
     let prover_data = ProverData::from_airs_and_degrees(
         &config,
         &mut inputs.airs,
-        &[ED25519_EXT_TRACE_LOG_HEIGHT, RANGE_CHECK_EXT_TABLE_LOG_HEIGHT],
-    ).expect("valid STARK proving inputs");
+        &[
+            ED25519_EXT_TRACE_LOG_HEIGHT,
+            RANGE_CHECK_EXT_TABLE_LOG_HEIGHT,
+        ],
+    )
+    .expect("valid STARK proving inputs");
     let traces = [&inputs.ed25519_trace, &inputs.range_check_trace];
-    let public_values_per_instance =
-        [inputs.ed25519_public_values.clone(), Vec::<Val>::new()];
+    let public_values_per_instance = [inputs.ed25519_public_values.clone(), Vec::<Val>::new()];
 
     let common = &prover_data.common;
-    let instances =
-        StarkInstance::new_multiple(&inputs.airs, &traces, &public_values_per_instance);
+    let instances = StarkInstance::new_multiple(&inputs.airs, &traces, &public_values_per_instance);
     let proof = prove_batch(&config, &instances, &prover_data).expect("valid STARK proving inputs");
 
     let public_values = vec![inputs.ed25519_public_values, Vec::<Val>::new()];

@@ -14,18 +14,18 @@
 
 pub mod batched_air;
 pub mod bip39_to_solana;
-pub mod solana_address;
-pub mod private_links;
+pub mod bip39_to_solana_air;
 pub mod chain_layout;
 #[cfg(test)]
 mod corrected_fixture_data;
-pub mod bip39_to_solana_air;
 pub mod ed25519_air;
 pub mod hmac_air;
 pub mod pbkdf2_air;
+pub mod private_links;
 pub mod range_check_u16_air;
 pub mod sha512_air;
 pub mod slip10_air;
+pub mod solana_address;
 
 #[cfg(test)]
 mod bench_split;
@@ -35,6 +35,9 @@ mod bench_split;
 mod upgrade_bench;
 
 mod lookup_compat;
+
+#[cfg(test)]
+mod lookup_privacy_tests;
 
 use core::borrow::Borrow;
 
@@ -47,15 +50,15 @@ use p3_field::extension::BinomialExtensionField;
 use p3_field::{PrimeCharacteristicRing, PrimeField32, PrimeField64};
 use p3_fri::{FriParameters, HidingFriPcs};
 use p3_keccak::{Keccak256Hash, KeccakF};
-use p3_keccak_air::{KeccakAir, generate_trace_rows};
+use p3_keccak_air::{generate_trace_rows, KeccakAir};
 use p3_matrix::dense::RowMajorMatrix;
 use p3_merkle_tree::MerkleTreeHidingMmcs;
 use p3_symmetric::{CompressionFunctionFromHasher, PaddingFreeSponge, SerializingHasher};
-use p3_uni_stark::{StarkConfig, prove, verify};
-use rand::SeedableRng;
+use p3_uni_stark::{prove, verify, StarkConfig};
 use rand::rand_core::UnwrapErr;
 use rand::rngs::SysRng;
 use rand::RngExt;
+use rand::SeedableRng;
 use serde::{Deserialize, Serialize};
 
 /// Seed a fresh `SecureRng` from OS entropy. Performs `O(1)` `getentropy`
@@ -230,32 +233,13 @@ fn make_config_with_rngs(mmcs_rng: SecureRng, fri_rng: SecureRng, mask_rng: Secu
     let fri_mmcs = ValMmcs::new(field_hash, compress, 0, fri_rng);
     let challenge_mmcs = ChallengeMmcs::new(fri_mmcs);
     let dft = Dft::default();
-    // FRI parameters chosen so the FRI-query soundness term clears
-    // 128-bit post-quantum security under two strong interpretations
-    // simultaneously:
-    //
-    //   1. Conjectured FRI (BCIKS list-decoding to capacity) +
-    //      full-Grover-halving model: λ_pq = (lb·nq + pow)/2 capped
-    //      by digest/2. (3·78 + 24)/2 = 129 → capped at 128 by the
-    //      256-bit Keccak digest's Grover-preimage bound.
-    //
-    //   2. Johnson-bound FRI (provable, no proximity-gap conjecture) +
-    //      refined-Grover (only search components halve):
-    //      λ_pq = (lb/2)·nq + pow/2 = 117 + 12 = 129 → also 128-capped.
-    //
-    // Scope of the 128-PQ claim: it covers the FRI query-soundness
-    // term, the PoW grinding term, and the Keccak Merkle digest under
-    // Grover preimage attack. The full per-regime, per-cap arithmetic
-    // is auditable via `scripts/fri_pq_security.py`.
-    //
-    // Known weaker term at these parameters: the BCIKS proximity-gap
-    // term `|BAD|/|F^k|` (with |BAD| ≤ d ≈ 2^20 and ext degree 4,
-    // |F^k| ≈ 2^124) gives a Grover sqrt-search PQ cap of ~52. Whether
-    // that cap is a binding constraint for ShorStop's adversary model
-    // is a separate question; tightening it to a strict 128 PQ would
-    // require raising the extension degree or moving to a larger base
-    // field, both of which are field-migration-scale changes rather
-    // than parameter tweaks.
+    // Parameters retained from the recorded benchmark profile.
+    // These are not an established end-to-end post-quantum security level.
+    // A concrete analysis must compose FRI, lookup fingerprinting and masking,
+    // polynomial/field terms, Fiat-Shamir losses, and quantum hash binding.
+    // In particular, the quartic BabyBear field has only 123.63 bits of entropy;
+    // the 256-bit digest's quantum collision bound differs from preimage search.
+    // See docs/plonky3-lookup-privacy.md for the profile and stated limits.
     let fri_params = FriParameters {
         log_blowup: 3,
         log_final_poly_len: 0,
@@ -314,7 +298,8 @@ pub fn prove_fibonacci(num_steps: u32) -> Result<Vec<u8>, Plonky3Error> {
     let pis = vec![Val::ZERO, Val::ONE, final_right];
 
     let config = make_config();
-    let proof = prove(&config, &FibonacciAir, trace, &pis).map_err(|e| Plonky3Error::Prove(format!("{e:?}")))?;
+    let proof = prove(&config, &FibonacciAir, trace, &pis)
+        .map_err(|e| Plonky3Error::Prove(format!("{e:?}")))?;
 
     let proof_bytes =
         postcard::to_allocvec(&proof).map_err(|e| Plonky3Error::Encode(e.to_string()))?;
@@ -346,7 +331,8 @@ pub fn prove_keccak_perms(num_perms: u32) -> Result<Vec<u8>, Plonky3Error> {
     let trace = generate_trace_rows::<Val>(inputs, 1);
 
     let config = make_config();
-    let proof = prove(&config, &KeccakAir {}, trace, &[]).map_err(|e| Plonky3Error::Prove(format!("{e:?}")))?;
+    let proof = prove(&config, &KeccakAir {}, trace, &[])
+        .map_err(|e| Plonky3Error::Prove(format!("{e:?}")))?;
     postcard::to_allocvec(&proof).map_err(|e| Plonky3Error::Encode(e.to_string()))
 }
 
@@ -376,7 +362,8 @@ pub fn prove_sha512_compressions(num_compressions: u32) -> Result<Vec<u8>, Plonk
     let trace = sha512_air::generation::generate_trace::<Val>(&inputs);
 
     let config = make_config();
-    let proof = prove(&config, &sha512_air::air::Sha512Air::default(), trace, &[]).map_err(|e| Plonky3Error::Prove(format!("{e:?}")))?;
+    let proof = prove(&config, &sha512_air::air::Sha512Air::default(), trace, &[])
+        .map_err(|e| Plonky3Error::Prove(format!("{e:?}")))?;
     postcard::to_allocvec(&proof).map_err(|e| Plonky3Error::Encode(e.to_string()))
 }
 
@@ -388,15 +375,16 @@ pub fn prove_sha512_compressions(num_compressions: u32) -> Result<Vec<u8>, Plonk
 fn prove_sha512_one_fixed(input: ([u64; 8], [u64; 16])) -> Result<Vec<u8>, Plonky3Error> {
     let trace = sha512_air::generation::generate_trace::<Val>(&[input]);
     let config = make_config();
-    let proof = prove(&config, &sha512_air::air::Sha512Air::default(), trace, &[]).map_err(|e| Plonky3Error::Prove(format!("{e:?}")))?;
+    let proof = prove(&config, &sha512_air::air::Sha512Air::default(), trace, &[])
+        .map_err(|e| Plonky3Error::Prove(format!("{e:?}")))?;
     postcard::to_allocvec(&proof).map_err(|e| Plonky3Error::Encode(e.to_string()))
 }
 
 /// Verify a proof produced by `prove_sha512_compressions`. Returns
 /// `Ok(false)` if the proof is well-formed but rejected.
 pub fn verify_sha512_compressions(proof_bytes: &[u8]) -> Result<bool, Plonky3Error> {
-    let proof: p3_uni_stark::Proof<Cfg> = postcard::from_bytes(proof_bytes)
-        .map_err(|e| Plonky3Error::Decode(e.to_string()))?;
+    let proof: p3_uni_stark::Proof<Cfg> =
+        postcard::from_bytes(proof_bytes).map_err(|e| Plonky3Error::Decode(e.to_string()))?;
     let config = make_config();
     Ok(verify(&config, &sha512_air::air::Sha512Air::default(), &proof, &[]).is_ok())
 }
@@ -601,10 +589,34 @@ mod tests {
         // Fixed nontrivial input. Specific value doesn't matter; the
         // point is that we run prove twice on identical witness data.
         let input: ([u64; 8], [u64; 16]) = (
-            [0x6a09e667f3bcc908, 0xbb67ae8584caa73b, 0x3c6ef372fe94f82b,
-             0xa54ff53a5f1d36f1, 0x510e527fade682d1, 0x9b05688c2b3e6c1f,
-             0x1f83d9abfb41bd6b, 0x5be0cd19137e2179],
-            [0x6162638000000000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x18],
+            [
+                0x6a09e667f3bcc908,
+                0xbb67ae8584caa73b,
+                0x3c6ef372fe94f82b,
+                0xa54ff53a5f1d36f1,
+                0x510e527fade682d1,
+                0x9b05688c2b3e6c1f,
+                0x1f83d9abfb41bd6b,
+                0x5be0cd19137e2179,
+            ],
+            [
+                0x6162638000000000,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0x18,
+            ],
         );
 
         let proof1 = prove_sha512_one_fixed(input).unwrap();

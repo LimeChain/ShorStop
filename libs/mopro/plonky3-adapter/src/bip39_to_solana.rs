@@ -112,9 +112,11 @@ const fn ext_log_for(real_height: usize) -> usize {
 }
 
 const ARTIFACT_MAGIC: [u8; 8] = *b"SHORSTOP";
-// Experiment profile: p3-0.8-combined-v1; incompatible with baseline and variants A-D.
-const ARTIFACT_VERSION: u32 = 7;
-const PROOF_ENGINE_VERSION: u32 = 800;
+// Versions 2 through 7 identify earlier profiles; version 8 is the
+// unoptimized masked-terminal profile. This combined circuit retains upstream
+// 62b2503's masked-terminal engine but has an incompatible circuit layout.
+const ARTIFACT_VERSION: u32 = 9;
+const PROOF_ENGINE_VERSION: u32 = 801;
 
 /// Versioned public statement and opaque native proof.
 #[derive(Serialize, Deserialize)]
@@ -945,7 +947,18 @@ fn private_chain_airs(c: usize) -> [ChainAir; 10] {
 }
 
 fn chain_ext_log_heights(c: usize) -> Result<[usize; 10], Plonky3Error> {
-    let rows = [2 * c, SMALL_SHA_COMPRESSIONS, 2, 2 * c, c, 20, 1, 256, 65536, 1];
+    let rows = [
+        2 * c,
+        SMALL_SHA_COMPRESSIONS,
+        2,
+        2 * c,
+        c,
+        20,
+        1,
+        256,
+        65536,
+        1,
+    ];
     let mut heights = [0; 10];
     for (height, real) in heights.iter_mut().zip(rows) {
         *height = crate::chain_layout::degree_bits(real)
@@ -1051,7 +1064,8 @@ mod tests {
             postcard::to_allocvec(&first.common.lookups).unwrap(),
             postcard::to_allocvec(&second.common.lookups).unwrap(),
         );
-        let unpacked = p3_lookup::Lookups::<Val>::from_air::<crate::Challenge, _>(&airs[0]);
+        let unpacked = p3_lookup::Lookups::<Val>::from_air::<crate::Challenge, _>(&airs[0])
+            .expect("canonical AIR lookup tuple widths");
         assert!(
             second.common.lookups[0].len() < unpacked.len(),
             "fixture must exercise same-bus packing"
@@ -1381,8 +1395,8 @@ mod corrected_tests {
     }
 
     #[test]
-    fn experiment_profile_rejects_other_artifacts_before_native_decoding() {
-        for version in [2, 3, 4, 5, 6] {
+    fn combined_profile_rejects_prior_artifacts_before_native_decoding() {
+        for version in 2..=8 {
             let mut artifact = empty_artifact();
             artifact.artifact_version = version;
             artifact.proof_bytes = vec![255];
@@ -1428,6 +1442,42 @@ mod corrected_tests {
     }
 
     #[test]
+    fn masked_lookup_profile_rejects_unmasked_headers_before_proof_decoding() {
+        for version in 2..=7 {
+            let mut artifact = empty_artifact();
+            artifact.artifact_version = version;
+            artifact.proof_engine_version = 800;
+            let error = verify_with_iterations(&postcard::to_allocvec(&artifact).unwrap(), 1)
+                .unwrap_err()
+                .to_string();
+            assert!(error.contains("header"), "{error}");
+        }
+        let mut artifact = empty_artifact();
+        artifact.proof_engine_version = 800;
+        let error = verify_with_iterations(&postcard::to_allocvec(&artifact).unwrap(), 1)
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("header"), "{error}");
+    }
+
+    #[test]
+    #[ignore = "requires a retained unmasked artifact; run under the bounded supervisor"]
+    fn masked_lookup_profile_rejects_retagged_legacy_proof() {
+        let path = std::env::var("SHORSTOP_LEGACY_ARTIFACT_PATH")
+            .expect("set the retained released-0.8.0 artifact path");
+        let bytes = std::fs::read(path).unwrap();
+        let mut old: Bip39ToSolanaArtifact = postcard::from_bytes(&bytes).unwrap();
+        assert_eq!(old.artifact_version, 2);
+        assert_eq!(old.proof_engine_version, 800);
+        let c = old.num_iterations as usize;
+        assert!(verify_with_iterations(&bytes, c).is_err());
+        old.artifact_version = ARTIFACT_VERSION;
+        old.proof_engine_version = PROOF_ENGINE_VERSION;
+        let retagged = postcard::to_allocvec(&old).unwrap();
+        assert!(verify_with_iterations(&retagged, c).is_err());
+    }
+
+    #[test]
     fn merged_small_sha_selector_has_exactly_23_real_rows() {
         assert_eq!(SMALL_SHA_COMPRESSIONS, 23);
         let air = &private_chain_airs(2048)[1];
@@ -1435,7 +1485,10 @@ mod corrected_tests {
         assert_eq!(prep.height(), 256);
         assert_eq!(prep.values.iter().filter(|&&v| v == Val::ONE).count(), 23);
         assert!(prep.values[23..].iter().all(|&v| v == Val::ZERO));
-        assert_eq!(<ChainAir as BaseAir<Val>>::max_constraint_degree(air), Some(3));
+        assert_eq!(
+            <ChainAir as BaseAir<Val>>::max_constraint_degree(air),
+            Some(3)
+        );
     }
 
     #[test]
@@ -1444,18 +1497,33 @@ mod corrected_tests {
             let declared = <ChainAir as BaseAir<Val>>::main_next_row_columns(&air);
             let expected = match &air {
                 ChainAir::Sha512(_) => Vec::new(),
-                ChainAir::HmacKeysched(x) => <HmacKeyschedAir as BaseAir<Val>>::main_next_row_columns(x),
-                ChainAir::Pbkdf2Hmac(x) => <Pbkdf2HmacAir as BaseAir<Val>>::main_next_row_columns(x),
+                ChainAir::HmacKeysched(x) => {
+                    <HmacKeyschedAir as BaseAir<Val>>::main_next_row_columns(x)
+                }
+                ChainAir::Pbkdf2Hmac(x) => {
+                    <Pbkdf2HmacAir as BaseAir<Val>>::main_next_row_columns(x)
+                }
                 ChainAir::Pbkdf2(x) => <Pbkdf2Air as BaseAir<Val>>::main_next_row_columns(x),
-                ChainAir::Slip10Hmac(x) => <Slip10HmacAir as BaseAir<Val>>::main_next_row_columns(x),
+                ChainAir::Slip10Hmac(x) => {
+                    <Slip10HmacAir as BaseAir<Val>>::main_next_row_columns(x)
+                }
                 ChainAir::Slip10(x) => <Slip10Air as BaseAir<Val>>::main_next_row_columns(x),
                 ChainAir::Ed25519(x) => <Ed25519Air as BaseAir<Val>>::main_next_row_columns(x),
-                ChainAir::RangeCheckU16(x) => <RangeCheckU16Air as BaseAir<Val>>::main_next_row_columns(x),
-                ChainAir::Bip39ToSolana(x) => <Bip39ToSolanaAir as BaseAir<Val>>::main_next_row_columns(x),
+                ChainAir::RangeCheckU16(x) => {
+                    <RangeCheckU16Air as BaseAir<Val>>::main_next_row_columns(x)
+                }
+                ChainAir::Bip39ToSolana(x) => {
+                    <Bip39ToSolanaAir as BaseAir<Val>>::main_next_row_columns(x)
+                }
             };
             assert_eq!(declared, expected);
         }
-        assert_eq!(<Sha512Air as BaseAir<Val>>::main_next_row_columns(&Sha512Air::new(SMALL_SHA_COMPRESSIONS)), Vec::<usize>::new());
+        assert_eq!(
+            <Sha512Air as BaseAir<Val>>::main_next_row_columns(&Sha512Air::new(
+                SMALL_SHA_COMPRESSIONS
+            )),
+            Vec::<usize>::new()
+        );
     }
 
     #[test]
@@ -1463,7 +1531,18 @@ mod corrected_tests {
         for c in [1, 2, 3, 127, 128, 129, 2048] {
             let airs = private_chain_airs(c);
             let heights = chain_ext_log_heights(c).unwrap();
-            let real = [2 * c, SMALL_SHA_COMPRESSIONS, 2, 2 * c, c, 20, 1, 256, 65536, 1];
+            let real = [
+                2 * c,
+                SMALL_SHA_COMPRESSIONS,
+                2,
+                2 * c,
+                c,
+                20,
+                1,
+                256,
+                65536,
+                1,
+            ];
             for (i, air) in airs.iter().enumerate() {
                 let prep = <ChainAir as BaseAir<Val>>::preprocessed_trace(air).unwrap();
                 assert_eq!(prep.height(), crate::chain_layout::trace_height(real[i]));
