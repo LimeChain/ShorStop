@@ -1,5 +1,5 @@
 rust:
-  directory: /Users/danielhalachev/ShorStop/libs/mopro/mopro-bindings
+  directory: ..
   manifestPath: Cargo.toml
 
 android:

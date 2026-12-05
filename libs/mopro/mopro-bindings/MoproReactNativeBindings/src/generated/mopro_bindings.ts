@@ -62,6 +62,61 @@ const uniffiIsDebug =
   false;
 // Public interface members begin here.
 
+/**
+ * Prove the Ethereum path `m/44'/60'/account'/change/address_index`.
+ * The destination and blockhash are bound as public context.
+ * This function does not validate blockhash freshness.
+ */
+export async function biniusProveBip39ToEthereum(mnemonicBytes: ArrayBuffer, pqDestinationAddress: ArrayBuffer, recentBlockhash: ArrayBuffer, accountIndex: /*u32*/number, changeIndex: /*u32*/number, addressIndex: /*u32*/number, asyncOpts_?: { signal: AbortSignal }): Promise<StarkProveResult> /*throws*/ {
+    const __stack = uniffiIsDebug ? new Error().stack : undefined;
+    try {
+        return await uniffiRustCallAsync(
+            /*rustCaller:*/ uniffiCaller,
+            /*rustFutureFunc:*/ () => {
+                return nativeModule().ubrn_uniffi_mopro_bindings_fn_func_binius_prove_bip39_to_ethereum(FfiConverterArrayBuffer.lower(mnemonicBytes),FfiConverterArrayBuffer.lower(pqDestinationAddress),FfiConverterArrayBuffer.lower(recentBlockhash),FfiConverterUInt32.lower(accountIndex),FfiConverterUInt32.lower(changeIndex),FfiConverterUInt32.lower(addressIndex)
+                );
+            },
+            /*pollFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_poll_rust_buffer,
+            /*cancelFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_cancel_rust_buffer,
+            /*completeFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_complete_rust_buffer,
+            /*freeFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_free_rust_buffer,
+            /*liftFunc:*/ FfiConverterTypeStarkProveResult.lift.bind(FfiConverterTypeStarkProveResult),
+            /*liftString:*/ FfiConverterString.lift,
+            /*asyncOpts:*/ asyncOpts_,
+            /*errorHandler:*/ FfiConverterTypeMoproError.lift.bind(FfiConverterTypeMoproError)
+        );
+    } catch (__error: any) {
+        if (uniffiIsDebug && __error instanceof Error) {
+            __error.stack = __stack;
+        }
+        throw __error;
+    }
+    }
+export async function biniusVerifyBip39ToEthereum(artifact: ArrayBuffer, asyncOpts_?: { signal: AbortSignal }): Promise<Bip39ToEthereumVerification> /*throws*/ {
+    const __stack = uniffiIsDebug ? new Error().stack : undefined;
+    try {
+        return await uniffiRustCallAsync(
+            /*rustCaller:*/ uniffiCaller,
+            /*rustFutureFunc:*/ () => {
+                return nativeModule().ubrn_uniffi_mopro_bindings_fn_func_binius_verify_bip39_to_ethereum(FfiConverterArrayBuffer.lower(artifact)
+                );
+            },
+            /*pollFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_poll_rust_buffer,
+            /*cancelFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_cancel_rust_buffer,
+            /*completeFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_complete_rust_buffer,
+            /*freeFunc:*/ nativeModule().ubrn_ffi_mopro_bindings_rust_future_free_rust_buffer,
+            /*liftFunc:*/ FfiConverterTypeBip39ToEthereumVerification.lift.bind(FfiConverterTypeBip39ToEthereumVerification),
+            /*liftString:*/ FfiConverterString.lift,
+            /*asyncOpts:*/ asyncOpts_,
+            /*errorHandler:*/ FfiConverterTypeMoproError.lift.bind(FfiConverterTypeMoproError)
+        );
+    } catch (__error: any) {
+        if (uniffiIsDebug && __error instanceof Error) {
+            __error.stack = __stack;
+        }
+        throw __error;
+    }
+    }
 export function generateCircomProof(zkeyPath: string, circuitInputs: string, proofLib: ProofLib): CircomProofResult /*throws*/ {
     return FfiConverterTypeCircomProofResult.lift(
         uniffiCaller.rustCallWithError(
@@ -163,9 +218,9 @@ export function moproHelloWorld(): string {
  * classical wallet default at `m/44'/501'/0'/0'`. The adapter applies
  * SLIP-0010 hardening (`| 0x80000000`) internally — callers pass the
  * raw index.
- * `num_iterations` is the PBKDF2 round count: BIP-39 production is
- * 2048, tests may pass smaller values (e.g. 1 — the constraint shape
- * is identical, only PBKDF2 / SHA-512 trace heights shrink).
+ * `num_iterations` must be 2048.
+ * Reduced profiles remain available through the Rust adapter's explicit
+ * benchmark helpers and are rejected by this production export.
  */
 export async function plonky3ProveBip39ToSolana(mnemonicBytes: ArrayBuffer, pqDestinationAddress: ArrayBuffer, recentBlockhash: ArrayBuffer, accountIndex: /*u32*/number, changeIndex: /*u32*/number, numIterations: /*u32*/number, asyncOpts_?: { signal: AbortSignal }): Promise<StarkProveResult> /*throws*/ {
     const __stack = uniffiIsDebug ? new Error().stack : undefined;
@@ -220,7 +275,7 @@ export async function plonky3ProveFibonacci(numSteps: /*u32*/number, asyncOpts_?
 /**
  * Verify a [`plonky3_prove_bip39_to_solana`] artifact. Returns the
  * three 32-byte values bound into the proof's public inputs: the
- * proven Solana address (the Ed25519 pubkey for `m/44'/501'/0'/0'`),
+ * proven Solana address for the artifact's hardened account/change path,
  * the PQ destination address the prover committed to, and the
  * recent blockhash.
  */
@@ -339,6 +394,70 @@ export function verifyNoirProof(circuitPath: string, proof: ArrayBuffer, onChain
 
 
 
+
+
+/**
+ * Public values returned after the Ethereum proof has verified.
+ */
+export type Bip39ToEthereumVerification = {
+    ethereumAddress: ArrayBuffer,
+    pqDestinationAddress: ArrayBuffer,
+    recentBlockhash: ArrayBuffer
+}
+
+/**
+ * Generated factory for {@link Bip39ToEthereumVerification} record objects.
+ */
+export const Bip39ToEthereumVerification = (() => {
+    const defaults = () => ({
+    });
+    const create = (() => {
+        return uniffiCreateRecord<Bip39ToEthereumVerification, ReturnType<typeof defaults>>(defaults);
+    })();
+    return Object.freeze({
+        /**
+         * Create a frozen instance of {@link Bip39ToEthereumVerification}, with defaults specified
+         * in Rust, in the {@link mopro_bindings} crate.
+         */
+        create,
+
+        /**
+         * Create a frozen instance of {@link Bip39ToEthereumVerification}, with defaults specified
+         * in Rust, in the {@link mopro_bindings} crate.
+         */
+        new: create,
+
+        /**
+         * Defaults specified in the {@link mopro_bindings} crate.
+         */
+        defaults: () => Object.freeze(defaults()) as Partial<Bip39ToEthereumVerification>,
+    });
+})();
+
+const FfiConverterTypeBip39ToEthereumVerification = (() => {
+    type TypeName = Bip39ToEthereumVerification;
+    class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
+        read(from: RustBuffer): TypeName {
+            return {
+                ethereumAddress: FfiConverterArrayBuffer.read(from),
+                pqDestinationAddress: FfiConverterArrayBuffer.read(from),
+                recentBlockhash: FfiConverterArrayBuffer.read(from)
+            };
+        }
+        write(value: TypeName, into: RustBuffer): void {
+            FfiConverterArrayBuffer.write(value.ethereumAddress, into);
+            FfiConverterArrayBuffer.write(value.pqDestinationAddress, into);
+            FfiConverterArrayBuffer.write(value.recentBlockhash, into);
+        }
+        allocationSize(value: TypeName): number {
+            return FfiConverterArrayBuffer.allocationSize(value.ethereumAddress) +
+            FfiConverterArrayBuffer.allocationSize(value.pqDestinationAddress) +
+            FfiConverterArrayBuffer.allocationSize(value.recentBlockhash);
+
+        }
+    };
+    return new FFIConverter();
+})();
 
 
 /**
@@ -1383,6 +1502,12 @@ function uniffiEnsureInitialized() {
     if (bindingsContractVersion !== scaffoldingContractVersion) {
         throw new UniffiInternalError.ContractVersionMismatch(scaffoldingContractVersion, bindingsContractVersion);
     }
+    if (nativeModule().ubrn_uniffi_mopro_bindings_checksum_func_binius_prove_bip39_to_ethereum() !== 58946) {
+        throw new UniffiInternalError.ApiChecksumMismatch("uniffi_mopro_bindings_checksum_func_binius_prove_bip39_to_ethereum");
+    }
+    if (nativeModule().ubrn_uniffi_mopro_bindings_checksum_func_binius_verify_bip39_to_ethereum() !== 32329) {
+        throw new UniffiInternalError.ApiChecksumMismatch("uniffi_mopro_bindings_checksum_func_binius_verify_bip39_to_ethereum");
+    }
     if (nativeModule().ubrn_uniffi_mopro_bindings_checksum_func_generate_circom_proof() !== 27681) {
         throw new UniffiInternalError.ApiChecksumMismatch("uniffi_mopro_bindings_checksum_func_generate_circom_proof");
     }
@@ -1401,13 +1526,13 @@ function uniffiEnsureInitialized() {
     if (nativeModule().ubrn_uniffi_mopro_bindings_checksum_func_mopro_hello_world() !== 12216) {
         throw new UniffiInternalError.ApiChecksumMismatch("uniffi_mopro_bindings_checksum_func_mopro_hello_world");
     }
-    if (nativeModule().ubrn_uniffi_mopro_bindings_checksum_func_plonky3_prove_bip39_to_solana() !== 32416) {
+    if (nativeModule().ubrn_uniffi_mopro_bindings_checksum_func_plonky3_prove_bip39_to_solana() !== 37324) {
         throw new UniffiInternalError.ApiChecksumMismatch("uniffi_mopro_bindings_checksum_func_plonky3_prove_bip39_to_solana");
     }
     if (nativeModule().ubrn_uniffi_mopro_bindings_checksum_func_plonky3_prove_fibonacci() !== 56014) {
         throw new UniffiInternalError.ApiChecksumMismatch("uniffi_mopro_bindings_checksum_func_plonky3_prove_fibonacci");
     }
-    if (nativeModule().ubrn_uniffi_mopro_bindings_checksum_func_plonky3_verify_bip39_to_solana() !== 43840) {
+    if (nativeModule().ubrn_uniffi_mopro_bindings_checksum_func_plonky3_verify_bip39_to_solana() !== 34522) {
         throw new UniffiInternalError.ApiChecksumMismatch("uniffi_mopro_bindings_checksum_func_plonky3_verify_bip39_to_solana");
     }
     if (nativeModule().ubrn_uniffi_mopro_bindings_checksum_func_plonky3_verify_fibonacci() !== 22933) {
@@ -1431,6 +1556,7 @@ function uniffiEnsureInitialized() {
 export default Object.freeze({
   initialize: uniffiEnsureInitialized,
   converters: {
+    FfiConverterTypeBip39ToEthereumVerification,
     FfiConverterTypeBip39ToSolanaVerification,
     FfiConverterTypeCircomProof,
     FfiConverterTypeCircomProofResult,

@@ -14,6 +14,8 @@ interface NativeModuleInterface {
     ubrn_uniffi_internal_fn_func_ffi__string_to_byte_length(string: string, uniffi_out_err: UniffiRustCallStatus): number;
     ubrn_uniffi_internal_fn_func_ffi__string_to_arraybuffer(string: string, uniffi_out_err: UniffiRustCallStatus): Uint8Array;
     ubrn_uniffi_internal_fn_func_ffi__arraybuffer_to_string(buffer: Uint8Array, uniffi_out_err: UniffiRustCallStatus): string;
+    ubrn_uniffi_mopro_bindings_fn_func_binius_prove_bip39_to_ethereum(mnemonicBytes: Uint8Array, pqDestinationAddress: Uint8Array, recentBlockhash: Uint8Array, accountIndex: number, changeIndex: number, addressIndex: number): bigint;
+    ubrn_uniffi_mopro_bindings_fn_func_binius_verify_bip39_to_ethereum(artifact: Uint8Array): bigint;
     ubrn_uniffi_mopro_bindings_fn_func_generate_circom_proof(zkeyPath: Uint8Array, circuitInputs: Uint8Array, proofLib: Uint8Array, uniffi_out_err: UniffiRustCallStatus): Uint8Array;
     ubrn_uniffi_mopro_bindings_fn_func_generate_gnark_proof(r1csPath: Uint8Array, pkPath: Uint8Array, witnessJson: Uint8Array, uniffi_out_err: UniffiRustCallStatus): Uint8Array;
     ubrn_uniffi_mopro_bindings_fn_func_generate_halo2_proof(srsPath: Uint8Array, pkPath: Uint8Array, circuitInputs: Uint8Array, uniffi_out_err: UniffiRustCallStatus): Uint8Array;
@@ -80,6 +82,8 @@ interface NativeModuleInterface {
     ubrn_ffi_mopro_bindings_rust_future_cancel_void(handle: bigint): void;
     ubrn_ffi_mopro_bindings_rust_future_free_void(handle: bigint): void;
     ubrn_ffi_mopro_bindings_rust_future_complete_void(handle: bigint, uniffi_out_err: UniffiRustCallStatus): void;
+    ubrn_uniffi_mopro_bindings_checksum_func_binius_prove_bip39_to_ethereum(): number;
+    ubrn_uniffi_mopro_bindings_checksum_func_binius_verify_bip39_to_ethereum(): number;
     ubrn_uniffi_mopro_bindings_checksum_func_generate_circom_proof(): number;
     ubrn_uniffi_mopro_bindings_checksum_func_generate_gnark_proof(): number;
     ubrn_uniffi_mopro_bindings_checksum_func_generate_halo2_proof(): number;

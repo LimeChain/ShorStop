@@ -1,4 +1,5 @@
-//! Layer 4 — BIP-32 hardened key derivation, path m/44'/60'/0' (Ethereum).
+//! Legacy Layer 4 benchmark: hardened derivation at m/44'/60'/0'.
+//! The explicit Ethereum adapter uses `ethereum_subcircuit` for the standard path.
 //!
 //! Witness:  seed (64 B, output of Layer 3 PBKDF2)
 //! Public:   child private key at m/44'/60'/0' (32 B)
@@ -11,13 +12,13 @@
 //! 1. Master key:  HMAC-SHA512(key="Bitcoin seed", msg=seed) → (IL, chaincode)
 //!    master_privkey = IL  (interpreted as a 256-bit scalar mod secp256k1 n)
 //!
-//! 2–4. Three hardened child steps at indices 44', 0', 0':
+//! 2–4. Three hardened child steps at indices 44', 60', 0':
 //!    HMAC-SHA512(key=chaincode, msg=0x00 || privkey || INT(index))
 //!      → (IL, new_chaincode)
 //!    child_privkey = (IL + parent_privkey) mod n
 //!
 //! The modular addition uses `PseudoMersennePrimeField` over the secp256k1
-//! scalar field (n = 2^256 – 2^32 – 977 roughly — the group order).
+//! scalar field (the curve group order n, distinct from its coordinate prime).
 //!
 //! The `0x00 || privkey || INT(index)` message (37 bytes) is constructed
 //! from the privkey BigUint wires via single-byte right-shift in big-endian
@@ -55,7 +56,7 @@ const BITCOIN_SEED_KEY_WORDS: [u64; 2] = [
 
 /// BIP-44 hardened path indices. Hardened = index | 0x80000000.
 const INDEX_44_HARDENED: u32 = 0x8000002C; // purpose  44' (44 = 0x2C)
-const INDEX_0_HARDENED: u32 = 0x80000000;  // account   0'
+const INDEX_0_HARDENED: u32 = 0x80000000; // account   0'
 
 /// BIP-44 coin types (second level of the hardened path).
 pub const COIN_TYPE_BITCOIN: u32 = 0x80000000; // coin type  0' (Bitcoin)
@@ -77,7 +78,7 @@ fn words_to_scalar(words: [Wire; SCALAR_LIMBS]) -> binius_circuits::bignum::BigU
 
 /// Inverse of `words_to_scalar`: BigUint little-endian limbs → big-endian
 /// SHA-512 wire order [most_sig, …, least_sig].
-fn scalar_to_words(s: &binius_circuits::bignum::BigUint) -> [Wire; SCALAR_LIMBS] {
+pub(crate) fn scalar_to_words(s: &binius_circuits::bignum::BigUint) -> [Wire; SCALAR_LIMBS] {
     [s.limbs[3], s.limbs[2], s.limbs[1], s.limbs[0]]
 }
 
@@ -98,10 +99,22 @@ fn child_message(
     let index_constant = b.add_constant(Word((index as u64) << 24));
 
     let m0 = b.shr(privkey_words[0], 8);
-    let m1 = b.bor(b.shl(b.band(privkey_words[0], mask_lsb), 56), b.shr(privkey_words[1], 8));
-    let m2 = b.bor(b.shl(b.band(privkey_words[1], mask_lsb), 56), b.shr(privkey_words[2], 8));
-    let m3 = b.bor(b.shl(b.band(privkey_words[2], mask_lsb), 56), b.shr(privkey_words[3], 8));
-    let m4 = b.bor(b.shl(b.band(privkey_words[3], mask_lsb), 56), index_constant);
+    let m1 = b.bor(
+        b.shl(b.band(privkey_words[0], mask_lsb), 56),
+        b.shr(privkey_words[1], 8),
+    );
+    let m2 = b.bor(
+        b.shl(b.band(privkey_words[1], mask_lsb), 56),
+        b.shr(privkey_words[2], 8),
+    );
+    let m3 = b.bor(
+        b.shl(b.band(privkey_words[2], mask_lsb), 56),
+        b.shr(privkey_words[3], 8),
+    );
+    let m4 = b.bor(
+        b.shl(b.band(privkey_words[3], mask_lsb), 56),
+        index_constant,
+    );
 
     [m0, m1, m2, m3, m4]
 }
@@ -133,6 +146,135 @@ fn hardened_child(
     (child_privkey, new_chaincode)
 }
 
+/// A BIP-32 node retains the private scalar and its chain code privately.
+pub(crate) struct PrivateNode {
+    pub key: binius_circuits::bignum::BigUint,
+    pub chaincode: [Wire; 4],
+}
+
+fn assert_valid_scalar(b: &CircuitBuilder, key: &binius_circuits::bignum::BigUint) {
+    use binius_circuits::bignum::biguint_lt;
+    let curve = Secp256k1::new(b);
+    b.assert_true(
+        "scalar_below_order",
+        biguint_lt(b, key, curve.f_scalar().modulus()),
+    );
+    b.assert_false("scalar_nonzero", key.is_zero(b));
+}
+
+/// Standard Ethereum path: m/44'/60'/account'/change/address_index.
+/// The final two child steps use compressed parent public keys.
+pub(crate) fn ethereum_subcircuit(
+    b: &mut CircuitBuilder,
+    seed: &[Wire; 8],
+    account: u32,
+    change: u32,
+    address_index: u32,
+) -> PrivateNode {
+    let key_words: Vec<_> = BITCOIN_SEED_KEY_WORDS
+        .iter()
+        .map(|&word| b.add_constant(Word(word)))
+        .collect();
+    let master = hmac_sha512_fixed(b, &key_words, seed, 64);
+    let mut node = PrivateNode {
+        key: words_to_scalar(master[..4].try_into().unwrap()),
+        chaincode: master[4..].try_into().unwrap(),
+    };
+    assert_valid_scalar(b, &node.key);
+    for index in [
+        INDEX_44_HARDENED,
+        COIN_TYPE_ETHEREUM,
+        account | 0x80000000,
+        change,
+        address_index,
+    ] {
+        let msg = if index & 0x80000000 != 0 {
+            child_message(b, scalar_to_words(&node.key), index)
+        } else {
+            use binius_circuits::ecdsa::scalar_mul::scalar_mul;
+            let curve = Secp256k1::new(b);
+            let point = scalar_mul(b, &curve, &node.key, crate::eth_address::generator_point(b));
+            let prefix = b.bor(
+                b.add_constant(Word(2)),
+                b.band(point.y.limbs[0], b.add_constant(Word(1))),
+            );
+            let mut msg = child_message(b, scalar_to_words(&point.x), index);
+            msg[0] = b.bor(msg[0], b.shl(prefix, 56));
+            msg
+        };
+        let output = hmac_sha512_fixed(b, &node.chaincode, &msg, 37);
+        let il = words_to_scalar(output[..4].try_into().unwrap());
+        let curve = Secp256k1::new(b);
+        b.assert_true(
+            "child_IL_below_order",
+            binius_circuits::bignum::biguint_lt(b, &il, curve.f_scalar().modulus()),
+        );
+        let key = curve.f_scalar().add(b, &il, &node.key);
+        assert_valid_scalar(b, &key);
+        node = PrivateNode {
+            key,
+            chaincode: output[4..].try_into().unwrap(),
+        };
+    }
+    node
+}
+
+/// Host reference for the exact standard path, rejecting invalid BIP-32 nodes.
+/// Invalid nodes are errors; this adapter never silently advances the requested index.
+pub fn reference_ethereum_privkey(
+    seed: &[u8; 64],
+    account: u32,
+    change: u32,
+    address_index: u32,
+) -> Result<[u8; 32], BiniusError> {
+    use k256::elliptic_curve::sec1::ToEncodedPoint;
+    if [account, change, address_index]
+        .iter()
+        .any(|&i| i >= 0x80000000)
+    {
+        return Err(BiniusError::Prove("path index must be below 2^31".into()));
+    }
+    let mut node = hmac_sha512_ref(b"Bitcoin seed", seed);
+    let n = secp256k1_n();
+    let valid = |key: &[u8]| {
+        let k = bytes_to_u256_be(key);
+        k != num_bigint::BigUint::from(0u8) && k < n
+    };
+    if !valid(&node[..32]) {
+        return Err(BiniusError::Prove("invalid BIP-32 master scalar".into()));
+    }
+    for index in [
+        INDEX_44_HARDENED,
+        COIN_TYPE_ETHEREUM,
+        account | 0x80000000,
+        change,
+        address_index,
+    ] {
+        let mut msg = Vec::with_capacity(37);
+        if index & 0x80000000 != 0 {
+            msg.push(0);
+            msg.extend_from_slice(&node[..32]);
+        } else {
+            let secret = k256::SecretKey::from_slice(&node[..32])
+                .map_err(|_| BiniusError::Prove("invalid BIP-32 parent scalar".into()))?;
+            msg.extend_from_slice(secret.public_key().to_encoded_point(true).as_bytes());
+        }
+        msg.extend_from_slice(&index.to_be_bytes());
+        let output = hmac_sha512_ref(&node[32..], &msg);
+        let il = bytes_to_u256_be(&output[..32]);
+        if il >= n {
+            return Err(BiniusError::Prove("invalid BIP-32 child IL".into()));
+        }
+        let child = (il + bytes_to_u256_be(&node[..32])) % &n;
+        if child == num_bigint::BigUint::from(0u8) {
+            return Err(BiniusError::Prove("invalid BIP-32 zero child".into()));
+        }
+        u256_to_bytes_be(child, &mut node[..32]);
+        node[32..].copy_from_slice(&output[32..]);
+    }
+    Ok(node[..32].try_into().unwrap())
+}
+
 // ── Circuit build ─────────────────────────────────────────────────────────
 
 struct BuiltCircuit {
@@ -159,8 +301,7 @@ pub(crate) fn bip32_subcircuit(
             .iter()
             .map(|&w| master.add_constant(Word(w)))
             .collect();
-        let master_hmac =
-            hmac_sha512_fixed(&mut master, &master_key_wires, seed_wires, SEED_BYTES);
+        let master_hmac = hmac_sha512_fixed(&mut master, &master_key_wires, seed_wires, SEED_BYTES);
         let il: [Wire; SCALAR_LIMBS] = master_hmac[..4].try_into().unwrap();
         let cc: [Wire; SCALAR_LIMBS] = master_hmac[4..].try_into().unwrap();
         (il, cc)
@@ -172,7 +313,12 @@ pub(crate) fn bip32_subcircuit(
     // ── Hardened child derivation: m/44'/<coin_type>'/0' ─────────────────
     let (privkey_44, chaincode_44) = {
         let mut sub = b.subcircuit("path[44']");
-        hardened_child(&mut sub, master_chaincode, &master_privkey, INDEX_44_HARDENED)
+        hardened_child(
+            &mut sub,
+            master_chaincode,
+            &master_privkey,
+            INDEX_44_HARDENED,
+        )
     };
 
     let (privkey_coin, chaincode_coin) = {
@@ -194,8 +340,7 @@ fn build(coin_type: u32) -> (ConstraintSystem, BuiltCircuit) {
     let mut b = CircuitBuilder::new();
 
     // Public: child private key at m/44'/0'/0' (4 little-endian BigUint limbs).
-    let child_privkey_wires: [Wire; SCALAR_LIMBS] =
-        std::array::from_fn(|_| b.add_inout());
+    let child_privkey_wires: [Wire; SCALAR_LIMBS] = std::array::from_fn(|_| b.add_inout());
 
     // Witness: 64-byte seed from PBKDF2 (Layer 3 output).
     let seed_wires: [Wire; SEED_WIRE_COUNT] = std::array::from_fn(|_| b.add_witness());
@@ -213,7 +358,14 @@ fn build(coin_type: u32) -> (ConstraintSystem, BuiltCircuit) {
 
     let circuit = b.build(); // consumes b
     let constraint_system = circuit.constraint_system().clone();
-    (constraint_system, BuiltCircuit { circuit, seed_wires, child_privkey_wires })
+    (
+        constraint_system,
+        BuiltCircuit {
+            circuit,
+            seed_wires,
+            child_privkey_wires,
+        },
+    )
 }
 
 // ── Reference implementation ──────────────────────────────────────────────
@@ -263,9 +415,9 @@ fn derive_hardened_child(chaincode: &[u8], privkey: &[u8], index: u32) -> [u8; 6
 
 fn secp256k1_n() -> num_bigint::BigUint {
     use hex_literal::hex;
-    num_bigint::BigUint::from_bytes_be(
-        &hex!("FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141"),
-    )
+    num_bigint::BigUint::from_bytes_be(&hex!(
+        "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141"
+    ))
 }
 
 fn bytes_to_u256_be(b: &[u8]) -> num_bigint::BigUint {
@@ -292,7 +444,7 @@ pub fn prove_bip32(seed: &[u8; 64], coin_type: u32) -> Result<Vec<u8>, BiniusErr
         u64::from_be_bytes(child_key_be[24..32].try_into().unwrap()), // limb 0 (LSW)
         u64::from_be_bytes(child_key_be[16..24].try_into().unwrap()),
         u64::from_be_bytes(child_key_be[8..16].try_into().unwrap()),
-        u64::from_be_bytes(child_key_be[0..8].try_into().unwrap()),   // limb 3 (MSW)
+        u64::from_be_bytes(child_key_be[0..8].try_into().unwrap()), // limb 3 (MSW)
     ];
 
     let mut filler = built.circuit.new_witness_filler();

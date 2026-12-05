@@ -1,0 +1,134 @@
+{
+  "mnemonic": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+  "derivation_path": "m/44'/60'/0'/0/0",
+  "account": 0,
+  "change": 0,
+  "address_index": 0,
+  "addresses": {
+    "1": "00231a8e0975f27bc18e22c0ce3c3643893d21ff",
+    "2": "b595e200143069b262bfffb0f59570295fde9260",
+    "4": "55ab384970ac241dfa31be5db55784388efca6c9",
+    "8": "daa85ec0dc4b8366b7d484d26e169d63c23a7608",
+    "16": "9bd657329f52940504f711f81f692f6da0160487",
+    "32": "48d9af6723f1c8316ef77ed0791b3a58af1e4086",
+    "64": "ca966fdf850228bdff9bc8b200331e69cd53a1f4",
+    "128": "0f3b6d2f92688dd68055f0a280c02ca06bd9b61a",
+    "256": "fa5f496f1e6683c71617f32523fb725179613f12",
+    "512": "50ba4b12895c7aff136a7a3295de7375d7e64949",
+    "1024": "c8943c2fb5e20ecbaa20c32a9955f1fd3133e53d",
+    "2048": "9858effd232b4033e47d90003d41ec34ecaeda94"
+  },
+  "path_cases": [
+    {
+      "mnemonic": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+      "account": 1,
+      "change": 0,
+      "address_index": 0,
+      "derivation_path": "m/44'/60'/1'/0/0",
+      "results": {
+        "1": {
+          "address": "881fe6f95d8070f85ccba719f1e01671664a1549",
+          "child_private_key": "b8b76c0c701067e86bf3b9a5db1e270806c96216a6086cdc233adc9a741f0250",
+          "child_public_key": "02063a2bdb7a1e815fca5d5afb7a67898cee11f00109c7ef0e837f8cf00cec8b01"
+        },
+        "2": {
+          "address": "d6a97444f1624213eb52a277f3ecdc6a09c3c3a6",
+          "child_private_key": "c7b75e549d129dc78f20f3682bfa6d6a1f728afa369b13cbf527a7b203902b58",
+          "child_public_key": "03173167294b60154e6e57fc27eaaa78f3a0c5195acaf1a11eaf3deb700203b94f"
+        },
+        "2048": {
+          "address": "78839f6054d7ed13918bae0473ba31b1ca9d7265",
+          "child_private_key": "318470c858f622e48a80120a1fc3c8460d67a7bf31b3273a6d27d4c013f2f8d3",
+          "child_public_key": "038ccc8186e5933e845afd096cc6d3f2fdb25fbe4db4864b944619afa8e4e8bd5e"
+        }
+      }
+    },
+    {
+      "mnemonic": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+      "account": 2,
+      "change": 1,
+      "address_index": 7,
+      "derivation_path": "m/44'/60'/2'/1/7",
+      "results": {
+        "1": {
+          "address": "db39a5b3b7c9bb7f3517f6f0561846511172dfd0",
+          "child_private_key": "42225ff9e1837aa73348d3704e4d02cfad90ca85ceec4227c00c086b506d4c17",
+          "child_public_key": "03efe729fb4e0a19f33e9f36c476a8add80c7410d827ae432761a174a84d01232f"
+        },
+        "2": {
+          "address": "0efe711a8c214e3f2466da59ec855ec9bb4a1b5f",
+          "child_private_key": "6fc65a1f8e79ae6d3eefdec5cfa877f83d485baed7e58aa97d66923f7a2a001d",
+          "child_public_key": "032539fe2b92e0937e0dce1881d1c1b7f9064416cdead762b90a51e22fe79c402e"
+        },
+        "2048": {
+          "address": "f2cec959cd5f047714108129052b08df038a063b",
+          "child_private_key": "29c01f41162da7dd7d0724740f90530ae2276ef467d1a2659613ae698cf0a995",
+          "child_public_key": "03d6fb123f10f81122cc3443921cf354b622d7016a632f509d7d0bc91df2c247cd"
+        }
+      }
+    },
+    {
+      "mnemonic": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+      "account": 5,
+      "change": 0,
+      "address_index": 2,
+      "derivation_path": "m/44'/60'/5'/0/2",
+      "results": {
+        "1": {
+          "address": "d3dfe59ac8cf08a7020948fff367c116542e8ac7",
+          "child_private_key": "1d99be317b76c27be26da13825a2e7077cabdb32d8ff0f426d233594499dd907",
+          "child_public_key": "02148c1be623794c106ee5eec021dabe81789052eb413a2039ecce59b2d7f3b1aa"
+        },
+        "2": {
+          "address": "1aa62d096d7616274e9af3b8be5f9bebfcbfe1e2",
+          "child_private_key": "5d69ef6416968589714a095bea91394a267df40d931d6658e029bdbd72f732bb",
+          "child_public_key": "039fc2f07e8eb8c86bc7bea554778ef22be1fa596af7ea68af362d351b8325dd11"
+        },
+        "2048": {
+          "address": "6076a41cb6a1e8e2ce4127e7e005025a55f82ed9",
+          "child_private_key": "a86915d355b9975b917529714e06146e7e5016f9d2f77bedec30a5ffb81c141f",
+          "child_public_key": "025e9f1f2b60850c7b253b17bd109842289fae7e1b4440ad70a511929a22964a45"
+        }
+      }
+    }
+  ],
+  "legacy_hardened_account": {
+    "path": "m/44'/60'/0'",
+    "iterations": 2048,
+    "address": "2043858da83bcd92ae342c1baad4d5f5b5c328b3",
+    "child_private_key": "e9b91c428e679f857fbfa0203440eaeaabb0ca46d80e70b6aa6250696ac0dfc7",
+    "child_public_key": "02eae4b876a8696134b868f88cc2f51f715f2dbedb7446b8e6edf3d4541c4eb67b"
+  },
+  "provenance": {
+    "fixture_kind": "Public synthetic test mnemonic; not user key material.",
+    "implementation": "Node crypto PBKDF2; @scure/bip32 HD derivation; OpenSSL secp256k1 point decoding; @noble/hashes Keccak-256.",
+    "node": "v26.0.0",
+    "openssl": "3.6.3",
+    "packages": {
+      "node_modules/@noble/curves": {
+        "version": "2.4.0",
+        "integrity": "sha512-P4/62zrgfH33CneE3Dn4WhJVA22YUU0eR51wKIan4NVRvwsA0YnPTwWGpNbpuacSujmSFLvyzpyuR30+fbq2Ew=="
+      },
+      "node_modules/@noble/curves/node_modules/@noble/hashes": {
+        "version": "2.4.0",
+        "integrity": "sha512-X5XaVWZIBCT7HHZGm5I7ZQXDwLG+bGXuSrMQAW+7Zvl87h1kmc1ZB1VSRJcpUfoUrGQp4Fkoxm5kZ+Ms+aW+eA=="
+      },
+      "node_modules/@noble/hashes": {
+        "version": "2.2.0",
+        "integrity": "sha512-IYqDGiTXab6FniAgnSdZwgWbomxpy9FtYvLKs7wCUs2a8RkITG+DFGO1DM9cr+E3/RgADRpFjrKVaJ1z6sjtEg=="
+      },
+      "node_modules/@scure/base": {
+        "version": "2.4.0",
+        "integrity": "sha512-thZ1TuJwFwBblOhgsjDKvvGirBxNp+wSvY/DR6tJBJOTDhdAAcHJ8Vbr2eFnqaxeca4+t0i9KBf+uHYGWwZORg=="
+      },
+      "node_modules/@scure/bip32": {
+        "version": "2.4.0",
+        "integrity": "sha512-i3DS0CptAocyvqE4n3SUkpzeQK4vJMFwWLofTwRiiKo2aWojBOfyMCgfKw9HVpO6fSY5AK86sHS/Uzn8kK9Few=="
+      },
+      "node_modules/@scure/bip32/node_modules/@noble/hashes": {
+        "version": "2.4.0",
+        "integrity": "sha512-X5XaVWZIBCT7HHZGm5I7ZQXDwLG+bGXuSrMQAW+7Zvl87h1kmc1ZB1VSRJcpUfoUrGQp4Fkoxm5kZ+Ms+aW+eA=="
+      }
+    }
+  }
+}

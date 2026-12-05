@@ -80,11 +80,9 @@ fn coord_to_keccak_wires(b: &CircuitBuilder, coord: &BigUint) -> [Wire; N_LIMBS]
 /// Construct the secp256k1 generator point G from hardcoded constants.
 /// G is a public, fixed curve point — hardcoding it avoids needing access
 /// to the private `coords_gen` function inside binius_circuits.
-fn generator_point(b: &CircuitBuilder) -> Secp256k1Affine {
-    let gx =
-        BigUint::new_constant(b, &num_bigint::BigUint::from_bytes_be(&GX));
-    let gy =
-        BigUint::new_constant(b, &num_bigint::BigUint::from_bytes_be(&GY));
+pub(crate) fn generator_point(b: &CircuitBuilder) -> Secp256k1Affine {
+    let gx = BigUint::new_constant(b, &num_bigint::BigUint::from_bytes_be(&GX));
+    let gy = BigUint::new_constant(b, &num_bigint::BigUint::from_bytes_be(&GY));
     Secp256k1Affine {
         x: gx,
         y: gy,
@@ -161,7 +159,10 @@ pub(crate) fn eth_address_subcircuit(
         keccak.digest[3],
     ];
 
-    EthAddressSubcircuit { address_wires, keccak }
+    EthAddressSubcircuit {
+        address_wires,
+        keccak,
+    }
 }
 
 fn build() -> (ConstraintSystem, BuiltCircuit) {
@@ -169,8 +170,7 @@ fn build() -> (ConstraintSystem, BuiltCircuit) {
 
     // Public: Ethereum address (last 20 B of Keccak hash), represented as
     // 3 LE u64 wires (the high 4 B of wire 0 hold hash[12..16] in the low u32).
-    let eth_address_wires: [Wire; ETH_ADDRESS_WIRE_COUNT] =
-        std::array::from_fn(|_| b.add_inout());
+    let eth_address_wires: [Wire; ETH_ADDRESS_WIRE_COUNT] = std::array::from_fn(|_| b.add_inout());
 
     // Witness: 32-byte private key (4 BigUint limbs, LE).
     let privkey_bignum = BigUint::new_witness(&b, N_LIMBS);
@@ -200,7 +200,9 @@ fn build() -> (ConstraintSystem, BuiltCircuit) {
 pub(crate) fn pubkey_bytes(privkey_be: &[u8; PRIVKEY_BYTES]) -> [u8; 64] {
     use k256::elliptic_curve::sec1::ToEncodedPoint;
     let secret = k256::SecretKey::from_bytes(privkey_be.into()).expect("valid privkey");
-    secret.public_key().to_encoded_point(false).as_bytes()[1..].try_into().unwrap()
+    secret.public_key().to_encoded_point(false).as_bytes()[1..]
+        .try_into()
+        .unwrap()
 }
 
 /// Derive the Ethereum address (20 bytes, no 0x prefix) from a private key.
@@ -257,7 +259,12 @@ pub fn prove_eth_address(privkey_be: &[u8; PRIVKEY_BYTES]) -> Result<Vec<u8>, Bi
     };
 
     let mut filler = built.circuit.new_witness_filler();
-    for (wire, &val) in built.privkey_bignum.limbs.iter().zip(privkey_bignum_values.iter()) {
+    for (wire, &val) in built
+        .privkey_bignum
+        .limbs
+        .iter()
+        .zip(privkey_bignum_values.iter())
+    {
         filler[*wire] = Word(val);
     }
     for (wire, &val) in built.eth_address_wires.iter().zip(address_inouts.iter()) {
@@ -342,7 +349,10 @@ mod tests {
             Err(e) => panic!("prove_eth_address failed: {e:?}"),
         };
         let expected = reference_eth_address(&key);
-        eprintln!("[eth_address_zk_roundtrip] verifying against address {:x?}", &expected);
+        eprintln!(
+            "[eth_address_zk_roundtrip] verifying against address {:x?}",
+            &expected
+        );
         match verify_eth_address(&proof, &expected) {
             Ok(true) => eprintln!("[eth_address_zk_roundtrip] verified ✓"),
             Ok(false) => panic!("verify_eth_address returned false — proof invalid"),

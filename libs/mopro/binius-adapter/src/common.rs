@@ -34,6 +34,22 @@ pub enum BiniusError {
     Verify(String),
 }
 
+#[cfg(test)]
+fn setup_stage_start(name: &str) -> std::time::Instant {
+    eprintln!("[binius] stage_{name}_start");
+    std::time::Instant::now()
+}
+
+#[cfg(test)]
+fn setup_stage_complete(name: &str, started: std::time::Instant) {
+    use std::io::Write;
+    println!(
+        "stage_{name}_seconds={:.6}",
+        started.elapsed().as_secs_f64()
+    );
+    let _ = std::io::stdout().flush();
+}
+
 /// Build a `(verifier, prover)` pair for a given constraint system. Both
 /// share the SHA-256 compression. The verifier is consumed by the prover's
 /// constructor (the prover's API takes a verifier instance because they
@@ -45,10 +61,18 @@ pub fn setup_prover_and_verifier(
     let parallel_compression = ParallelCompressionAdaptor::new(StdCompression::default());
     let compression = parallel_compression.compression().clone();
 
+    #[cfg(test)]
+    let stage_started = setup_stage_start("zk_verifier_setup");
     let verifier: StdVerifier = ZKVerifier::setup(cs, LOG_INV_RATE, compression)
         .map_err(|e| BiniusError::Setup(format!("{e:?}")))?;
+    #[cfg(test)]
+    setup_stage_complete("zk_verifier_setup", stage_started);
+    #[cfg(test)]
+    let stage_started = setup_stage_start("zk_prover_setup");
     let prover: StdProver = ZKProver::setup(verifier.clone(), parallel_compression)
         .map_err(|e| BiniusError::Setup(format!("{e:?}")))?;
+    #[cfg(test)]
+    setup_stage_complete("zk_prover_setup", stage_started);
     Ok((verifier, prover))
 }
 
@@ -58,8 +82,13 @@ pub fn setup_prover_and_verifier(
 pub fn setup_verifier_only(cs: ConstraintSystem) -> Result<StdVerifier, BiniusError> {
     let parallel_compression = ParallelCompressionAdaptor::new(StdCompression::default());
     let compression = parallel_compression.compression().clone();
-    ZKVerifier::setup(cs, LOG_INV_RATE, compression)
-        .map_err(|e| BiniusError::Setup(format!("{e:?}")))
+    #[cfg(test)]
+    let stage_started = setup_stage_start("zk_verifier_only_setup");
+    let verifier = ZKVerifier::setup(cs, LOG_INV_RATE, compression)
+        .map_err(|e| BiniusError::Setup(format!("{e:?}")))?;
+    #[cfg(test)]
+    setup_stage_complete("zk_verifier_only_setup", stage_started);
+    Ok(verifier)
 }
 
 /// Pack a byte slice into N big-endian u64 words, zero-padding on the right.

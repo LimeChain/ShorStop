@@ -10,10 +10,8 @@
 //! free during long-running prove calls and gives us clean wall-clock
 //! measurements (no contention with React renders or GC).
 //!
-//! Plonky3 is the only adapter currently surfaced to the mobile app.
-//! The binius adapter still lives in the workspace and is exercised by
-//! `cargo test`, but isn't wired into the React Native bindings until
-//! the on-device flow needs it.
+//! Solana uses Plonky3 and Ethereum uses Binius.
+//! Both production exports use the BIP-39 iteration count of 2,048.
 
 use crate::error::MoproError;
 
@@ -34,6 +32,15 @@ pub struct StarkProveResult {
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 pub struct Bip39ToSolanaVerification {
     pub solana_address: Vec<u8>,
+    pub pq_destination_address: Vec<u8>,
+    pub recent_blockhash: Vec<u8>,
+}
+
+/// Public values returned after the Ethereum proof has verified.
+#[derive(Debug, Clone)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+pub struct Bip39ToEthereumVerification {
+    pub ethereum_address: Vec<u8>,
     pub pq_destination_address: Vec<u8>,
     pub recent_blockhash: Vec<u8>,
 }
@@ -95,9 +102,9 @@ pub async fn plonky3_verify_fibonacci(
 /// classical wallet default at `m/44'/501'/0'/0'`. The adapter applies
 /// SLIP-0010 hardening (`| 0x80000000`) internally — callers pass the
 /// raw index.
-/// `num_iterations` is the PBKDF2 round count: BIP-39 production is
-/// 2048, tests may pass smaller values (e.g. 1 — the constraint shape
-/// is identical, only PBKDF2 / SHA-512 trace heights shrink).
+/// `num_iterations` must be 2048.
+/// Reduced profiles remain available through the Rust adapter's explicit
+/// benchmark helpers and are rejected by this production export.
 #[cfg_attr(feature = "uniffi", uniffi::export(async_runtime = "tokio"))]
 pub async fn plonky3_prove_bip39_to_solana(
     mnemonic_bytes: Vec<u8>,
@@ -120,19 +127,18 @@ pub async fn plonky3_prove_bip39_to_solana(
                 recent_blockhash.len()
             ))
         })?;
-        if num_iterations == 0 {
+        if num_iterations != 2048 {
             return Err(MoproError::Plonky3Error(
-                "num_iterations must be >= 1".to_string(),
+                "production BIP-39 requires 2048 iterations".to_string(),
             ));
         }
         let start = std::time::Instant::now();
-        let proof = plonky3_adapter::bip39_to_solana::prove_with_iterations(
+        let proof = plonky3_adapter::bip39_to_solana::prove(
             &mnemonic_bytes,
             &pq_dest,
             &blockhash,
             account_index,
             change_index,
-            num_iterations as usize,
         )
         .map_err(|e| MoproError::Plonky3Error(e.to_string()))?;
         Ok(StarkProveResult {
@@ -145,7 +151,7 @@ pub async fn plonky3_prove_bip39_to_solana(
 
 /// Verify a [`plonky3_prove_bip39_to_solana`] artifact. Returns the
 /// three 32-byte values bound into the proof's public inputs: the
-/// proven Solana address (the Ed25519 pubkey for `m/44'/501'/0'/0'`),
+/// proven Solana address for the artifact's hardened account/change path,
 /// the PQ destination address the prover committed to, and the
 /// recent blockhash.
 #[cfg_attr(feature = "uniffi", uniffi::export(async_runtime = "tokio"))]
@@ -163,4 +169,119 @@ pub async fn plonky3_verify_bip39_to_solana(
         })
     })
     .await
+}
+
+/// Prove the Ethereum path `m/44'/60'/account'/change/address_index`.
+/// The destination and blockhash are bound as public context.
+/// This function does not validate blockhash freshness.
+#[cfg_attr(feature = "uniffi", uniffi::export(async_runtime = "tokio"))]
+pub async fn binius_prove_bip39_to_ethereum(
+    mnemonic_bytes: Vec<u8>,
+    pq_destination_address: Vec<u8>,
+    recent_blockhash: Vec<u8>,
+    account_index: u32,
+    change_index: u32,
+    address_index: u32,
+) -> Result<StarkProveResult, MoproError> {
+    run_blocking(move || {
+        let destination: [u8; 32] = pq_destination_address.as_slice().try_into().map_err(|_| {
+            MoproError::BiniusError(format!(
+                "pq_destination_address must be 32 bytes, got {}",
+                pq_destination_address.len()
+            ))
+        })?;
+        let blockhash: [u8; 32] = recent_blockhash.as_slice().try_into().map_err(|_| {
+            MoproError::BiniusError(format!(
+                "recent_blockhash must be 32 bytes, got {}",
+                recent_blockhash.len()
+            ))
+        })?;
+        let start = std::time::Instant::now();
+        let proof = binius_adapter::ethereum::prove(
+            &mnemonic_bytes,
+            &destination,
+            &blockhash,
+            account_index,
+            change_index,
+            address_index,
+        )
+        .map_err(|e| MoproError::BiniusError(e.to_string()))?;
+        Ok(StarkProveResult {
+            proof,
+            elapsed_ms: start.elapsed().as_millis() as u64,
+        })
+    })
+    .await
+}
+
+#[cfg_attr(feature = "uniffi", uniffi::export(async_runtime = "tokio"))]
+pub async fn binius_verify_bip39_to_ethereum(
+    artifact: Vec<u8>,
+) -> Result<Bip39ToEthereumVerification, MoproError> {
+    run_blocking(move || {
+        let (address, destination, blockhash) = binius_adapter::ethereum::verify(&artifact)
+            .map_err(|e| MoproError::BiniusError(e.to_string()))?;
+        Ok(Bip39ToEthereumVerification {
+            ethereum_address: address.to_vec(),
+            pq_destination_address: destination.to_vec(),
+            recent_blockhash: blockhash.to_vec(),
+        })
+    })
+    .await
+}
+
+#[cfg(test)]
+mod adapter_input_tests {
+    use super::*;
+
+    fn runtime() -> tokio::runtime::Runtime {
+        tokio::runtime::Builder::new_current_thread()
+            .build()
+            .unwrap()
+    }
+
+    #[test]
+    fn production_solana_rejects_reduced_iterations() {
+        let result = runtime().block_on(plonky3_prove_bip39_to_solana(
+            b"test".to_vec(),
+            vec![0; 32],
+            vec![0; 32],
+            0,
+            0,
+            1,
+        ));
+        assert!(matches!(result, Err(MoproError::Plonky3Error(_))));
+    }
+
+    #[test]
+    fn ethereum_rejects_wrong_context_length() {
+        let result = runtime().block_on(binius_prove_bip39_to_ethereum(
+            b"test".to_vec(),
+            vec![0; 31],
+            vec![0; 32],
+            0,
+            0,
+            0,
+        ));
+        assert!(matches!(result, Err(MoproError::BiniusError(_))));
+    }
+
+    #[test]
+    fn ethereum_rejects_invalid_path_before_proving() {
+        let result = runtime().block_on(binius_prove_bip39_to_ethereum(
+            b"test".to_vec(),
+            vec![0; 32],
+            vec![0; 32],
+            1 << 31,
+            0,
+            0,
+        ));
+        assert!(matches!(result, Err(MoproError::BiniusError(_))));
+    }
+
+    #[test]
+    fn ethereum_rejects_invalid_artifact_before_setup() {
+        let result = runtime().block_on(binius_verify_bip39_to_ethereum(Vec::new()));
+        assert!(matches!(result, Err(MoproError::BiniusError(_))));
+    }
 }

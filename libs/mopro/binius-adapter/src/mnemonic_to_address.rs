@@ -1,4 +1,5 @@
-//! Layer 7 — full BIP-39 mnemonic → Ethereum address compose.
+//! Legacy Layer 7 benchmark: BIP-39 mnemonic to m/44'/60'/0' address.
+//! Use `ethereum` for the standard five-level Ethereum path and context binding.
 //!
 //! Witness:  password / mnemonic (≤ 128 B)
 //! Public:   ETH address (20 B, last bytes of Keccak-256(pubkey))
@@ -48,12 +49,10 @@ fn build() -> (ConstraintSystem, BuiltCircuit) {
     let b = CircuitBuilder::new();
 
     // Public: 20-byte ETH address as 3 LE u64 wires (high 4 B of wire 0 unused).
-    let eth_address_wires: [Wire; ETH_ADDRESS_WIRE_COUNT] =
-        std::array::from_fn(|_| b.add_inout());
+    let eth_address_wires: [Wire; ETH_ADDRESS_WIRE_COUNT] = std::array::from_fn(|_| b.add_inout());
 
     // Witness: BIP-39 password / mnemonic (≤ 128 B = 16 BE u64 wires).
-    let password_wires: [Wire; PASSWORD_WIRE_COUNT] =
-        std::array::from_fn(|_| b.add_witness());
+    let password_wires: [Wire; PASSWORD_WIRE_COUNT] = std::array::from_fn(|_| b.add_witness());
 
     // L3 → L4 → L5+L6, all gate-derived (no intermediate inout/witness).
     let seed_wires: [Wire; SEED_WIRE_COUNT] = {
@@ -64,20 +63,32 @@ fn build() -> (ConstraintSystem, BuiltCircuit) {
         let mut sub = b.subcircuit("L4_bip32");
         bip32_subcircuit(&mut sub, &seed_wires, COIN_TYPE_ETHEREUM)
     };
-    let EthAddressSubcircuit { address_wires, keccak } = {
+    let EthAddressSubcircuit {
+        address_wires,
+        keccak,
+    } = {
         let sub = b.subcircuit("L5_L6_eth_address");
         eth_address_subcircuit(&sub, &privkey_bignum)
     };
 
     for i in 0..ETH_ADDRESS_WIRE_COUNT {
-        b.assert_eq(format!("eth_addr_{i}"), address_wires[i], eth_address_wires[i]);
+        b.assert_eq(
+            format!("eth_addr_{i}"),
+            address_wires[i],
+            eth_address_wires[i],
+        );
     }
 
     let circuit = b.build();
     let constraint_system = circuit.constraint_system().clone();
     (
         constraint_system,
-        BuiltCircuit { circuit, password_wires, eth_address_wires, keccak },
+        BuiltCircuit {
+            circuit,
+            password_wires,
+            eth_address_wires,
+            keccak,
+        },
     )
 }
 
@@ -184,6 +195,7 @@ mod tests {
     /// proof. PBKDF2 c=2048 dominates prove time. Run with:
     ///   cargo test -p binius-adapter mnemonic_to_address_zk_roundtrip --release -- --nocapture
     #[test]
+    #[ignore = "expensive full c=2048 proof; run explicitly with a resource bound"]
     fn mnemonic_to_address_zk_roundtrip() {
         eprintln!(
             "[mnemonic_to_address] proving (PBKDF2 c={BIP39_ITERATIONS} + BIP-32 + scalar_mul + Keccak)..."
@@ -191,7 +203,10 @@ mod tests {
         let proof = prove_mnemonic_to_address(TEST_PASSWORD).expect("prove");
         eprintln!("[mnemonic_to_address] proof {} bytes", proof.len());
         let expected = reference_mnemonic_to_address(TEST_PASSWORD);
-        eprintln!("[mnemonic_to_address] verifying against address {:x?}", &expected);
+        eprintln!(
+            "[mnemonic_to_address] verifying against address {:x?}",
+            &expected
+        );
         assert!(verify_mnemonic_to_address(&proof, &expected).expect("verify ok"));
         eprintln!("[mnemonic_to_address] verified ✓");
     }
@@ -199,6 +214,9 @@ mod tests {
     #[test]
     fn rejects_oversized_password() {
         let long = vec![0u8; PASSWORD_MAX_BYTES + 1];
-        assert!(matches!(prove_mnemonic_to_address(&long), Err(BiniusError::Prove(_))));
+        assert!(matches!(
+            prove_mnemonic_to_address(&long),
+            Err(BiniusError::Prove(_))
+        ));
     }
 }

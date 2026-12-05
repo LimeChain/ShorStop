@@ -32,10 +32,10 @@ _uniffi_tokio_feature = { package = "uniffi", version = "=0.29.0", features = ["
 
 # Our STARK adapters. Plain Rust crates — no UniFFI plumbing of their own;
 # this crate (`mopro-bindings`) is the single point that exposes them to
-# foreign languages via #[uniffi::export]. Only Plonky3 is wired into the
-# mobile bindings right now; binius-adapter still lives in the workspace
-# for benchmarking but is not surfaced to JS.
+# foreign languages via #[uniffi::export]. Solana uses Plonky3 and
+# Ethereum uses the Binius composed circuit.
 plonky3-adapter = { path = "../plonky3-adapter" }
+binius-adapter = { path = "../binius-adapter" }
 
 # CIRCOM_DEPENDENCIES
 # HALO2_DEPENDENCIES
