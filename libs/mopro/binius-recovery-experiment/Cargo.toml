@@ -1,0 +1,29 @@
+[package]
+name = "binius-recovery-experiment"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+binius-frontend = { git = "https://github.com/IrreducibleOSS/binius64.git", rev = "487127b4af96f5d0c0bf2c960fcd0c706ef13b11" }
+binius-core = { git = "https://github.com/IrreducibleOSS/binius64.git", rev = "487127b4af96f5d0c0bf2c960fcd0c706ef13b11" }
+binius-prover = { git = "https://github.com/IrreducibleOSS/binius64.git", rev = "487127b4af96f5d0c0bf2c960fcd0c706ef13b11" }
+binius-verifier = { git = "https://github.com/IrreducibleOSS/binius64.git", rev = "487127b4af96f5d0c0bf2c960fcd0c706ef13b11" }
+binius-hash = { git = "https://github.com/IrreducibleOSS/binius64.git", rev = "487127b4af96f5d0c0bf2c960fcd0c706ef13b11" }
+binius-circuits = { git = "https://github.com/IrreducibleOSS/binius64.git", rev = "487127b4af96f5d0c0bf2c960fcd0c706ef13b11" }
+anyhow = "1"
+rand = "0.10.1"
+num-bigint = "0.5.1"
+sha2 = "0.10"
+hmac = "0.12"
+hex = "0.4"
+
+[dev-dependencies]
+ed25519-dalek = "2"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1

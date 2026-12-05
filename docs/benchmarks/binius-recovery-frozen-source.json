@@ -1,0 +1,8 @@
+{
+  "archive": "binius-recovery-frozen-source.zip",
+  "sha256": "d3df726e1f9eecff7186af606c6b1b4029592d1ae4ef6511d19d3c73c7873460",
+  "bytes": 36554,
+  "base_commit": "13d691d772d1c9579f175dcd313b9d6563617a1a",
+  "source_files": 10,
+  "contents": "Only allowlisted source files and source hashes; no executable, proof, log or local runtime state."
+}

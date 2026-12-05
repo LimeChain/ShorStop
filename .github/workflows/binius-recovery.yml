@@ -1,0 +1,37 @@
+name: Binius recovery profiles
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/binius-recovery.yml'
+      - 'libs/mopro/binius-recovery-experiment/**'
+      - 'docs/binius-recovery-spec.md'
+      - 'scripts/bench_compact_recovery.py'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/binius-recovery.yml'
+      - 'libs/mopro/binius-recovery-experiment/**'
+      - 'docs/binius-recovery-spec.md'
+      - 'scripts/bench_compact_recovery.py'
+
+permissions:
+  contents: read
+
+jobs:
+  native-recovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CARGO_BUILD_JOBS: '1'
+      RAYON_NUM_THREADS: '1'
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Install Rust
+        run: rustup toolchain install 1.99.0 --profile minimal
+      - name: Build standalone library
+        run: cargo +1.99.0 build --manifest-path libs/mopro/binius-recovery-experiment/Cargo.toml --release --lib --locked
+      - name: Test native recovery profiles
+        run: >-
+          cargo +1.99.0 test --manifest-path libs/mopro/binius-recovery-experiment/Cargo.toml --release --lib --locked -- --include-ignored --skip recovery_bench:: --test-threads=1

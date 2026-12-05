@@ -1,0 +1,483 @@
+{
+  "engine": "binius-spartan",
+  "engine_parameters": {
+    "hash": "SHA-256",
+    "log_inv_rate": 1,
+    "inverse_rate": 2,
+    "configured_security_bits": 96,
+    "overall_post_quantum_security_bits": null
+  },
+  "results": {
+    "raw_run": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/compact-recovery-2026-12-05/binius-run-1",
+    "identity": {
+      "engine": "binius-spartan",
+      "source_sha256": {
+        "scripts/bench_compact_recovery.py": "21930a4c6277c5f254e6edb55cff965321a06abed7209075c452418ba2e091af",
+        "scripts/bench_plonky3_upgrade.py": "6b2d81680dbb22f91512df619c9e954ebafd2f14629e0555a7e9a8a8eaa7d378",
+        "docs/benchmarks/plonky3-circuit-runner.py": "3d372dcfd3e6fabd208095c69e41a23c3d6c313d2471954955bb5e8d1b29fddd",
+        "libs/mopro/binius-recovery-experiment/Cargo.toml": "90407c33f4715a8e96b0b073c6d913a31efc6792755bed58b8d96b1f4928fcd0",
+        "libs/mopro/binius-recovery-experiment/Cargo.lock": "c54c61c5d15ba9305744f83b4c6e24f09039657bb969c1ed801c78e5d90dc654",
+        "libs/mopro/binius-recovery-experiment/rust-toolchain.toml": "515c80a149c1e927d497dbebc399e241822aa0197e8f778c21bf5c136c90afd2",
+        "libs/mopro/binius-recovery-experiment/src/gadgets.rs": "fe5f6dd27f8882dbed0593bf67a563995791909ec4503b53539cf2735c234d9b",
+        "libs/mopro/binius-recovery-experiment/src/lib.rs": "b18a5e6fe8f86605468cf2613e7313bdbe7812fb2b6fc340f13df2a27e658ac8",
+        "libs/mopro/binius-recovery-experiment/src/recovery_bench.rs": "e2c0d5340eff7d0fc242c9642e99efbe1e860e8f28055c6f2ec0fc977a21d430",
+        "libs/mopro/binius-recovery-experiment/src/tests.rs": "91eff26b504c38e338afa704c10091a75bd397b1278d011d85af58fa47893edf"
+      },
+      "binary_sha256": "9e44d0e6804b6de3ea4fcce690d022a53cb6ecd9074dec76eaf1cd27bfbe223a",
+      "build_receipt": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/compact-recovery-2026-12-05/binius-build-1/build.json",
+      "build_receipt_sha256": "fbf612a6b259721d21d350b84eeff1c57c49adc1d01fd42dfa9ae9e2b49dc999",
+      "operational_limits": {
+        "seconds": 120,
+        "memory_bytes": 3000000000
+      },
+      "acceptance_budgets": {
+        "prove_seconds": 30,
+        "physical_footprint_bytes": 3000000000
+      },
+      "environment": {
+        "RAYON_NUM_THREADS": "1"
+      },
+      "host_before": {
+        "unix_time": 1796481450.6155908,
+        "commands": [
+          {
+            "command": [
+              "/usr/bin/vm_stat"
+            ],
+            "returncode": 0,
+            "stdout": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                                    46420.\nPages active:                                 383761.\nPages inactive:                               379639.\nPages speculative:                              3484.\nPages throttled:                                   0.\nPages wired down:                             113252.\nPages purgeable:                                6759.\n\"Translation faults\":                      289925355.\nPages copy-on-write:                        27681399.\nPages zero filled:                         152811513.\nPages reactivated:                          14410930.\nPages purged:                                 710102.\nFile-backed pages:                            157896.\nAnonymous pages:                              608988.\nPages stored in compressor:                   620930.\nPages occupied by compressor:                  82115.\nDecompressions:                             23157090.\nCompressions:                               30461522.\nPageins:                                     3257498.\nPageouts:                                      24061.\nSwapins:                                      392518.\nSwapouts:                                     715823.\n",
+            "stderr": ""
+          },
+          {
+            "command": [
+              "/usr/sbin/sysctl",
+              "vm.swapusage"
+            ],
+            "returncode": 0,
+            "stdout": "vm.swapusage: total = 6144.00M  used = 4497.06M  free = 1646.94M  (encrypted)\n",
+            "stderr": ""
+          },
+          {
+            "command": [
+              "/usr/bin/memory_pressure",
+              "-Q"
+            ],
+            "returncode": 0,
+            "stdout": "The system has 17179869184 (1048576 pages with a page size of 16384).\nSystem-wide memory free percentage: 80%\n",
+            "stderr": ""
+          }
+        ]
+      }
+    },
+    "revision": "487127b4af96f5d0c0bf2c960fcd0c706ef13b11",
+    "build_command_hashes": {
+      "command.receipt.json": "9e0242f81fb846c22b360e61d9a3002689840d68203966272fdee0001c93bba7",
+      "command.stdout.log": "72f0d2455f622a55e7750b560091c9ba34372ff4309fd0d9ed457ea8caeb15ae",
+      "command.stderr.log": "d4e04329528380dfabbd68beee2e0196b59ae7cf74bd99e24bb3f2da8898aab4"
+    },
+    "build_binary_hash_recorded": true,
+    "post_build_observation": null,
+    "validation_reused": null,
+    "checks_passed": 8,
+    "check_names": [
+      "tests::canonical_field_and_point_output_tampering_fail",
+      "tests::disconnected_child_digest_and_scalar_fail_with_regenerated_consumers",
+      "tests::proof_public_context_and_trailing_negatives",
+      "tests::proof_slip10_roundtrip_and_changed_paths_fail",
+      "tests::rfc8032_fixtures",
+      "tests::slip10_default_and_nondefault_fixture",
+      "tests::strict_metadata_and_artifact_decoding",
+      "tests::wrong_ed25519_seed_and_replaced_public_target_fail"
+    ],
+    "fresh_pipeline_pairs": 8,
+    "cases": [
+      {
+        "profile": "slip10-seed",
+        "trial": "initial",
+        "prove_api_seconds": 1.686124,
+        "verify_api_seconds": 1.074747,
+        "artifact_bytes": 555996,
+        "peak_rss_bytes": 1850949632.0,
+        "physical_footprint_bytes": 1823524688.0,
+        "artifact_sha256": "dd7a0eab1a658bcedfed6bd69e3ed3d08b4ace62cb1e81513cc8aac49b39808c"
+      },
+      {
+        "profile": "ed25519-seed",
+        "trial": "initial",
+        "prove_api_seconds": 1.61816,
+        "verify_api_seconds": 0.999551,
+        "artifact_bytes": 555996,
+        "peak_rss_bytes": 1798766592.0,
+        "physical_footprint_bytes": 1768785648.0,
+        "artifact_sha256": "ca895794bd7438281a2445499930830245709e182ed9493f7a41fd4a259028d0"
+      },
+      {
+        "profile": "ed25519-seed",
+        "trial": "warm1",
+        "prove_api_seconds": 1.596512,
+        "verify_api_seconds": 0.999731,
+        "artifact_bytes": 555996,
+        "peak_rss_bytes": 1801093120.0,
+        "physical_footprint_bytes": 1770899184.0,
+        "artifact_sha256": "b9d843bfe036e051032e9486a91c21234c52d0c8e5cde2cda87d20864fc92bcc"
+      },
+      {
+        "profile": "slip10-seed",
+        "trial": "warm1",
+        "prove_api_seconds": 1.686661,
+        "verify_api_seconds": 1.15268,
+        "artifact_bytes": 555996,
+        "peak_rss_bytes": 1856421888.0,
+        "physical_footprint_bytes": 1825048352.0,
+        "artifact_sha256": "c6df4c0ba8d5fa6a3cc885ac630443d3021409b8a71e58fc62c71dedc624553e"
+      },
+      {
+        "profile": "slip10-seed",
+        "trial": "warm2",
+        "prove_api_seconds": 1.682381,
+        "verify_api_seconds": 1.058566,
+        "artifact_bytes": 555996,
+        "peak_rss_bytes": 1849458688.0,
+        "physical_footprint_bytes": 1824737104.0,
+        "artifact_sha256": "faeba22470a4be98cf2c854274f9f570d9a58606203253abc237d9acbbb156be"
+      },
+      {
+        "profile": "ed25519-seed",
+        "trial": "warm2",
+        "prove_api_seconds": 1.613933,
+        "verify_api_seconds": 1.015377,
+        "artifact_bytes": 555996,
+        "peak_rss_bytes": 1797210112.0,
+        "physical_footprint_bytes": 1768359688.0,
+        "artifact_sha256": "5c4093f7e5101bb64f01b0ec9445020b8d0ea3e8fecb36889753794ca75d3bc4"
+      },
+      {
+        "profile": "ed25519-seed",
+        "trial": "warm3",
+        "prove_api_seconds": 1.619392,
+        "verify_api_seconds": 1.003362,
+        "artifact_bytes": 555996,
+        "peak_rss_bytes": 1791557632.0,
+        "physical_footprint_bytes": 1763264240.0,
+        "artifact_sha256": "ba80edf185157eb91b4ab9c69bcf11b2d74703095ca139c3083f7d9f7123cd46"
+      },
+      {
+        "profile": "slip10-seed",
+        "trial": "warm3",
+        "prove_api_seconds": 1.691352,
+        "verify_api_seconds": 1.073129,
+        "artifact_bytes": 555996,
+        "peak_rss_bytes": 1852702720.0,
+        "physical_footprint_bytes": 1822492472.0,
+        "artifact_sha256": "2f4ba868ca63d01ee04f57ab5caecd9624df9aa15353926fa0d4b2b7f591394a"
+      }
+    ],
+    "aggregates": {
+      "slip10-seed": {
+        "prove_api_seconds": {
+          "median": 1.686661,
+          "minimum": 1.682381,
+          "maximum": 1.691352,
+          "samples": 3
+        },
+        "verify_api_seconds": {
+          "median": 1.073129,
+          "minimum": 1.058566,
+          "maximum": 1.15268,
+          "samples": 3
+        },
+        "artifact_bytes": {
+          "median": 555996,
+          "minimum": 555996,
+          "maximum": 555996,
+          "samples": 3
+        },
+        "peak_rss_bytes": {
+          "median": 1852702720.0,
+          "minimum": 1849458688.0,
+          "maximum": 1856421888.0,
+          "samples": 3
+        },
+        "physical_footprint_bytes": {
+          "median": 1824737104.0,
+          "minimum": 1822492472.0,
+          "maximum": 1825048352.0,
+          "samples": 3
+        }
+      },
+      "ed25519-seed": {
+        "prove_api_seconds": {
+          "median": 1.613933,
+          "minimum": 1.596512,
+          "maximum": 1.619392,
+          "samples": 3
+        },
+        "verify_api_seconds": {
+          "median": 1.003362,
+          "minimum": 0.999731,
+          "maximum": 1.015377,
+          "samples": 3
+        },
+        "artifact_bytes": {
+          "median": 555996,
+          "minimum": 555996,
+          "maximum": 555996,
+          "samples": 3
+        },
+        "peak_rss_bytes": {
+          "median": 1797210112.0,
+          "minimum": 1791557632.0,
+          "maximum": 1801093120.0,
+          "samples": 3
+        },
+        "physical_footprint_bytes": {
+          "median": 1768359688.0,
+          "minimum": 1763264240.0,
+          "maximum": 1770899184.0,
+          "samples": 3
+        }
+      }
+    },
+    "diagnostics": {},
+    "binius_stages": {
+      "slip10-seed": {
+        "prove": {
+          "stage_circuit_build_seconds": {
+            "median": 0.489228,
+            "minimum": 0.466721,
+            "maximum": 0.494055,
+            "samples": 3
+          },
+          "stage_prove_seconds": {
+            "median": 0.595998,
+            "minimum": 0.592404,
+            "maximum": 0.60334,
+            "samples": 3
+          },
+          "stage_witness_seconds": {
+            "median": 0.018651,
+            "minimum": 0.01859,
+            "maximum": 0.018752,
+            "samples": 3
+          },
+          "stage_zk_prover_setup_seconds": {
+            "median": 0.155991,
+            "minimum": 0.155454,
+            "maximum": 0.157585,
+            "samples": 3
+          },
+          "stage_zk_verifier_setup_seconds": {
+            "median": 0.34044,
+            "minimum": 0.338956,
+            "maximum": 0.349417,
+            "samples": 3
+          }
+        },
+        "verify": {
+          "stage_circuit_build_seconds": {
+            "median": 0.45886,
+            "minimum": 0.454508,
+            "maximum": 0.459525,
+            "samples": 3
+          },
+          "stage_verify_seconds": {
+            "median": 0.230746,
+            "minimum": 0.219346,
+            "maximum": 0.234746,
+            "samples": 3
+          },
+          "stage_zk_verifier_only_setup_seconds": {
+            "median": 0.343813,
+            "minimum": 0.338159,
+            "maximum": 0.415226,
+            "samples": 3
+          }
+        }
+      },
+      "ed25519-seed": {
+        "prove": {
+          "stage_circuit_build_seconds": {
+            "median": 0.437924,
+            "minimum": 0.42971,
+            "maximum": 0.441572,
+            "samples": 3
+          },
+          "stage_prove_seconds": {
+            "median": 0.603057,
+            "minimum": 0.576064,
+            "maximum": 0.60406,
+            "samples": 3
+          },
+          "stage_witness_seconds": {
+            "median": 0.01796,
+            "minimum": 0.017915,
+            "maximum": 0.018348,
+            "samples": 3
+          },
+          "stage_zk_prover_setup_seconds": {
+            "median": 0.145856,
+            "minimum": 0.143431,
+            "maximum": 0.146075,
+            "samples": 3
+          },
+          "stage_zk_verifier_setup_seconds": {
+            "median": 0.329901,
+            "minimum": 0.328463,
+            "maximum": 0.330878,
+            "samples": 3
+          }
+        },
+        "verify": {
+          "stage_circuit_build_seconds": {
+            "median": 0.407932,
+            "minimum": 0.402639,
+            "maximum": 0.409624,
+            "samples": 3
+          },
+          "stage_verify_seconds": {
+            "median": 0.224896,
+            "minimum": 0.212846,
+            "maximum": 0.226275,
+            "samples": 3
+          },
+          "stage_zk_verifier_only_setup_seconds": {
+            "median": 0.332789,
+            "minimum": 0.332304,
+            "maximum": 0.339023,
+            "samples": 3
+          }
+        }
+      }
+    },
+    "checks_sha256": "04d33082fef2cb3a664bdad0758b1c015f7c7c268c505dc70f445a27c11c5633",
+    "results_sha256": "f637ed363063cda40014016f3ccb9a8f9d5463785107acd3ee0e9f31fd8f835d",
+    "summary_sha256": "95763f91718515e43ba67c8d2a8b5b0c3430100709c7b0d2d5c0494d1dc676b6",
+    "schedule": [
+      [
+        "slip10-seed",
+        "ed25519-seed"
+      ],
+      [
+        "ed25519-seed",
+        "slip10-seed"
+      ],
+      [
+        "slip10-seed",
+        "ed25519-seed"
+      ],
+      [
+        "ed25519-seed",
+        "slip10-seed"
+      ]
+    ],
+    "expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+    "initial_excluded": true,
+    "os_caches_cleared": false
+  },
+  "host_observation": {
+    "record": {
+      "observed_unix_time": 1796481030.2366312,
+      "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+      "uname_machine": "arm64",
+      "commands": {
+        "hw.model": "Mac14,9",
+        "hw.memsize": "17179869184",
+        "machdep.cpu.brand_string": "Apple M2 Pro",
+        "hw.ncpu": "10"
+      }
+    },
+    "sha256": "5d03668eddf27877756e4b742438002aa7d6501ed3a25f6f7b8d58cd94c69cf5",
+    "scope": "Package-level host observation"
+  },
+  "regular_library_build": {
+    "passed": true,
+    "directory": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/compact-recovery-2026-12-05/library-builds/binius",
+    "receipt": {
+      "command": [
+        "cargo",
+        "+1.99.0",
+        "build",
+        "--release",
+        "--lib",
+        "--locked",
+        "--offline",
+        "-j",
+        "1"
+      ],
+      "cwd": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/recovery-profiles-2026-12-05/source/libs/mopro/binius-recovery-experiment",
+      "timeout_seconds": 900,
+      "memory_limit_bytes": 10737418240,
+      "host_before": {
+        "unix_time": 1796481628.8354938,
+        "commands": [
+          {
+            "command": [
+              "/usr/bin/vm_stat"
+            ],
+            "returncode": 0,
+            "stdout": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                                    77557.\nPages active:                                 358781.\nPages inactive:                               349587.\nPages speculative:                             12294.\nPages throttled:                                   0.\nPages wired down:                             117349.\nPages purgeable:                                3025.\n\"Translation faults\":                      294866961.\nPages copy-on-write:                        28672971.\nPages zero filled:                         155328009.\nPages reactivated:                          14493081.\nPages purged:                                 718364.\nFile-backed pages:                            167363.\nAnonymous pages:                              553299.\nPages stored in compressor:                   649554.\nPages occupied by compressor:                  93064.\nDecompressions:                             23161576.\nCompressions:                               30496171.\nPageins:                                     3283823.\nPageouts:                                      24274.\nSwapins:                                      392662.\nSwapouts:                                     715823.\n",
+            "stderr": ""
+          },
+          {
+            "command": [
+              "/usr/sbin/sysctl",
+              "vm.swapusage"
+            ],
+            "returncode": 0,
+            "stdout": "vm.swapusage: total = 6144.00M  used = 4481.06M  free = 1662.94M  (encrypted)\n",
+            "stderr": ""
+          },
+          {
+            "command": [
+              "/usr/bin/memory_pressure",
+              "-Q"
+            ],
+            "returncode": 0,
+            "stdout": "The system has 17179869184 (1048576 pages with a page size of 16384).\nSystem-wide memory free percentage: 79%\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "returncode": 0,
+      "reason": null,
+      "elapsed_seconds": 21.732215042000462,
+      "observed_group_rss_bytes": 1004158976,
+      "observed_group_footprint_bytes": 836192176,
+      "host_after": {
+        "unix_time": 1796481650.574864,
+        "commands": [
+          {
+            "command": [
+              "/usr/bin/vm_stat"
+            ],
+            "returncode": 0,
+            "stdout": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                                    57389.\nPages active:                                 370042.\nPages inactive:                               359724.\nPages speculative:                             15882.\nPages throttled:                                   0.\nPages wired down:                             113188.\nPages purgeable:                                7880.\n\"Translation faults\":                      295222592.\nPages copy-on-write:                        28689026.\nPages zero filled:                         155591954.\nPages reactivated:                          14493199.\nPages purged:                                 718445.\nFile-backed pages:                            174102.\nAnonymous pages:                              571546.\nPages stored in compressor:                   647562.\nPages occupied by compressor:                  92480.\nDecompressions:                             23162982.\nCompressions:                               30496171.\nPageins:                                     3288000.\nPageouts:                                      24274.\nSwapins:                                      392674.\nSwapouts:                                     715823.\n",
+            "stderr": ""
+          },
+          {
+            "command": [
+              "/usr/sbin/sysctl",
+              "vm.swapusage"
+            ],
+            "returncode": 0,
+            "stdout": "vm.swapusage: total = 6144.00M  used = 4481.06M  free = 1662.94M  (encrypted)\n",
+            "stderr": ""
+          },
+          {
+            "command": [
+              "/usr/bin/memory_pressure",
+              "-Q"
+            ],
+            "returncode": 0,
+            "stdout": "The system has 17179869184 (1048576 pages with a page size of 16384).\nSystem-wide memory free percentage: 79%\n",
+            "stderr": ""
+          }
+        ]
+      }
+    },
+    "receipt_sha256": "6d245ead00b96869cdcf7a94507f8712736e94d4e5fab72851a92172a4f2b394",
+    "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stderr_sha256": "343a09f7becce906e550c8cc72067750a5379e11fa9cacff5a183106c07f347a"
+  },
+  "scope": "Native host measurements of both reduced seed relations; no security-matched cross-engine or on-chain feasibility claim."
+}
