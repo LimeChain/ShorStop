@@ -95,9 +95,9 @@ pub async fn plonky3_verify_fibonacci(
 /// classical wallet default at `m/44'/501'/0'/0'`. The adapter applies
 /// SLIP-0010 hardening (`| 0x80000000`) internally — callers pass the
 /// raw index.
-/// `num_iterations` is the PBKDF2 round count: BIP-39 production is
-/// 2048, tests may pass smaller values (e.g. 1 — the constraint shape
-/// is identical, only PBKDF2 / SHA-512 trace heights shrink).
+/// `num_iterations` must be 2048.
+/// Reduced profiles remain available through the Rust adapter's explicit
+/// benchmark helpers and are rejected by this production export.
 #[cfg_attr(feature = "uniffi", uniffi::export(async_runtime = "tokio"))]
 pub async fn plonky3_prove_bip39_to_solana(
     mnemonic_bytes: Vec<u8>,
@@ -120,19 +120,18 @@ pub async fn plonky3_prove_bip39_to_solana(
                 recent_blockhash.len()
             ))
         })?;
-        if num_iterations == 0 {
+        if num_iterations != 2048 {
             return Err(MoproError::Plonky3Error(
-                "num_iterations must be >= 1".to_string(),
+                "production BIP-39 requires 2048 iterations".to_string(),
             ));
         }
         let start = std::time::Instant::now();
-        let proof = plonky3_adapter::bip39_to_solana::prove_with_iterations(
+        let proof = plonky3_adapter::bip39_to_solana::prove(
             &mnemonic_bytes,
             &pq_dest,
             &blockhash,
             account_index,
             change_index,
-            num_iterations as usize,
         )
         .map_err(|e| MoproError::Plonky3Error(e.to_string()))?;
         Ok(StarkProveResult {
@@ -145,7 +144,7 @@ pub async fn plonky3_prove_bip39_to_solana(
 
 /// Verify a [`plonky3_prove_bip39_to_solana`] artifact. Returns the
 /// three 32-byte values bound into the proof's public inputs: the
-/// proven Solana address (the Ed25519 pubkey for `m/44'/501'/0'/0'`),
+/// proven Solana address for the artifact's hardened account/change path,
 /// the PQ destination address the prover committed to, and the
 /// recent blockhash.
 #[cfg_attr(feature = "uniffi", uniffi::export(async_runtime = "tokio"))]
@@ -163,4 +162,28 @@ pub async fn plonky3_verify_bip39_to_solana(
         })
     })
     .await
+}
+
+#[cfg(test)]
+mod adapter_input_tests {
+    use super::*;
+
+    fn runtime() -> tokio::runtime::Runtime {
+        tokio::runtime::Builder::new_current_thread()
+            .build()
+            .unwrap()
+    }
+
+    #[test]
+    fn production_solana_rejects_reduced_iterations() {
+        let result = runtime().block_on(plonky3_prove_bip39_to_solana(
+            b"test".to_vec(),
+            vec![0; 32],
+            vec![0; 32],
+            0,
+            0,
+            1,
+        ));
+        assert!(matches!(result, Err(MoproError::Plonky3Error(_))));
+    }
 }
