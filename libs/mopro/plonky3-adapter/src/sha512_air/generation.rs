@@ -135,11 +135,6 @@ pub fn fill_row_u64(h_in: [u64; STATE_WORDS], block: [u64; BLOCK_WORDS], row: &m
     assert_eq!(row.len(), NUM_SHA512_COLS);
     let cols: &mut Sha512Cols<u64> = row.borrow_mut();
 
-    // ── §5.1, §4.7: H_in (packed)
-    for i in 0..STATE_WORDS {
-        cols.h_in[i] = to_limbs_le(h_in[i]);
-    }
-
     // ── §4.4 / §5.3: a_chain[0..4], e_chain[0..4] = reversed initial state ─
     // a_chain[3-i] = H_in[i] for i ∈ {0..4}, so reading round-0 reads
     // a = a_chain[3] = H_0, b = a_chain[2] = H_1, c = a_chain[1] = H_2,
@@ -165,18 +160,19 @@ pub fn fill_row_u64(h_in: [u64; STATE_WORDS], block: [u64; BLOCK_WORDS], row: &m
 
         let s0 = small_sigma0(w_values[t - 15]);
         let s1 = small_sigma1(w_values[t - 2]);
-        cols.sched_sigma0[i] = to_limbs_le(s0);
-        cols.sched_sigma1[i] = to_limbs_le(s1);
 
         // sched_tmp = s1 + W[t - 7]   (add2)
         let (sched_tmp_limbs, sched_tmp_carries) = add2_with_carries(s1, w_values[t - 7]);
         cols.sched_tmp[i] = sched_tmp_limbs;
         cols.sched_tmp_carries[i] = sched_tmp_carries;
+        cols.sched_tmp_top_carry[i] = ((s1 as u128 + w_values[t - 7] as u128) >> 64) as u64;
         let sched_tmp_value = limbs_to_u64(sched_tmp_limbs);
 
         // W[t] = sched_tmp + s0 + W[t - 16]   (add3); output goes to w[t] in bit form
         let (wt_limbs, w_car) = add3_with_carries(sched_tmp_value, s0, w_values[t - 16]);
         cols.w_carries[i] = w_car;
+        cols.w_top_carry[i] =
+            ((sched_tmp_value as u128 + s0 as u128 + w_values[t - 16] as u128) >> 64) as u64;
         let wt_value = limbs_to_u64(wt_limbs);
         cols.w[t] = to_bits_le(wt_value);
         w_values[t] = wt_value;
@@ -204,13 +200,12 @@ pub fn fill_row_u64(h_in: [u64; STATE_WORDS], block: [u64; BLOCK_WORDS], row: &m
         // (a) Σ_1(e), (b) Ch(e, f, g)
         let s1 = big_sigma1(e);
         let ch_val = ch(e, f, g);
-        cols.rounds[t].sigma1_e = to_limbs_le(s1);
-        cols.rounds[t].ch = to_limbs_le(ch_val);
 
         // (c) tmp_1 = h + Σ_1(e) + Ch(e,f,g)
         let (tmp1_limbs, tmp1_car) = add3_with_carries(h, s1, ch_val);
         cols.rounds[t].tmp1 = tmp1_limbs;
         cols.rounds[t].tmp1_carries = tmp1_car;
+        cols.rounds[t].tmp1_top_carry = ((h as u128 + s1 as u128 + ch_val as u128) >> 64) as u64;
         let tmp1_value = limbs_to_u64(tmp1_limbs);
 
         // (d) T_1 = tmp_1 + K_t + W_t
@@ -222,12 +217,12 @@ pub fn fill_row_u64(h_in: [u64; STATE_WORDS], block: [u64; BLOCK_WORDS], row: &m
         // (e) Σ_0(a), Maj(a, b, c)
         let s0 = big_sigma0(a);
         let maj_val = maj(a, b, c);
-        cols.rounds[t].sigma0_a = to_limbs_le(s0);
-        cols.rounds[t].maj = to_limbs_le(maj_val);
 
         // (f) a' = T_1 + Σ_0(a) + Maj — output goes to a_chain[t+4] (bit view)
         let (a_prime_limbs, a_prime_car) = add3_with_carries(t1_value, s0, maj_val);
         cols.rounds[t].a_prime_carries = a_prime_car;
+        cols.rounds[t].a_prime_top_carry =
+            ((t1_value as u128 + s0 as u128 + maj_val as u128) >> 64) as u64;
         let a_prime_value = limbs_to_u64(a_prime_limbs);
         cols.a_chain[t + 4] = to_bits_le(a_prime_value);
         a_values[t + 4] = a_prime_value;
@@ -462,6 +457,8 @@ mod tests {
         // Per round: tmp1, t1, a_prime are add3 (carries in {0,1,2});
         //            e_prime is add2 (carries in {0,1}).
         for (t, r) in cols.rounds.iter().enumerate() {
+            assert!(r.tmp1_top_carry <= 2);
+            assert!(r.a_prime_top_carry <= 2);
             for &c in r.tmp1_carries.iter() {
                 assert!(c <= 2, "round {t} tmp1 carry {c} out of {{0,1,2}}");
             }
@@ -477,6 +474,8 @@ mod tests {
         }
         // Schedule: sched_tmp is add2, w is add3.
         for i in 0..cols.sched_tmp_carries.len() {
+            assert!(cols.sched_tmp_top_carry[i] <= 1);
+            assert!(cols.w_top_carry[i] <= 2);
             for &c in cols.sched_tmp_carries[i].iter() {
                 assert!(c <= 1, "sched_tmp[{i}] carry {c} out of {{0,1}}");
             }

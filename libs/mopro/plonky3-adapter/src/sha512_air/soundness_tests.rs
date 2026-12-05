@@ -98,18 +98,13 @@ fn rejects_bit_set_to_two() {
 }
 
 #[test]
-fn rejects_h_in_packed_decoupled_from_chain() {
+fn rejects_initial_state_bit_corruption() {
     let mut row = honest_trace_u64();
     {
         let cols: &mut Sha512Cols<u64> = (&mut row[..NUM_SHA512_COLS]).borrow_mut();
-        // Modify h_in[0]'s low limb without updating a_chain[3] (the
-        // chain entry it's supposed to bind to via §5.3).
-        cols.h_in[0][0] ^= 0xABCD;
+        cols.a_chain[3][0] ^= 1;
     }
-    assert!(
-        !constraints_accept(&row),
-        "initial-state binding constraint missing"
-    );
+    assert!(!constraints_accept(&row));
 }
 
 #[test]
@@ -128,35 +123,33 @@ fn rejects_h_out_bit_flip() {
 }
 
 #[test]
-fn rejects_sigma1_e_packed_corruption() {
+fn rejects_inline_tmp1_top_carry_out_of_range() {
     let mut row = honest_trace_u64();
     {
         let cols: &mut Sha512Cols<u64> = (&mut row[..NUM_SHA512_COLS]).borrow_mut();
-        // Corrupt round-5's Σ_1(e) low limb. The defining constraint
-        // `sigma1_e[0] = pack_word(XOR3(rotated e bits))` then breaks.
-        cols.rounds[5].sigma1_e[0] ^= 0x1234;
+        cols.rounds[5].tmp1_top_carry = 3;
     }
-    assert!(!constraints_accept(&row), "Σ_1 definition missing");
+    assert!(!constraints_accept(&row));
 }
 
 #[test]
-fn rejects_ch_packed_corruption() {
+fn rejects_inline_schedule_top_carry_out_of_range() {
     let mut row = honest_trace_u64();
     {
         let cols: &mut Sha512Cols<u64> = (&mut row[..NUM_SHA512_COLS]).borrow_mut();
-        cols.rounds[3].ch[1] ^= 0xBEEF;
+        cols.sched_tmp_top_carry[3] = 2;
     }
-    assert!(!constraints_accept(&row), "Ch definition missing");
+    assert!(!constraints_accept(&row));
 }
 
 #[test]
-fn rejects_maj_packed_corruption() {
+fn rejects_inline_a_prime_top_carry_out_of_range() {
     let mut row = honest_trace_u64();
     {
         let cols: &mut Sha512Cols<u64> = (&mut row[..NUM_SHA512_COLS]).borrow_mut();
-        cols.rounds[7].maj[2] ^= 0xCAFE;
+        cols.rounds[7].a_prime_top_carry = 3;
     }
-    assert!(!constraints_accept(&row), "Maj definition missing");
+    assert!(!constraints_accept(&row));
 }
 
 #[test]
@@ -330,4 +323,36 @@ fn rejects_corruption_in_late_round() {
         cols.rounds[last].t1[U64_LIMBS - 1] ^= 0x123;
     }
     assert!(!constraints_accept(&row), "late-round constraint missing");
+}
+
+/// Every new carry must bind the addition even when its value is in range.
+#[test]
+fn rejects_each_inline_top_carry_bit_flip() {
+    for family in 0..4 {
+        let mut row = honest_trace_u64();
+        {
+            let cols: &mut Sha512Cols<u64> = (&mut row[..NUM_SHA512_COLS]).borrow_mut();
+            let carry = match family {
+                0 => &mut cols.sched_tmp_top_carry[0],
+                1 => &mut cols.w_top_carry[0],
+                2 => &mut cols.rounds[0].tmp1_top_carry,
+                _ => &mut cols.rounds[0].a_prime_top_carry,
+            };
+            *carry = if *carry == 0 { 1 } else { 0 };
+        }
+        assert!(
+            !constraints_accept(&row),
+            "unbound top carry family {family}"
+        );
+    }
+}
+
+#[test]
+fn rejects_inline_w_top_carry_out_of_range() {
+    let mut row = honest_trace_u64();
+    {
+        let cols: &mut Sha512Cols<u64> = (&mut row[..NUM_SHA512_COLS]).borrow_mut();
+        cols.w_top_carry[3] = 3;
+    }
+    assert!(!constraints_accept(&row));
 }

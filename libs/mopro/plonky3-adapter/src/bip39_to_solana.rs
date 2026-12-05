@@ -7,7 +7,7 @@
 //!     path m/44'/501'/0'/0' is `A`", along with the proven address.
 //!   - [`verify`] — validate a proof and return the verified address.
 //!
-//! Internally this wires the 11-instance `prove_batch` slice described in
+//! Internally this wires the 10-instance `prove_batch` slice described in
 //! `docs/pipeline-spec.md` §3.1. The proof binds the chain end-to-end
 //! (mnemonic → PBKDF2 seed → SLIP-0010 priv → Ed25519 pubkey =
 //! address); see the chain of constraints listed in
@@ -61,6 +61,7 @@ use crate::{make_config, make_public_preprocessing_config, Cfg, Plonky3Error, Va
 
 const KEYSCHED_SHA_COMPRESSIONS: usize = 2;
 const SLIP10_SHA_COMPRESSIONS: usize = NUM_REAL_SLIP10_ROWS + 1;
+const SMALL_SHA_COMPRESSIONS: usize = KEYSCHED_SHA_COMPRESSIONS + SLIP10_SHA_COMPRESSIONS;
 
 const ED25519_SEED_KEY: &[u8] = b"ed25519 seed";
 
@@ -111,7 +112,8 @@ const fn ext_log_for(real_height: usize) -> usize {
 }
 
 const ARTIFACT_MAGIC: [u8; 8] = *b"SHORSTOP";
-const ARTIFACT_VERSION: u32 = 2;
+// Experiment profile: p3-0.8-combined-v1; incompatible with baseline and variants A-D.
+const ARTIFACT_VERSION: u32 = 7;
 const PROOF_ENGINE_VERSION: u32 = 800;
 
 /// Versioned public statement and opaque native proof.
@@ -129,7 +131,7 @@ pub struct Bip39ToSolanaArtifact {
     proof_bytes: Vec<u8>,
 }
 
-/// Enum wrapping the 10 AIRs used by the chain. Required for
+/// Enum wrapping the 9 AIR types used by the chain. Required for
 /// `prove_batch` (homogeneous slice). Each variant delegates every
 /// `BaseAir`/`Air`/`LookupAir` method to its inner AIR.
 #[derive(Clone)]
@@ -157,6 +159,19 @@ impl<F: PrimeCharacteristicRing + Clone + Send + Sync> BaseAir<F> for ChainAir {
             Self::Ed25519(x) => <Ed25519Air as BaseAir<F>>::width(x),
             Self::RangeCheckU16(x) => <RangeCheckU16Air as BaseAir<F>>::width(x),
             Self::Bip39ToSolana(x) => <Bip39ToSolanaAir as BaseAir<F>>::width(x),
+        }
+    }
+    fn main_next_row_columns(&self) -> Vec<usize> {
+        match self {
+            Self::Sha512(x) => <Sha512Air as BaseAir<F>>::main_next_row_columns(x),
+            Self::HmacKeysched(x) => <HmacKeyschedAir as BaseAir<F>>::main_next_row_columns(x),
+            Self::Pbkdf2Hmac(x) => <Pbkdf2HmacAir as BaseAir<F>>::main_next_row_columns(x),
+            Self::Pbkdf2(x) => <Pbkdf2Air as BaseAir<F>>::main_next_row_columns(x),
+            Self::Slip10Hmac(x) => <Slip10HmacAir as BaseAir<F>>::main_next_row_columns(x),
+            Self::Slip10(x) => <Slip10Air as BaseAir<F>>::main_next_row_columns(x),
+            Self::Ed25519(x) => <Ed25519Air as BaseAir<F>>::main_next_row_columns(x),
+            Self::RangeCheckU16(x) => <RangeCheckU16Air as BaseAir<F>>::main_next_row_columns(x),
+            Self::Bip39ToSolana(x) => <Bip39ToSolanaAir as BaseAir<F>>::main_next_row_columns(x),
         }
     }
     fn max_constraint_degree(&self) -> Option<usize> {
@@ -657,8 +672,8 @@ fn prove_inner(
         recent_blockhash,
     );
 
-    // SHA-512 sender input lists. Three separate Sha512Air instances
-    // for clean power-of-two send counts (see `feedback_split_sender_pow2`).
+    // Keep the large PBKDF2 sender separate; merge only the 23 small compressions.
+    // The small sender pads once to the minimum committed height of 256.
     let sha_pbkdf2_inputs = build_sha512_inputs_for_pbkdf2_only(
         &salt_plus_int1,
         ipad_state_words,
@@ -667,12 +682,11 @@ fn prove_inner(
     );
     let sha_pbkdf2_trace = generate_sha512_trace::<Val>(&sha_pbkdf2_inputs);
 
-    let sha_keysched_inputs = build_sha512_inputs_for_keysched(mnemonic_bytes);
-    let sha_keysched_trace = generate_sha512_trace::<Val>(&sha_keysched_inputs);
-
-    let mut sha_slip10_inputs = build_sha512_inputs_for_slip10(&slip10_chain);
-    sha_slip10_inputs.push(expansion_compression_input(&last_priv));
-    let sha_slip10_trace = generate_sha512_trace::<Val>(&sha_slip10_inputs);
+    let mut sha_small_inputs = build_sha512_inputs_for_keysched(mnemonic_bytes);
+    sha_small_inputs.extend(build_sha512_inputs_for_slip10(&slip10_chain));
+    sha_small_inputs.push(expansion_compression_input(&last_priv));
+    assert_eq!(sha_small_inputs.len(), SMALL_SHA_COMPRESSIONS);
+    let sha_small_trace = generate_sha512_trace::<Val>(&sha_small_inputs);
 
     let airs = private_chain_airs(num_iterations);
     let ext_log_heights = chain_ext_log_heights(num_iterations)?;
@@ -696,8 +710,7 @@ fn prove_inner(
 
     let traces = [
         &sha_pbkdf2_trace,
-        &sha_keysched_trace,
-        &sha_slip10_trace,
+        &sha_small_trace,
         &keysched.trace,
         &pbkdf2.trace,
         &pbkdf2_orchestrator.trace,
@@ -911,11 +924,10 @@ pub fn verify_with_iterations(
     ))
 }
 
-fn private_chain_airs(c: usize) -> [ChainAir; 11] {
+fn private_chain_airs(c: usize) -> [ChainAir; 10] {
     let airs = [
         ChainAir::Sha512(Sha512Air::new(2 * c)),
-        ChainAir::Sha512(Sha512Air::new(KEYSCHED_SHA_COMPRESSIONS)),
-        ChainAir::Sha512(Sha512Air::new(SLIP10_SHA_COMPRESSIONS)),
+        ChainAir::Sha512(Sha512Air::new(SMALL_SHA_COMPRESSIONS)),
         ChainAir::HmacKeysched(HmacKeyschedAir::new_private()),
         ChainAir::Pbkdf2Hmac(Pbkdf2HmacAir::new_private(c)),
         ChainAir::Pbkdf2(Pbkdf2Air::new_private(c)),
@@ -925,16 +937,16 @@ fn private_chain_airs(c: usize) -> [ChainAir; 11] {
         ChainAir::RangeCheckU16(RangeCheckU16Air::default()),
         ChainAir::Bip39ToSolana(Bip39ToSolanaAir),
     ];
-    let expected = [0, 0, 0, 0, 0, 0, 16, 0, 64, 0, 96];
+    let expected = [0, 0, 0, 0, 0, 16, 0, 64, 0, 96];
     for (air, count) in airs.iter().zip(expected) {
         assert_eq!(<ChainAir as BaseAir<Val>>::num_public_values(air), count);
     }
     airs
 }
 
-fn chain_ext_log_heights(c: usize) -> Result<[usize; 11], Plonky3Error> {
-    let rows = [2 * c, 2, 21, 2, 2 * c, c, 20, 1, 256, 65536, 1];
-    let mut heights = [0; 11];
+fn chain_ext_log_heights(c: usize) -> Result<[usize; 10], Plonky3Error> {
+    let rows = [2 * c, SMALL_SHA_COMPRESSIONS, 2, 2 * c, c, 20, 1, 256, 65536, 1];
+    let mut heights = [0; 10];
     for (height, real) in heights.iter_mut().zip(rows) {
         *height = crate::chain_layout::degree_bits(real)
             .map_err(|e| Plonky3Error::Prove(e.into()))?
@@ -949,7 +961,7 @@ fn public_values_for_statement(
     blockhash: &[u8; 32],
     account: u32,
     change: u32,
-) -> Result<[Vec<Val>; 11], Plonky3Error> {
+) -> Result<[Vec<Val>; 10], Plonky3Error> {
     let (x, y) =
         crate::solana_address::decode(address).map_err(|e| Plonky3Error::Decode(e.to_string()))?;
     let byte_fields = |bytes: &[u8]| {
@@ -982,7 +994,6 @@ fn public_values_for_statement(
         vec![],
         vec![],
         vec![],
-        vec![],
         path_pv,
         vec![],
         ed_pv,
@@ -997,6 +1008,9 @@ fn check_instance_layout(
     pvs: &[Vec<Val>],
     heights: &[usize],
 ) -> Result<(), Plonky3Error> {
+    if airs.len() != 10 || traces.len() != 10 || pvs.len() != 10 || heights.len() != 10 {
+        return Err(Plonky3Error::Prove("chain instance count mismatch".into()));
+    }
     for (i, (((air, trace), pv), degree)) in
         airs.iter().zip(traces).zip(pvs).zip(heights).enumerate()
     {
@@ -1338,7 +1352,7 @@ mod corrected_tests {
         .unwrap();
         assert_eq!(
             pvs.iter().map(Vec::len).collect::<Vec<_>>(),
-            [0, 0, 0, 0, 0, 0, 16, 0, 64, 0, 96]
+            [0, 0, 0, 0, 0, 16, 0, 64, 0, 96]
         );
         // The old public seed and scalar slots directly exposed synthetic secrets.
         let old_seed_limbs: Vec<u16> = FIXTURES[0]
@@ -1361,9 +1375,21 @@ mod corrected_tests {
             .collect();
         assert_eq!(extracted_seed, FIXTURES[0].seed);
         assert_eq!(bytes.len(), 8 + 1 + 2 + 1 + 1 + 1 + 96 + 1);
-        assert!(pvs[..6].iter().all(Vec::is_empty));
-        assert!(pvs[7].is_empty());
-        assert_eq!(pvs[8].len(), 64);
+        assert!(pvs[..5].iter().all(Vec::is_empty));
+        assert!(pvs[6].is_empty());
+        assert_eq!(pvs[7].len(), 64);
+    }
+
+    #[test]
+    fn experiment_profile_rejects_other_artifacts_before_native_decoding() {
+        for version in [2, 3, 4, 5, 6] {
+            let mut artifact = empty_artifact();
+            artifact.artifact_version = version;
+            artifact.proof_bytes = vec![255];
+            let bytes = postcard::to_allocvec(&artifact).unwrap();
+            let error = verify_with_iterations(&bytes, 1).unwrap_err().to_string();
+            assert!(error.contains("header"), "{error}");
+        }
     }
 
     #[test]
@@ -1402,11 +1428,42 @@ mod corrected_tests {
     }
 
     #[test]
+    fn merged_small_sha_selector_has_exactly_23_real_rows() {
+        assert_eq!(SMALL_SHA_COMPRESSIONS, 23);
+        let air = &private_chain_airs(2048)[1];
+        let prep = <ChainAir as BaseAir<Val>>::preprocessed_trace(air).unwrap();
+        assert_eq!(prep.height(), 256);
+        assert_eq!(prep.values.iter().filter(|&&v| v == Val::ONE).count(), 23);
+        assert!(prep.values[23..].iter().all(|&v| v == Val::ZERO));
+        assert_eq!(<ChainAir as BaseAir<Val>>::max_constraint_degree(air), Some(3));
+    }
+
+    #[test]
+    fn chain_preserves_main_next_row_declarations() {
+        for air in private_chain_airs(2048) {
+            let declared = <ChainAir as BaseAir<Val>>::main_next_row_columns(&air);
+            let expected = match &air {
+                ChainAir::Sha512(_) => Vec::new(),
+                ChainAir::HmacKeysched(x) => <HmacKeyschedAir as BaseAir<Val>>::main_next_row_columns(x),
+                ChainAir::Pbkdf2Hmac(x) => <Pbkdf2HmacAir as BaseAir<Val>>::main_next_row_columns(x),
+                ChainAir::Pbkdf2(x) => <Pbkdf2Air as BaseAir<Val>>::main_next_row_columns(x),
+                ChainAir::Slip10Hmac(x) => <Slip10HmacAir as BaseAir<Val>>::main_next_row_columns(x),
+                ChainAir::Slip10(x) => <Slip10Air as BaseAir<Val>>::main_next_row_columns(x),
+                ChainAir::Ed25519(x) => <Ed25519Air as BaseAir<Val>>::main_next_row_columns(x),
+                ChainAir::RangeCheckU16(x) => <RangeCheckU16Air as BaseAir<Val>>::main_next_row_columns(x),
+                ChainAir::Bip39ToSolana(x) => <Bip39ToSolanaAir as BaseAir<Val>>::main_next_row_columns(x),
+            };
+            assert_eq!(declared, expected);
+        }
+        assert_eq!(<Sha512Air as BaseAir<Val>>::main_next_row_columns(&Sha512Air::new(SMALL_SHA_COMPRESSIONS)), Vec::<usize>::new());
+    }
+
+    #[test]
     fn private_layout_counts_and_heights_cover_small_and_production_profiles() {
         for c in [1, 2, 3, 127, 128, 129, 2048] {
             let airs = private_chain_airs(c);
             let heights = chain_ext_log_heights(c).unwrap();
-            let real = [2 * c, 2, 21, 2, 2 * c, c, 20, 1, 256, 65536, 1];
+            let real = [2 * c, SMALL_SHA_COMPRESSIONS, 2, 2 * c, c, 20, 1, 256, 65536, 1];
             for (i, air) in airs.iter().enumerate() {
                 let prep = <ChainAir as BaseAir<Val>>::preprocessed_trace(air).unwrap();
                 assert_eq!(prep.height(), crate::chain_layout::trace_height(real[i]));

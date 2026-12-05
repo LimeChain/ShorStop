@@ -1,0 +1,88 @@
+{
+  "schema_version": 3,
+  "state": "prepared-not-executed",
+  "execution_gate": "Run only after independent run-4 is terminal and all independent full-workload checks pass.",
+  "baseline_commit": "c5b73c401de21a0be0164a5a26b7731ab05caefd",
+  "toolchain": "1.95.0",
+  "build": "cargo +1.95.0 test -p plonky3-adapter --release --lib --locked --offline --no-run --message-format=json -j 1",
+  "limits": {
+    "build_seconds": 900,
+    "test_or_proof_seconds": 600,
+    "memory_bytes": 10737418240
+  },
+  "isolation": "Sequential snapshots; separate target directory per snapshot; exact test executable copied before testing; no concurrent jobs.",
+  "workload": {
+    "pbkdf2_iterations": 2048,
+    "queries": 78,
+    "log_blowup": 3,
+    "extension_degree": 4,
+    "hiding": true
+  },
+  "measurement": "Four alternating forward/reverse rounds of baseline and the combined A+B+C+D profile; fresh processes and artifacts; cold is excluded from subsequent three-trial medians.",
+  "invocation": "python3 benchmarks/circuit-optimization-2026-12-05/run_experiments.py --execute --manifest benchmarks/circuit-optimization-2026-12-05/experiment-combined-manifest.json --output benchmarks/circuit-optimization-2026-12-05/run-combined-1 --reuse-validation-from benchmarks/circuit-optimization-2026-12-05/run-4",
+  "assumptions": [
+    "macOS /usr/bin/time -l",
+    "Rust 1.95.0 and all locked dependencies already cached; no downloads",
+    "Parent ensures no unrelated build, proof or benchmark runs concurrently",
+    "Independent Ed25519 reference via installed cryptography or OpenSSL",
+    "No source edits during execution",
+    "Existing release profile remains opt-level=3, thin LTO, codegen-units=1",
+    "Driver resource polling may miss transient spikes between samples"
+  ],
+  "focused_prefixes": [
+    "sha512_air::coverage_tests::",
+    "sha512_air::soundness_tests::",
+    "sha512_air::nist_tests::",
+    "hmac_air::bus_smoke_tests::",
+    "hmac_air::private_link_tests::",
+    "hmac_air::pbkdf2_hmac_tests::",
+    "pbkdf2_air::tests::",
+    "slip10_air::tests::"
+  ],
+  "common_tests": [
+    "private_layout_counts_and_heights_cover_small_and_production_profiles",
+    "public_schema_has_only_fixed_public_statement_and_proof",
+    "public_preprocessing_is_reproducible_and_native_packed",
+    "headers_and_inputs_reject_invalid_metadata_before_setup",
+    "independent_reference_matches_all_public_synthetic_fixtures",
+    "corrected_reduced_fixture_and_public_statement_tampering",
+    "honest_producers_reject_regenerated_consumers_at_every_private_boundary",
+    "honest_expansion_rejects_regenerated_ed25519_with_substituted_scalar",
+    "canonical_verifier_rejects_changed_selectors_basepoint_and_range_table"
+  ],
+  "snapshots": [
+    {
+      "directory": "baseline",
+      "artifact_version": 2,
+      "required_tests": []
+    },
+    {
+      "directory": "variant-e-combined",
+      "artifact_version": 7,
+      "required_tests": [
+        "experiment_profile_rejects_other_artifacts_before_native_decoding",
+        "merged_small_sha_selector_has_exactly_23_real_rows",
+        "chain_preserves_main_next_row_declarations",
+        "packed_pbkdf2_complete_tuples_outputs_counts_and_padding_match_reference",
+        "packed_pbkdf2_first_message_and_real_transitions_reject_mutations",
+        "packed_pbkdf2_constraint_and_lookup_degrees_fit_existing_cap",
+        "packed_pbkdf2_final_output_mutation_changes_complete_sha_and_fold_tuples",
+        "air_max_constraint_degree_is_three",
+        "rejects_each_inline_top_carry_bit_flip",
+        "random_batch_generator_matches_sha2_reference",
+        "generator_matches_sha2_reference_for_all_ones",
+        "air_symbolically_inferred_constraint_degree_is_three",
+        "chain_sha_symbolically_inferred_constraint_degree_is_three"
+      ]
+    }
+  ],
+  "phases": [
+    "Serial build, freeze, focused tests and full c2048 correctness for every selected snapshot.",
+    "Four measurement rounds over all validated frozen snapshots, alternating manifest order and its reverse."
+  ],
+  "selection": "Optional --snapshots DIRECTORY [DIRECTORY ...] selects known, unique manifest directories. Each invocation builds and validates the selected subset into a fresh output; there is no resume or frozen-binary reuse across invocations.",
+  "subset_invocation": "python3 benchmarks/circuit-optimization-2026-12-05/run_experiments.py --execute --output /private/tmp/shorstop-p3-recovery-UNIQUE --snapshots baseline variant-a-small-sha",
+  "validation_reuse": "Optional --reuse-validation-from PATH reads prior frozen.json. Reuse requires identical Rust source/lock hash map, release profile and frozen executable hash. Focused test receipts additionally require the identical full planned test list, exact test/binary command, status ok, return code zero, test_passed true and original log hashes. Failed, stale or unmatched receipts are rerun. No measurements are reused.",
+  "fixture_provenance": "The original Rust source/lock receipt schema stays unchanged. Two NIST fixtures are validated separately against nist-fixtures.json and recorded before all tests. This explicitly permits reuse of pre-fixture passing validation while rerunning the failed missing-fixture test.",
+  "recovery_invocation": "python3 benchmarks/circuit-optimization-2026-12-05/run_experiments.py --execute --output benchmarks/circuit-optimization-2026-12-05/run-2 --reuse-validation-from benchmarks/circuit-optimization-2026-12-05/run-1"
+}

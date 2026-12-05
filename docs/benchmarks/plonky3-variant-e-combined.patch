@@ -1,0 +1,1834 @@
+--- a/libs/mopro/plonky3-adapter/src/bip39_to_solana.rs
++++ b/libs/mopro/plonky3-adapter/src/bip39_to_solana.rs
+@@ -7,7 +7,7 @@
+ //!     path m/44'/501'/0'/0' is `A`", along with the proven address.
+ //!   - [`verify`] — validate a proof and return the verified address.
+ //!
+-//! Internally this wires the 11-instance `prove_batch` slice described in
++//! Internally this wires the 10-instance `prove_batch` slice described in
+ //! `docs/pipeline-spec.md` §3.1. The proof binds the chain end-to-end
+ //! (mnemonic → PBKDF2 seed → SLIP-0010 priv → Ed25519 pubkey =
+ //! address); see the chain of constraints listed in
+@@ -61,6 +61,7 @@
+ 
+ const KEYSCHED_SHA_COMPRESSIONS: usize = 2;
+ const SLIP10_SHA_COMPRESSIONS: usize = NUM_REAL_SLIP10_ROWS + 1;
++const SMALL_SHA_COMPRESSIONS: usize = KEYSCHED_SHA_COMPRESSIONS + SLIP10_SHA_COMPRESSIONS;
+ 
+ const ED25519_SEED_KEY: &[u8] = b"ed25519 seed";
+ 
+@@ -111,7 +112,8 @@
+ }
+ 
+ const ARTIFACT_MAGIC: [u8; 8] = *b"SHORSTOP";
+-const ARTIFACT_VERSION: u32 = 2;
++// Experiment profile: p3-0.8-combined-v1; incompatible with baseline and variants A-D.
++const ARTIFACT_VERSION: u32 = 7;
+ const PROOF_ENGINE_VERSION: u32 = 800;
+ 
+ /// Versioned public statement and opaque native proof.
+@@ -129,7 +131,7 @@
+     proof_bytes: Vec<u8>,
+ }
+ 
+-/// Enum wrapping the 10 AIRs used by the chain. Required for
++/// Enum wrapping the 9 AIR types used by the chain. Required for
+ /// `prove_batch` (homogeneous slice). Each variant delegates every
+ /// `BaseAir`/`Air`/`LookupAir` method to its inner AIR.
+ #[derive(Clone)]
+@@ -157,6 +159,19 @@
+             Self::Ed25519(x) => <Ed25519Air as BaseAir<F>>::width(x),
+             Self::RangeCheckU16(x) => <RangeCheckU16Air as BaseAir<F>>::width(x),
+             Self::Bip39ToSolana(x) => <Bip39ToSolanaAir as BaseAir<F>>::width(x),
++        }
++    }
++    fn main_next_row_columns(&self) -> Vec<usize> {
++        match self {
++            Self::Sha512(x) => <Sha512Air as BaseAir<F>>::main_next_row_columns(x),
++            Self::HmacKeysched(x) => <HmacKeyschedAir as BaseAir<F>>::main_next_row_columns(x),
++            Self::Pbkdf2Hmac(x) => <Pbkdf2HmacAir as BaseAir<F>>::main_next_row_columns(x),
++            Self::Pbkdf2(x) => <Pbkdf2Air as BaseAir<F>>::main_next_row_columns(x),
++            Self::Slip10Hmac(x) => <Slip10HmacAir as BaseAir<F>>::main_next_row_columns(x),
++            Self::Slip10(x) => <Slip10Air as BaseAir<F>>::main_next_row_columns(x),
++            Self::Ed25519(x) => <Ed25519Air as BaseAir<F>>::main_next_row_columns(x),
++            Self::RangeCheckU16(x) => <RangeCheckU16Air as BaseAir<F>>::main_next_row_columns(x),
++            Self::Bip39ToSolana(x) => <Bip39ToSolanaAir as BaseAir<F>>::main_next_row_columns(x),
+         }
+     }
+     fn max_constraint_degree(&self) -> Option<usize> {
+@@ -657,8 +672,8 @@
+         recent_blockhash,
+     );
+ 
+-    // SHA-512 sender input lists. Three separate Sha512Air instances
+-    // for clean power-of-two send counts (see `feedback_split_sender_pow2`).
++    // Keep the large PBKDF2 sender separate; merge only the 23 small compressions.
++    // The small sender pads once to the minimum committed height of 256.
+     let sha_pbkdf2_inputs = build_sha512_inputs_for_pbkdf2_only(
+         &salt_plus_int1,
+         ipad_state_words,
+@@ -667,12 +682,11 @@
+     );
+     let sha_pbkdf2_trace = generate_sha512_trace::<Val>(&sha_pbkdf2_inputs);
+ 
+-    let sha_keysched_inputs = build_sha512_inputs_for_keysched(mnemonic_bytes);
+-    let sha_keysched_trace = generate_sha512_trace::<Val>(&sha_keysched_inputs);
+-
+-    let mut sha_slip10_inputs = build_sha512_inputs_for_slip10(&slip10_chain);
+-    sha_slip10_inputs.push(expansion_compression_input(&last_priv));
+-    let sha_slip10_trace = generate_sha512_trace::<Val>(&sha_slip10_inputs);
++    let mut sha_small_inputs = build_sha512_inputs_for_keysched(mnemonic_bytes);
++    sha_small_inputs.extend(build_sha512_inputs_for_slip10(&slip10_chain));
++    sha_small_inputs.push(expansion_compression_input(&last_priv));
++    assert_eq!(sha_small_inputs.len(), SMALL_SHA_COMPRESSIONS);
++    let sha_small_trace = generate_sha512_trace::<Val>(&sha_small_inputs);
+ 
+     let airs = private_chain_airs(num_iterations);
+     let ext_log_heights = chain_ext_log_heights(num_iterations)?;
+@@ -696,8 +710,7 @@
+ 
+     let traces = [
+         &sha_pbkdf2_trace,
+-        &sha_keysched_trace,
+-        &sha_slip10_trace,
++        &sha_small_trace,
+         &keysched.trace,
+         &pbkdf2.trace,
+         &pbkdf2_orchestrator.trace,
+@@ -911,11 +924,10 @@
+     ))
+ }
+ 
+-fn private_chain_airs(c: usize) -> [ChainAir; 11] {
++fn private_chain_airs(c: usize) -> [ChainAir; 10] {
+     let airs = [
+         ChainAir::Sha512(Sha512Air::new(2 * c)),
+-        ChainAir::Sha512(Sha512Air::new(KEYSCHED_SHA_COMPRESSIONS)),
+-        ChainAir::Sha512(Sha512Air::new(SLIP10_SHA_COMPRESSIONS)),
++        ChainAir::Sha512(Sha512Air::new(SMALL_SHA_COMPRESSIONS)),
+         ChainAir::HmacKeysched(HmacKeyschedAir::new_private()),
+         ChainAir::Pbkdf2Hmac(Pbkdf2HmacAir::new_private(c)),
+         ChainAir::Pbkdf2(Pbkdf2Air::new_private(c)),
+@@ -925,16 +937,16 @@
+         ChainAir::RangeCheckU16(RangeCheckU16Air::default()),
+         ChainAir::Bip39ToSolana(Bip39ToSolanaAir),
+     ];
+-    let expected = [0, 0, 0, 0, 0, 0, 16, 0, 64, 0, 96];
++    let expected = [0, 0, 0, 0, 0, 16, 0, 64, 0, 96];
+     for (air, count) in airs.iter().zip(expected) {
+         assert_eq!(<ChainAir as BaseAir<Val>>::num_public_values(air), count);
+     }
+     airs
+ }
+ 
+-fn chain_ext_log_heights(c: usize) -> Result<[usize; 11], Plonky3Error> {
+-    let rows = [2 * c, 2, 21, 2, 2 * c, c, 20, 1, 256, 65536, 1];
+-    let mut heights = [0; 11];
++fn chain_ext_log_heights(c: usize) -> Result<[usize; 10], Plonky3Error> {
++    let rows = [2 * c, SMALL_SHA_COMPRESSIONS, 2, 2 * c, c, 20, 1, 256, 65536, 1];
++    let mut heights = [0; 10];
+     for (height, real) in heights.iter_mut().zip(rows) {
+         *height = crate::chain_layout::degree_bits(real)
+             .map_err(|e| Plonky3Error::Prove(e.into()))?
+@@ -949,7 +961,7 @@
+     blockhash: &[u8; 32],
+     account: u32,
+     change: u32,
+-) -> Result<[Vec<Val>; 11], Plonky3Error> {
++) -> Result<[Vec<Val>; 10], Plonky3Error> {
+     let (x, y) =
+         crate::solana_address::decode(address).map_err(|e| Plonky3Error::Decode(e.to_string()))?;
+     let byte_fields = |bytes: &[u8]| {
+@@ -982,7 +994,6 @@
+         vec![],
+         vec![],
+         vec![],
+-        vec![],
+         path_pv,
+         vec![],
+         ed_pv,
+@@ -997,6 +1008,9 @@
+     pvs: &[Vec<Val>],
+     heights: &[usize],
+ ) -> Result<(), Plonky3Error> {
++    if airs.len() != 10 || traces.len() != 10 || pvs.len() != 10 || heights.len() != 10 {
++        return Err(Plonky3Error::Prove("chain instance count mismatch".into()));
++    }
+     for (i, (((air, trace), pv), degree)) in
+         airs.iter().zip(traces).zip(pvs).zip(heights).enumerate()
+     {
+@@ -1338,7 +1352,7 @@
+         .unwrap();
+         assert_eq!(
+             pvs.iter().map(Vec::len).collect::<Vec<_>>(),
+-            [0, 0, 0, 0, 0, 0, 16, 0, 64, 0, 96]
++            [0, 0, 0, 0, 0, 16, 0, 64, 0, 96]
+         );
+         // The old public seed and scalar slots directly exposed synthetic secrets.
+         let old_seed_limbs: Vec<u16> = FIXTURES[0]
+@@ -1361,9 +1375,21 @@
+             .collect();
+         assert_eq!(extracted_seed, FIXTURES[0].seed);
+         assert_eq!(bytes.len(), 8 + 1 + 2 + 1 + 1 + 1 + 96 + 1);
+-        assert!(pvs[..6].iter().all(Vec::is_empty));
+-        assert!(pvs[7].is_empty());
+-        assert_eq!(pvs[8].len(), 64);
++        assert!(pvs[..5].iter().all(Vec::is_empty));
++        assert!(pvs[6].is_empty());
++        assert_eq!(pvs[7].len(), 64);
++    }
++
++    #[test]
++    fn experiment_profile_rejects_other_artifacts_before_native_decoding() {
++        for version in [2, 3, 4, 5, 6] {
++            let mut artifact = empty_artifact();
++            artifact.artifact_version = version;
++            artifact.proof_bytes = vec![255];
++            let bytes = postcard::to_allocvec(&artifact).unwrap();
++            let error = verify_with_iterations(&bytes, 1).unwrap_err().to_string();
++            assert!(error.contains("header"), "{error}");
++        }
+     }
+ 
+     #[test]
+@@ -1402,11 +1428,42 @@
+     }
+ 
+     #[test]
++    fn merged_small_sha_selector_has_exactly_23_real_rows() {
++        assert_eq!(SMALL_SHA_COMPRESSIONS, 23);
++        let air = &private_chain_airs(2048)[1];
++        let prep = <ChainAir as BaseAir<Val>>::preprocessed_trace(air).unwrap();
++        assert_eq!(prep.height(), 256);
++        assert_eq!(prep.values.iter().filter(|&&v| v == Val::ONE).count(), 23);
++        assert!(prep.values[23..].iter().all(|&v| v == Val::ZERO));
++        assert_eq!(<ChainAir as BaseAir<Val>>::max_constraint_degree(air), Some(3));
++    }
++
++    #[test]
++    fn chain_preserves_main_next_row_declarations() {
++        for air in private_chain_airs(2048) {
++            let declared = <ChainAir as BaseAir<Val>>::main_next_row_columns(&air);
++            let expected = match &air {
++                ChainAir::Sha512(_) => Vec::new(),
++                ChainAir::HmacKeysched(x) => <HmacKeyschedAir as BaseAir<Val>>::main_next_row_columns(x),
++                ChainAir::Pbkdf2Hmac(x) => <Pbkdf2HmacAir as BaseAir<Val>>::main_next_row_columns(x),
++                ChainAir::Pbkdf2(x) => <Pbkdf2Air as BaseAir<Val>>::main_next_row_columns(x),
++                ChainAir::Slip10Hmac(x) => <Slip10HmacAir as BaseAir<Val>>::main_next_row_columns(x),
++                ChainAir::Slip10(x) => <Slip10Air as BaseAir<Val>>::main_next_row_columns(x),
++                ChainAir::Ed25519(x) => <Ed25519Air as BaseAir<Val>>::main_next_row_columns(x),
++                ChainAir::RangeCheckU16(x) => <RangeCheckU16Air as BaseAir<Val>>::main_next_row_columns(x),
++                ChainAir::Bip39ToSolana(x) => <Bip39ToSolanaAir as BaseAir<Val>>::main_next_row_columns(x),
++            };
++            assert_eq!(declared, expected);
++        }
++        assert_eq!(<Sha512Air as BaseAir<Val>>::main_next_row_columns(&Sha512Air::new(SMALL_SHA_COMPRESSIONS)), Vec::<usize>::new());
++    }
++
++    #[test]
+     fn private_layout_counts_and_heights_cover_small_and_production_profiles() {
+         for c in [1, 2, 3, 127, 128, 129, 2048] {
+             let airs = private_chain_airs(c);
+             let heights = chain_ext_log_heights(c).unwrap();
+-            let real = [2 * c, 2, 21, 2, 2 * c, c, 20, 1, 256, 65536, 1];
++            let real = [2 * c, SMALL_SHA_COMPRESSIONS, 2, 2 * c, c, 20, 1, 256, 65536, 1];
+             for (i, air) in airs.iter().enumerate() {
+                 let prep = <ChainAir as BaseAir<Val>>::preprocessed_trace(air).unwrap();
+                 assert_eq!(prep.height(), crate::chain_layout::trace_height(real[i]));
+--- a/libs/mopro/plonky3-adapter/src/hmac_air/bus_smoke_tests.rs
++++ b/libs/mopro/plonky3-adapter/src/hmac_air/bus_smoke_tests.rs
+@@ -35,12 +35,12 @@
+ use core::borrow::{Borrow, BorrowMut};
+ use core::mem::size_of;
+ 
++use crate::lookup_compat::LookupAir;
++use crate::lookup_compat::{Direction, Kind, Lookup};
+ use p3_air::symbolic::{AirLayout, SymbolicAirBuilder};
+ use p3_air::{Air, AirBuilder, BaseAir, SymbolicExpression, WindowAccess};
+ use p3_batch_stark::{prove_batch, verify_batch, ProverData, StarkInstance};
+ use p3_field::{Field, PrimeCharacteristicRing};
+-use crate::lookup_compat::{Direction, Kind, Lookup};
+-use crate::lookup_compat::LookupAir;
+ use p3_matrix::dense::RowMajorMatrix;
+ use p3_matrix::Matrix;
+ 
+@@ -48,7 +48,8 @@
+ use crate::sha512_air::air::Sha512Air;
+ use crate::sha512_air::columns::{Sha512Cols, NUM_SHA512_COLS};
+ use crate::sha512_air::constants::{
+-    BLOCK_WORDS, SHA512_COMPRESSIONS_BUS_NAME, SHA512_IV, STATE_WORDS, U64_LIMBS, WORD_BITS,
++    BITS_PER_LIMB, BLOCK_WORDS, SHA512_COMPRESSIONS_BUS_NAME, SHA512_IV, STATE_WORDS, U64_LIMBS,
++    WORD_BITS,
+ };
+ use crate::sha512_air::generation::generate_trace as generate_sha512_trace;
+ use crate::{make_config, Val};
+@@ -63,7 +64,7 @@
+ #[repr(C)]
+ struct MirrorCols<T> {
+     /// Input chaining state, 16-bit-limb-packed (low-first, matching
+-    /// `Sha512Cols::h_in`).
++    /// the SHA compression bus tuple).
+     h_in_packed: [[T; U64_LIMBS]; STATE_WORDS],
+     /// Message block in bit-form (LSB-first, matching `Sha512Cols::w[0..16]`).
+     block_bits: [[T; WORD_BITS]; BLOCK_WORDS],
+@@ -175,8 +176,15 @@
+     fn width(&self) -> usize {
+         match self {
+             Self::Sha512(inner) => <Sha512Air as BaseAir<F>>::width(inner),
+-            Self::MirrorConsumer(inner) => {
+-                <Sha512MirrorConsumerAir as BaseAir<F>>::width(inner)
++            Self::MirrorConsumer(inner) => <Sha512MirrorConsumerAir as BaseAir<F>>::width(inner),
++        }
++    }
++
++    fn main_next_row_columns(&self) -> Vec<usize> {
++        match self {
++            Self::Sha512(inner) => <Sha512Air as BaseAir<F>>::main_next_row_columns(inner),
++            Self::MirrorConsumer(inner) => {
++                <Sha512MirrorConsumerAir as BaseAir<F>>::main_next_row_columns(inner)
+             }
+         }
+     }
+@@ -210,9 +218,7 @@
+ 
+     fn preprocessed_next_row_columns(&self) -> Vec<usize> {
+         match self {
+-            Self::Sha512(inner) => {
+-                <Sha512Air as BaseAir<F>>::preprocessed_next_row_columns(inner)
+-            }
++            Self::Sha512(inner) => <Sha512Air as BaseAir<F>>::preprocessed_next_row_columns(inner),
+             Self::MirrorConsumer(inner) => {
+                 <Sha512MirrorConsumerAir as BaseAir<F>>::preprocessed_next_row_columns(inner)
+             }
+@@ -257,8 +263,8 @@
+ 
+ // ── Trace generators ───────────────────────────────────────────────────
+ 
+-/// Build the mirror trace by copying `(h_in_packed, w[0..16], h_out)`
+-/// directly out of an honest SHA-512 trace, row by row. Same row count
++/// Build the mirror trace by packing initial-state bits and copying
++/// `(w[0..16], h_out)` out of an honest SHA-512 trace, row by row. Same row count
+ /// → 1:1 multiset balance with the sender.
+ fn build_mirror_trace_from_sha_trace(sha_trace: &RowMajorMatrix<Val>) -> RowMajorMatrix<Val> {
+     use p3_matrix::Matrix;
+@@ -267,24 +273,32 @@
+     let mut values = vec![Val::ZERO; row_count * NUM_MIRROR_COLS];
+ 
+     for row_index in 0..row_count {
+-        let sha_row: &[Val] = &sha_trace.values
+-            [row_index * NUM_SHA512_COLS..(row_index + 1) * NUM_SHA512_COLS];
++        let sha_row: &[Val] =
++            &sha_trace.values[row_index * NUM_SHA512_COLS..(row_index + 1) * NUM_SHA512_COLS];
+         let sha_cols: &Sha512Cols<Val> = sha_row.borrow();
+ 
+-        let mirror_row: &mut [Val] = &mut values
+-            [row_index * NUM_MIRROR_COLS..(row_index + 1) * NUM_MIRROR_COLS];
++        let mirror_row: &mut [Val] =
++            &mut values[row_index * NUM_MIRROR_COLS..(row_index + 1) * NUM_MIRROR_COLS];
+         let mirror_cols: &mut MirrorCols<Val> = mirror_row.borrow_mut();
+ 
+         for word_index in 0..STATE_WORDS {
++            let h_in_bits = if word_index < 4 {
++                &sha_cols.a_chain[3 - word_index]
++            } else {
++                &sha_cols.e_chain[7 - word_index]
++            };
+             for limb_index in 0..U64_LIMBS {
+-                mirror_cols.h_in_packed[word_index][limb_index] =
+-                    sha_cols.h_in[word_index][limb_index];
++                let mut limb = Val::ZERO;
++                for bit_offset in 0..BITS_PER_LIMB {
++                    let weight = Val::from_u32(1u32 << bit_offset);
++                    limb += weight * h_in_bits[limb_index * BITS_PER_LIMB + bit_offset];
++                }
++                mirror_cols.h_in_packed[word_index][limb_index] = limb;
+             }
+         }
+         for word_index in 0..BLOCK_WORDS {
+             for bit_index in 0..WORD_BITS {
+-                mirror_cols.block_bits[word_index][bit_index] =
+-                    sha_cols.w[word_index][bit_index];
++                mirror_cols.block_bits[word_index][bit_index] = sha_cols.w[word_index][bit_index];
+             }
+         }
+         for word_index in 0..STATE_WORDS {
+@@ -363,18 +377,15 @@
+     ];
+ 
+     let config = make_config();
+-    let prover_data = ProverData::from_airs_and_degrees(
+-        &config,
+-        &mut airs,
+-        &[ext_log_height, ext_log_height],
+-    ).expect("valid STARK proving inputs");
++    let prover_data =
++        ProverData::from_airs_and_degrees(&config, &mut airs, &[ext_log_height, ext_log_height])
++            .expect("valid STARK proving inputs");
+ 
+     let traces = [&sha_trace, &mirror_trace];
+     let public_values_per_instance = [Vec::<Val>::new(), Vec::<Val>::new()];
+ 
+     let common = &prover_data.common;
+-    let instances =
+-        StarkInstance::new_multiple(&airs, &traces, &public_values_per_instance);
++    let instances = StarkInstance::new_multiple(&airs, &traces, &public_values_per_instance);
+     let proof = prove_batch(&config, &instances, &prover_data);
+     if corrupt_receiver && proof.is_err() {
+         return;
+@@ -383,6 +394,9 @@
+ 
+     let public_values = vec![Vec::<Val>::new(), Vec::<Val>::new()];
+     let verified = verify_batch(&config, &airs, &proof, &public_values, common);
+-    assert_eq!(verified.is_ok(), !corrupt_receiver,
+-        "bus verification must accept exactly the matching multiset: {verified:?}");
+-}
++    assert_eq!(
++        verified.is_ok(),
++        !corrupt_receiver,
++        "bus verification must accept exactly the matching multiset: {verified:?}"
++    );
++}
+--- a/libs/mopro/plonky3-adapter/src/hmac_air/helpers.rs
++++ b/libs/mopro/plonky3-adapter/src/hmac_air/helpers.rs
+@@ -124,32 +124,38 @@
+         "h_out_bits must be {H_OUT_BIT_COUNT} elements (8 words × 64 bits)"
+     );
+ 
+-    let mut tuple: Vec<SymbolicExpression<F>> = Vec::with_capacity(NUM_SHA512_TUPLE_LIMBS);
+-
+-    // h_in: already 16-bit-limb-packed — push verbatim in canonical order.
+-    for limb in h_in_limbs.iter() {
+-        tuple.push(limb.clone());
+-    }
+-
+-    // block: 16 words × pack each word's 64 bits to 4 × 16-bit limbs.
+-    for block_word_index in 0..BLOCK_WORDS {
+-        let word_bits = &block_bits
+-            [block_word_index * WORD_BITS..(block_word_index + 1) * WORD_BITS];
+-        for limb_index in 0..U64_LIMBS {
+-            tuple.push(pack_limb_from_bit_expressions(word_bits, limb_index));
+-        }
+-    }
+-
+-    // h_out: same as block, over STATE_WORDS words.
+-    for state_word_index in 0..STATE_WORDS {
+-        let word_bits = &h_out_bits
+-            [state_word_index * WORD_BITS..(state_word_index + 1) * WORD_BITS];
+-        for limb_index in 0..U64_LIMBS {
+-            tuple.push(pack_limb_from_bit_expressions(word_bits, limb_index));
+-        }
+-    }
+-
+-    debug_assert_eq!(tuple.len(), NUM_SHA512_TUPLE_LIMBS);
++    let mut block_limbs = Vec::with_capacity(BLOCK_WORDS * U64_LIMBS);
++    for word_bits in block_bits.chunks_exact(WORD_BITS) {
++        for limb in 0..U64_LIMBS {
++            block_limbs.push(pack_limb_from_bit_expressions(word_bits, limb));
++        }
++    }
++    let mut h_out_limbs = Vec::with_capacity(H_IN_LIMB_COUNT);
++    for word_bits in h_out_bits.chunks_exact(WORD_BITS) {
++        for limb in 0..U64_LIMBS {
++            h_out_limbs.push(pack_limb_from_bit_expressions(word_bits, limb));
++        }
++    }
++    compression_tuple_from_limbs(h_in_limbs, &block_limbs, &h_out_limbs)
++}
++
++/// Canonical compression tuple for callers already carrying packed limbs.
++/// Every limb is low-first within its big-endian u64 word.
++/// The complete SHA sender tuple binds the limb ranges on the global bus.
++/// This helper only constructs the tuple; it does not independently range-check limbs.
++pub fn compression_tuple_from_limbs<F: Field>(
++    h_in_limbs: &[SymbolicExpression<F>],
++    block_limbs: &[SymbolicExpression<F>],
++    h_out_limbs: &[SymbolicExpression<F>],
++) -> Vec<SymbolicExpression<F>> {
++    assert_eq!(h_in_limbs.len(), H_IN_LIMB_COUNT);
++    assert_eq!(block_limbs.len(), BLOCK_WORDS * U64_LIMBS);
++    assert_eq!(h_out_limbs.len(), H_IN_LIMB_COUNT);
++    let mut tuple = Vec::with_capacity(NUM_SHA512_TUPLE_LIMBS);
++    tuple.extend_from_slice(h_in_limbs);
++    tuple.extend_from_slice(block_limbs);
++    tuple.extend_from_slice(h_out_limbs);
++    assert_eq!(tuple.len(), NUM_SHA512_TUPLE_LIMBS);
+     tuple
+ }
+ 
+--- a/libs/mopro/plonky3-adapter/src/hmac_air/keysched_tests.rs
++++ b/libs/mopro/plonky3-adapter/src/hmac_air/keysched_tests.rs
+@@ -66,6 +66,13 @@
+         }
+     }
+ 
++    fn main_next_row_columns(&self) -> Vec<usize> {
++        match self {
++            Self::Sha512(inner) => <Sha512Air as BaseAir<F>>::main_next_row_columns(inner),
++            Self::HmacKeysched(inner) => <HmacKeyschedAir as BaseAir<F>>::main_next_row_columns(inner),
++        }
++    }
++
+     fn max_constraint_degree(&self) -> Option<usize> {
+         match self {
+             Self::Sha512(inner) => <Sha512Air as BaseAir<F>>::max_constraint_degree(inner),
+--- a/libs/mopro/plonky3-adapter/src/hmac_air/pbkdf2_hmac.rs
++++ b/libs/mopro/plonky3-adapter/src/hmac_air/pbkdf2_hmac.rs
+@@ -23,17 +23,16 @@
+ //!   ...
+ //!   row 2c-1: i=c-1, role=outer, msg = h_out of row 2c-2 (64 bytes)
+ //!
+-//! Per-row committed columns (~1024 cells; `h_in_packed` is NOT
+-//! committed — we reference the `ipad_state` / `opad_state` PV
+-//! inputs directly in the LogUp tuples, saving 32 cells/row × 4096
+-//! rows ≈ 130k cells of RAM. Documented deviation from spec §6.3.2's
+-//! "h_in_packed: 32" entry):
+-//!
+-//!   - `msg_bits`:    512 bits in **byte-flat** layout (64 bytes max).
+-//!     For row 0 only the first 96 bits hold the salt+INT(1) message;
+-//!     bits [96, 512) are constrained to zero by the boundary.
+-//!   - `h_out_bits`:  512 bits in **word-flat** layout matching
+-//!     `Sha512Cols::h_out`.
++//! Per-row committed columns (128 cells):
++//!
++//!   - `msg_packed`: 32 sixteen-bit limbs for a 64-byte message buffer.
++//!   - `ipad_state`, `opad_state`: 32 limbs each for private state binding.
++//!   - `h_out_packed`: 32 limbs for the compression output.
++//!
++//! All packed words use low-first sixteen-bit limbs of a big-endian u64.
++//! On row 0 the complete message buffer is pinned to salt || INT(1) || zeros.
++//! The complete 128-element compression bus tuple retains the SHA sender's
++//! constrained bit representation and therefore binds real-row limb ranges.
+ //!
+ //! Per-row preprocessed columns (3 cells):
+ //!
+@@ -74,13 +73,10 @@
+ use p3_field::{Field, PrimeCharacteristicRing, PrimeField64};
+ use p3_matrix::dense::RowMajorMatrix;
+ 
+-use crate::hmac_air::helpers::{
+-    compression_tuple, inline_block_bits_for_padded_msg, BLOCK_BIT_COUNT_WORD_FLAT,
+-    H_IN_LIMB_COUNT, H_OUT_BIT_COUNT,
+-};
++use crate::hmac_air::helpers::{compression_tuple_from_limbs, H_IN_LIMB_COUNT};
+ use crate::sha512_air::columns::NUM_SHA512_COLS;
+ use crate::sha512_air::constants::{
+-    SHA512_COMPRESSIONS_BUS_NAME, STATE_WORDS, U64_LIMBS, WORD_BITS,
++    BLOCK_WORDS, SHA512_COMPRESSIONS_BUS_NAME, STATE_WORDS, U64_LIMBS,
+ };
+ use crate::sha512_air::generation::{fill_row_u64, h_out_bytes_be};
+ 
+@@ -116,18 +112,12 @@
+ pub const ROLE_INNER: u32 = 0;
+ pub const ROLE_OUTER: u32 = 1;
+ 
+-/// Width of `msg_bits`: 64 bytes × 8 bits = 512 cells, **byte-flat**
+-/// (`msg_bits[byte_idx * 8 + bit_in_byte]`, LSB-first within each
+-/// byte). For row 0 the first `FIRST_ITER_MSG_BYTE_LEN * 8 = 96` bits
+-/// hold the actual message; bits `[96, 512)` are constrained to zero
+-/// at the first-row boundary.
+-pub const NUM_MSG_BITS: usize = STANDARD_MSG_BYTE_LEN * 8;
+-
+-/// Width of `h_out_bits`: 8 state words × 64 bits = 512 cells, **word-flat**.
+-pub const NUM_H_OUT_BITS: usize = STATE_WORDS * WORD_BITS;
++/// Message and output carrier width: eight words with four low-first limbs each.
++pub const NUM_MSG_LIMBS: usize = STATE_WORDS * U64_LIMBS;
++pub const NUM_H_OUT_LIMBS: usize = STATE_WORDS * U64_LIMBS;
+ 
+ /// Name of the global LogUp bus that pairs Pbkdf2HmacAir's per-iteration
+-/// HMAC output (the `U_i` digest at the outer row's `h_out_bits`) with
++/// HMAC output (the `U_i` digest at the outer row's `h_out_packed`) with
+ /// the Pbkdf2Air orchestrator's `u_packed` row. Spec source:
+ /// `docs/pipeline-spec.md` §6.3.2 ("Output bus") and §7. Tuple shape:
+ /// `[iter_index, U_i_limb_0, ..., U_i_limb_31]` (33 elements; `U_i`
+@@ -139,17 +129,13 @@
+ 
+ #[repr(C)]
+ pub struct Pbkdf2HmacCols<T> {
+-    /// Message bits in **byte-flat** layout. For row 0 only the first
+-    /// 96 bits are semantically the message (salt+INT(1)); the rest
+-    /// are zero-padding bits. For rows ≥ 1 all 512 bits are the
+-    /// message.
+-    pub msg_bits: [T; NUM_MSG_BITS],
++    /// Full message buffer in word order, with low-first sixteen-bit limbs.
++    /// Row 0 has salt || INT(1) followed by zeros; other real rows use all 64 bytes.
++    pub msg_packed: [T; NUM_MSG_LIMBS],
+     pub ipad_state: [T; 32],
+     pub opad_state: [T; 32],
+-    /// Compression output in **word-flat** layout matching
+-    /// `Sha512Cols::h_out` (`h_out_bits[word][bit_in_word]`,
+-    /// LSB-first within each 64-bit word).
+-    pub h_out_bits: [[T; WORD_BITS]; STATE_WORDS],
++    /// SHA compression output in the same canonical limb order.
++    pub h_out_packed: [T; NUM_H_OUT_LIMBS],
+ }
+ 
+ pub const NUM_PBKDF2_HMAC_COLS: usize = size_of::<Pbkdf2HmacCols<u8>>();
+@@ -266,10 +252,9 @@
+     }
+ 
+     fn max_constraint_degree(&self) -> Option<usize> {
+-        // `Air::eval` constraints: bool checks (deg 1), per-bit
+-        // transition `next.msg_bits = local.h_out_bits` (deg 1),
+-        // first-row boundary on row 0's msg_bits (deg 1). LogUp
+-        // transition is deg 2 (per the three-Lookup split). Cap 3.
++        // Packed chaining/state constraints are linear, gated by one selector.
++        // First-row constants have degree two including their boundary selector.
++        // Compression tuples remain linear; retain the existing native degree cap.
+         Some(3)
+     }
+ 
+@@ -334,49 +319,12 @@
+         let preprocessed_local: &Pbkdf2HmacPreprocessedCols<AB::Var> =
+             (*preprocessed_window.current_slice()).borrow();
+ 
+-        let msg_bits_local = local.msg_bits;
+-        let h_out_bits_local = local.h_out_bits;
+-        let msg_bits_next = next.msg_bits;
+-        let _role_var = preprocessed_local.role;
+-        let _is_first_inner_var = preprocessed_local.is_first_inner;
+-
+-        // 1. Boolean range checks on primitive bit columns.
+-        for &bit in msg_bits_local.iter() {
+-            builder.assert_bool(bit);
+-        }
+-        for word in h_out_bits_local.iter() {
+-            for &bit in word.iter() {
+-                builder.assert_bool(bit);
+-            }
+-        }
+-
+-        // 2. Cross-row chaining: `next.msg_bits == local.h_out_bits`,
+-        //    bit-by-bit. This is the central PBKDF2 invariant — every
+-        //    compression's output flows into the next compression's
+-        //    message slot:
+-        //      outer row's msg_bits = its inner row's h_out (the inner
+-        //        SHA-512 digest)
+-        //      next iter's inner row's msg_bits = previous iter's
+-        //        outer row's h_out (= U_{i-1})
+-        //    Both cases are the same constraint shape.
+-        //
+-        //    The mapping: `local.h_out_bits[word][bit_in_word]` is in
+-        //    word-flat layout; `next.msg_bits[byte * 8 + bit_in_byte]`
+-        //    is in byte-flat layout. We translate index-by-index.
++        // Real-row ranges are supplied by the complete matching SHA tuple.
++        // There is no separate bit carrier or independent range-check relation here.
++        // Both inner -> outer and outer -> next inner have the same limb order.
+         let mut when_trans = builder.when(preprocessed_local.is_real_transition);
+-        for word_index in 0..STATE_WORDS {
+-            for bit_in_word in 0..WORD_BITS {
+-                // word-flat → byte-flat translation (same as the
+-                // helpers' convention; see `hmac_air/helpers.rs`):
+-                //   byte_in_word = 7 - bit_in_word / 8 (BE byte order)
+-                //   bit_in_byte  = bit_in_word % 8
+-                let byte_in_word = 7 - bit_in_word / 8;
+-                let byte_idx = word_index * 8 + byte_in_word;
+-                let bit_in_byte = bit_in_word % 8;
+-                let next_msg_bit = msg_bits_next[byte_idx * 8 + bit_in_byte];
+-                let local_h_out_bit = h_out_bits_local[word_index][bit_in_word];
+-                when_trans.assert_eq(next_msg_bit, local_h_out_bit);
+-            }
++        for limb in 0..NUM_MSG_LIMBS {
++            when_trans.assert_eq(next.msg_packed[limb], local.h_out_packed[limb]);
+         }
+ 
+         if self.mode == crate::private_links::LinkMode::PrivateBus {
+@@ -389,29 +337,14 @@
+                     .assert_eq(local.opad_state[i], next.opad_state[i]);
+             }
+         }
+-        // 3. First-row boundary: row 0's msg_bits hold salt+INT(1).
+-        //    BIP-39 v1: salt = "mnemonic" || INT(1) = 12 bytes
+-        //    (8-byte ASCII + 4-byte big-endian counter).
+-        //    The first 96 bits are these constants; the remaining
+-        //    [96, 512) bits are constrained to zero so the first-iter
+-        //    Lookup's `msg_byte_len = 12` slice is well-defined.
+-        let mut salt_int1 = [0u8; FIRST_ITER_MSG_BYTE_LEN];
+-        salt_int1[..BIP39_SALT_BYTES.len()].copy_from_slice(BIP39_SALT_BYTES);
+-        salt_int1[BIP39_SALT_BYTES.len()..].copy_from_slice(&1u32.to_be_bytes());
+-
++        // Pin every first-row carrier limb, including the unused zero tail.
++        // Block padding is inserted separately into the complete compression tuple.
++        let mut first_msg = [0u8; STANDARD_MSG_BYTE_LEN];
++        first_msg[..FIRST_ITER_MSG_BYTE_LEN].copy_from_slice(&bip39_salt_plus_int1());
++        let expected = packed_words_from_bytes(&first_msg);
+         let mut when_first_row = builder.when_first_row();
+-        for byte_index in 0..FIRST_ITER_MSG_BYTE_LEN {
+-            let byte_value = salt_int1[byte_index];
+-            for bit_in_byte in 0..8 {
+-                let expected_bit = ((byte_value >> bit_in_byte) & 1) as u32;
+-                let cell: AB::Expr = msg_bits_local[byte_index * 8 + bit_in_byte].into();
+-                when_first_row.assert_zero(cell - AB::Expr::from_u32(expected_bit));
+-            }
+-        }
+-        // Zero-pad bits [96, 512) on row 0 only.
+-        for bit_index in (FIRST_ITER_MSG_BYTE_LEN * 8)..NUM_MSG_BITS {
+-            let cell: AB::Expr = msg_bits_local[bit_index].into();
+-            when_first_row.assert_zero(cell);
++        for (limb, value) in expected.into_iter().enumerate() {
++            when_first_row.assert_eq(local.msg_packed[limb], AB::Expr::from_u32(value as u32));
+         }
+     }
+ }
+@@ -463,55 +396,33 @@
+             });
+         }
+ 
+-        // h_out_bits expressions from this row's committed cells.
+-        let mut h_out_bits_exprs: Vec<SymbolicExpression<F>> = Vec::with_capacity(H_OUT_BIT_COUNT);
+-        for word_index in 0..STATE_WORDS {
+-            for bit_in_word in 0..WORD_BITS {
+-                h_out_bits_exprs.push(main_local.h_out_bits[word_index][bit_in_word].into());
+-            }
+-        }
+-
+-        // block_bits per category: each uses
+-        // `inline_block_bits_for_padded_msg` with the appropriate
+-        // msg slice + `msg_byte_len`.
+-        // Inner / outer compressions both follow the keyschedule's
+-        // pre-compressed K'⊕ipad / K'⊕opad block — `prior_block_bytes
+-        // = 128` so the length suffix in the padded block encodes the
+-        // full HMAC input length (FIPS 180-4 §5.1.2 padding rule).
+-        const HMAC_PRIOR_BLOCK_BYTES: usize = 128;
+-        let first_inner_block_bits = inline_block_bits_for_padded_msg::<SymbolicAirBuilder<F>>(
+-            &main_local.msg_bits[..FIRST_ITER_MSG_BYTE_LEN * 8],
+-            FIRST_ITER_MSG_BYTE_LEN,
+-            HMAC_PRIOR_BLOCK_BYTES,
++        let h_out_limbs: Vec<SymbolicExpression<F>> = main_local
++            .h_out_packed.iter().map(|&limb| limb.into()).collect();
++        // Prefix length is 128 bytes for both HMAC categories.
++        // First-inner and standard blocks retain all 64 block limbs, including
++        // separator, zero padding, and the complete 128-bit big-endian length.
++        let first_inner_block_limbs = packed_block_for_padded_msg::<F>(
++            &main_local.msg_packed.map(Into::into), FIRST_ITER_MSG_BYTE_LEN,
+         );
+-        debug_assert_eq!(first_inner_block_bits.len(), BLOCK_BIT_COUNT_WORD_FLAT);
+-        let standard_block_bits = inline_block_bits_for_padded_msg::<SymbolicAirBuilder<F>>(
+-            &main_local.msg_bits[..STANDARD_MSG_BYTE_LEN * 8],
+-            STANDARD_MSG_BYTE_LEN,
+-            HMAC_PRIOR_BLOCK_BYTES,
++        let standard_block_limbs = packed_block_for_padded_msg::<F>(
++            &main_local.msg_packed.map(Into::into), STANDARD_MSG_BYTE_LEN,
+         );
+-        debug_assert_eq!(standard_block_bits.len(), BLOCK_BIT_COUNT_WORD_FLAT);
+-
+-        // Multiplicities, all preprocessed-derived (deg 1 or 2):
+-        //   L_first_inner: is_first_inner               (deg 1)
+-        //   L_other_inner: (1 - role) · (1 - is_first)  (deg 2)
+-        //   L_outer:        role                         (deg 1)
++
++        // Multiplicities retain the preprocessed real-row selectors unchanged:
++        // first inner, other real inner, and real outer (all degree one).
+         let role: SymbolicExpression<F> = preprocessed_local.role.into();
+-        let one_minus_role: SymbolicExpression<F> = SymbolicExpression::from(F::ONE) - role.clone();
+         let is_first_inner: SymbolicExpression<F> = preprocessed_local.is_first_inner.into();
+-        let one_minus_is_first: SymbolicExpression<F> =
+-            SymbolicExpression::from(F::ONE) - is_first_inner.clone();
+ 
+         let mult_first_inner = is_first_inner;
+         let mult_other_inner: SymbolicExpression<F> = preprocessed_local.is_other_inner.into();
+         let mult_outer = role;
+ 
+         let tuple_first_inner =
+-            compression_tuple::<F>(&h_in_limbs_ipad, &first_inner_block_bits, &h_out_bits_exprs);
++            compression_tuple_from_limbs::<F>(&h_in_limbs_ipad, &first_inner_block_limbs, &h_out_limbs);
+         let tuple_other_inner =
+-            compression_tuple::<F>(&h_in_limbs_ipad, &standard_block_bits, &h_out_bits_exprs);
++            compression_tuple_from_limbs::<F>(&h_in_limbs_ipad, &standard_block_limbs, &h_out_limbs);
+         let tuple_outer =
+-            compression_tuple::<F>(&h_in_limbs_opad, &standard_block_bits, &h_out_bits_exprs);
++            compression_tuple_from_limbs::<F>(&h_in_limbs_opad, &standard_block_limbs, &h_out_limbs);
+ 
+         let bus_kind = || Kind::Global(SHA512_COMPRESSIONS_BUS_NAME.to_string());
+         let mut lookups: Vec<Lookup<F>> = Vec::with_capacity(4);
+@@ -539,27 +450,10 @@
+         // (the same canonical packing used inside `compression_tuple`'s
+         // h_out portion). Multiplicity = role (= 1 only on outer rows).
+         // Spec §6.3.2 "Output bus".
+-        let mut u_i_packed_inline: Vec<SymbolicExpression<F>> = Vec::with_capacity(H_IN_LIMB_COUNT);
+-        for word_index in 0..STATE_WORDS {
+-            for limb_index in 0..U64_LIMBS {
+-                let mut limb_expr: SymbolicExpression<F> = F::ZERO.into();
+-                for bit_offset in 0..16 {
+-                    let pow: SymbolicExpression<F> = F::from_u32(1u32 << bit_offset).into();
+-                    let bit_idx = word_index * WORD_BITS + limb_index * 16 + bit_offset;
+-                    let bit_expr: SymbolicExpression<F> =
+-                        main_local.h_out_bits[word_index][limb_index * 16 + bit_offset].into();
+-                    let _ = bit_idx;
+-                    limb_expr = limb_expr + pow * bit_expr;
+-                }
+-                u_i_packed_inline.push(limb_expr);
+-            }
+-        }
+-        debug_assert_eq!(u_i_packed_inline.len(), H_IN_LIMB_COUNT);
+-
+         let mut output_bus_tuple: Vec<SymbolicExpression<F>> =
+             Vec::with_capacity(1 + H_IN_LIMB_COUNT);
+         output_bus_tuple.push(preprocessed_local.iter_index.into());
+-        output_bus_tuple.extend(u_i_packed_inline);
++        output_bus_tuple.extend(h_out_limbs);
+ 
+         let inputs_output_bus = [(output_bus_tuple, mult_outer, Direction::Send)];
+         lookups.push(LookupAir::register_lookup(
+@@ -645,12 +539,12 @@
+     // logically only 12 bytes (salt+INT(1)), but we carry it as a
+     // 64-byte buffer with leading zeros in the unused tail to keep the
+     // row layout uniform; the AIR's first-row boundary pins those tail
+-    // bits to zero anyway.
++    // limbs to zero anyway.
+     for iter_index in 0..num_iterations {
+         // ── Inner compression ─────────────────────────────────────────
+         let (inner_msg_bytes, inner_msg_byte_len) = if iter_index == 0 {
+             // First iter: 12-byte salt+INT(1), zero-padded to 64 bytes
+-            // for the trace's msg_bits column.
++            // for the trace's msg_packed column.
+             let mut buf = [0u8; STANDARD_MSG_BYTE_LEN];
+             buf[..FIRST_ITER_MSG_BYTE_LEN].copy_from_slice(salt_plus_int1_bytes);
+             (buf, FIRST_ITER_MSG_BYTE_LEN)
+@@ -726,36 +620,45 @@
+     }
+ }
+ 
+-/// Fill one row's main-trace cells from a 64-byte message buffer
+-/// (byte-flat → bit-flat) and an 8 × u64 `h_out` state (decomposed
+-/// into 64 word-flat bits).
++/// Pack a big-endian byte string as four low-first sixteen-bit limbs per u64.
++fn packed_words_from_bytes(bytes: &[u8; STANDARD_MSG_BYTE_LEN]) -> [u16; NUM_MSG_LIMBS] {
++    core::array::from_fn(|limb| {
++        let word = limb / U64_LIMBS;
++        let byte = word * 8 + 6 - 2 * (limb % U64_LIMBS);
++        u16::from_be_bytes([bytes[byte], bytes[byte + 1]])
++    })
++}
++
++/// Full SHA block in canonical limb order for either twelve- or sixty-four-byte messages.
++/// Both message lengths end on limb boundaries; padding never shares a message limb.
++fn packed_block_for_padded_msg<F: Field>(
++    msg: &[SymbolicExpression<F>; NUM_MSG_LIMBS],
++    msg_byte_len: usize,
++) -> Vec<SymbolicExpression<F>> {
++    assert!(matches!(msg_byte_len, FIRST_ITER_MSG_BYTE_LEN | STANDARD_MSG_BYTE_LEN));
++    let zero_msg = [0u8; STANDARD_MSG_BYTE_LEN];
++    let padding_words = sha512_pad_single_block(&zero_msg[..msg_byte_len], 128);
++    (0..BLOCK_WORDS * U64_LIMBS).map(|limb| {
++        let word = limb / U64_LIMBS;
++        let in_word = limb % U64_LIMBS;
++        let byte = word * 8 + 6 - 2 * in_word;
++        if byte < msg_byte_len {
++            msg[word * U64_LIMBS + in_word].clone()
++        } else {
++            F::from_u64((padding_words[word] >> (16 * in_word)) & 0xffff).into()
++        }
++    }).collect()
++}
++
++/// Fill the message and output carriers without committing duplicate bit decompositions.
+ fn fill_pbkdf2_row<F: PrimeField64>(
+     row_slice: &mut [F],
+     msg_bytes: &[u8; STANDARD_MSG_BYTE_LEN],
+     h_out_bytes: &[u8; 64],
+ ) {
+     let cols: &mut Pbkdf2HmacCols<F> = row_slice.borrow_mut();
+-
+-    // msg_bits in byte-flat layout (LSB-first within each byte).
+-    for byte_index in 0..STANDARD_MSG_BYTE_LEN {
+-        let byte_value = msg_bytes[byte_index];
+-        for bit_in_byte in 0..8 {
+-            let bit_value = ((byte_value >> bit_in_byte) & 1) as u64;
+-            cols.msg_bits[byte_index * 8 + bit_in_byte] = F::from_u64(bit_value);
+-        }
+-    }
+-
+-    // h_out_bytes is a 64-byte big-endian digest = 8 u64 words.
+-    // Decompose each into 64 word-flat LSB-first bits.
+-    for word_index in 0..STATE_WORDS {
+-        let mut word_bytes = [0u8; 8];
+-        word_bytes.copy_from_slice(&h_out_bytes[word_index * 8..(word_index + 1) * 8]);
+-        let word_value = u64::from_be_bytes(word_bytes);
+-        for bit_in_word in 0..WORD_BITS {
+-            let bit_value = ((word_value >> bit_in_word) & 1) as u64;
+-            cols.h_out_bits[word_index][bit_in_word] = F::from_u64(bit_value);
+-        }
+-    }
++    cols.msg_packed = packed_words_from_bytes(msg_bytes).map(|limb| F::from_u32(limb as u32));
++    cols.h_out_packed = packed_words_from_bytes(h_out_bytes).map(|limb| F::from_u32(limb as u32));
+ }
+ 
+ /// SHA-512-pad a single final message block, mirroring what
+--- a/libs/mopro/plonky3-adapter/src/hmac_air/private_link_tests.rs
++++ b/libs/mopro/plonky3-adapter/src/hmac_air/private_link_tests.rs
+@@ -311,3 +311,180 @@
+         messages(&air, &trace, crate::private_links::PBKDF2_SEED_BUS_NAME)
+     );
+ }
++
++// Packed-carrier experiment regressions; the original tests above are unchanged.
++fn packed_reference_words(bytes: &[u8]) -> Vec<u32> {
++    assert_eq!(bytes.len() % 8, 0);
++    bytes.chunks_exact(8).flat_map(|chunk| {
++        let word = u64::from_be_bytes(chunk.try_into().unwrap());
++        (0..4).map(move |limb| ((word >> (limb * 16)) & 0xffff) as u32)
++    }).collect()
++}
++
++fn packed_reference_block(message: &[u8]) -> [u8; 128] {
++    assert!(matches!(message.len(), 12 | 64));
++    let mut block = [0u8; 128];
++    block[..message.len()].copy_from_slice(message);
++    block[message.len()] = 0x80;
++    block[112..].copy_from_slice(&(((128 + message.len()) as u128) * 8).to_be_bytes());
++    block
++}
++
++fn packed_reference_tuple(state: [u64; 8], block: &[u8; 128], output: &[u8; 64]) -> Vec<u32> {
++    let mut tuple = state.into_iter().flat_map(|word| {
++        (0..4).map(move |limb| ((word >> (limb * 16)) & 0xffff) as u32)
++    }).collect::<Vec<_>>();
++    tuple.extend(packed_reference_words(block));
++    tuple.extend(packed_reference_words(output));
++    assert_eq!(tuple.len(), 128);
++    tuple
++}
++
++#[test]
++fn packed_pbkdf2_complete_tuples_outputs_counts_and_padding_match_reference() {
++    use crate::hmac_air::pbkdf2_hmac::{Pbkdf2HmacCols, NUM_PBKDF2_HMAC_COLS, PBKDF2_OUTPUTS_BUS_NAME};
++    use crate::pbkdf2_air::{air::Pbkdf2Air, generation::generate_pbkdf2_air_witness};
++    use crate::sha512_air::{
++        columns::NUM_SHA512_COLS,
++        constants::SHA512_COMPRESSIONS_BUS_NAME,
++        generation::{fill_row_u64, h_out_bytes_be},
++    };
++    use core::borrow::Borrow;
++
++    assert_eq!(NUM_PBKDF2_HMAC_COLS, 128);
++    let keys = generate_keysched_witness::<Val>(b"packed carriers reference");
++    let mut ipad = [0u64; 8];
++    let mut opad = [0u64; 8];
++    for word in 0..8 {
++        for limb in 0..4 {
++            ipad[word] |= (keys.ipad_state_packed[word * 4 + limb].as_canonical_u32() as u64) << (16 * limb);
++            opad[word] |= (keys.opad_state_packed[word * 4 + limb].as_canonical_u32() as u64) << (16 * limb);
++        }
++    }
++    let salt = bip39_salt_plus_int1();
++    for c in [1, 3, 129] {
++        let mut witness = generate_pbkdf2_hmac_witness::<Val>(c, ipad, opad, &bip39_salt_plus_int1());
++        let air = Pbkdf2HmacAir::new_private(c);
++        p3_air::check_constraints(&air, &witness.trace, &[]);
++        assert_eq!(witness.trace.width(), 128);
++        assert_eq!(witness.trace.height(), (2 * c).next_power_of_two().max(256));
++        {
++            let first = witness.trace.row_slice(0).unwrap();
++            let first: &Pbkdf2HmacCols<Val> = (*first).borrow();
++            assert_eq!(first.msg_packed[0].as_canonical_u32(), 0x6963); // final two bytes of "mnemonic"
++            assert_eq!(first.msg_packed[6].as_canonical_u32(), 1); // big-endian INT(1)
++            assert_eq!(first.msg_packed[4], Val::ZERO); // unused tail of the second word
++            assert_eq!(first.msg_packed[31], Val::ZERO);
++        }
++
++        let mut expected = Vec::new();
++        let mut expected_outputs = Vec::new();
++        let mut previous = [0u8; 64];
++        let mut scratch = vec![0u64; NUM_SHA512_COLS];
++        for iteration in 0..c {
++            let message: &[u8] = if iteration == 0 { &salt } else { &previous };
++            let inner_block = packed_reference_block(message);
++            let inner_words = core::array::from_fn(|word| u64::from_be_bytes(inner_block[word * 8..word * 8 + 8].try_into().unwrap()));
++            fill_row_u64(ipad, inner_words, &mut scratch);
++            let inner_output = h_out_bytes_be(&scratch);
++            expected.push((packed_reference_tuple(ipad, &inner_block, &inner_output), 1));
++            let outer_block = packed_reference_block(&inner_output);
++            let outer_words = core::array::from_fn(|word| u64::from_be_bytes(outer_block[word * 8..word * 8 + 8].try_into().unwrap()));
++            fill_row_u64(opad, outer_words, &mut scratch);
++            previous = h_out_bytes_be(&scratch);
++            expected.push((packed_reference_tuple(opad, &outer_block, &previous), 1));
++            assert_eq!(witness.u_digests[iteration], previous);
++            let mut output_tuple = vec![iteration as u32];
++            output_tuple.extend(packed_reference_words(&previous));
++            expected_outputs.push((output_tuple, Val::NEG_ONE.as_canonical_u32()));
++        }
++        let compression_messages = messages(&air, &witness.trace, SHA512_COMPRESSIONS_BUS_NAME);
++        assert_eq!(compression_messages.len(), 2 * c);
++        assert_eq!(compression_messages, expected);
++        // First-inner: counter, delimiter, zero tail and the full 140-byte HMAC length.
++        assert_eq!(&expected[0].0[36..40], &[0, 0x8000, 1, 0]);
++        assert!(expected[0].0[40..92].iter().all(|&limb| limb == 0));
++        assert!(expected[0].0[93..96].iter().all(|&limb| limb == 0));
++        assert_eq!(expected[0].0[92], 1120);
++        // The last assertion's length limb is the only nonzero value in [40, 96).
++        assert_eq!(&expected[1].0[64..68], &[0, 0, 0, 0x8000]);
++        assert_eq!(expected[1].0[92], 1536);
++        let output_messages = messages(&air, &witness.trace, PBKDF2_OUTPUTS_BUS_NAME);
++        assert_eq!(output_messages.len(), c);
++        assert!(output_messages.iter().all(|(tuple, _)| tuple.len() == 33));
++        assert_eq!(output_messages, expected_outputs);
++        let fold = generate_pbkdf2_air_witness::<Val>(&witness.u_digests);
++        let fold_receives = messages(&Pbkdf2Air::new_private(c), &fold.trace, PBKDF2_OUTPUTS_BUS_NAME);
++        assert_eq!(fold_receives.iter().map(|(tuple, _)| tuple).collect::<Vec<_>>(), output_messages.iter().map(|(tuple, _)| tuple).collect::<Vec<_>>());
++        assert!(fold_receives.iter().all(|(_, count)| *count == 1));
++
++        // Arbitrary padding carriers cannot create additional compression or output messages.
++        for value in &mut witness.trace.values[2 * c * NUM_PBKDF2_HMAC_COLS..] {
++            *value = Val::from_u32(70_000);
++        }
++        p3_air::check_constraints(&air, &witness.trace, &[]);
++        assert_eq!(messages(&air, &witness.trace, SHA512_COMPRESSIONS_BUS_NAME), compression_messages);
++        assert_eq!(messages(&air, &witness.trace, PBKDF2_OUTPUTS_BUS_NAME), output_messages);
++    }
++}
++
++#[test]
++fn packed_pbkdf2_first_message_and_real_transitions_reject_mutations() {
++    use crate::hmac_air::pbkdf2_hmac::{Pbkdf2HmacCols, NUM_PBKDF2_HMAC_COLS};
++    use core::borrow::BorrowMut;
++    for (row, limb, output) in [(0, 0, false), (0, 4, false), (0, 6, false), (0, 31, false), (1, 0, false), (0, 31, true)] {
++        let mut witness = generate_pbkdf2_hmac_witness::<Val>(3, [0x1234; 8], [0x5678; 8], &bip39_salt_plus_int1());
++        let cols: &mut Pbkdf2HmacCols<Val> = witness.trace.values[row * NUM_PBKDF2_HMAC_COLS..(row + 1) * NUM_PBKDF2_HMAC_COLS].borrow_mut();
++        if output { cols.h_out_packed[limb] += Val::ONE; } else { cols.msg_packed[limb] += Val::ONE; }
++        let result = std::panic::catch_unwind(|| p3_air::check_constraints(&Pbkdf2HmacAir::new_private(3), &witness.trace, &[]));
++        assert!(result.is_err(), "row {row}, limb {limb}, output {output}");
++    }
++}
++
++#[test]
++fn packed_pbkdf2_constraint_and_lookup_degrees_fit_existing_cap() {
++    use crate::hmac_air::pbkdf2_hmac::{NUM_PBKDF2_HMAC_COLS, NUM_PBKDF2_HMAC_PREPROCESSED_COLS};
++    use p3_air::symbolic::{get_max_constraint_degree, AirLayout};
++    for air in [Pbkdf2HmacAir::new(3), Pbkdf2HmacAir::new_private(3)] {
++        let layout = AirLayout {
++            main_width: NUM_PBKDF2_HMAC_COLS,
++            preprocessed_width: NUM_PBKDF2_HMAC_PREPROCESSED_COLS,
++            num_public_values: <Pbkdf2HmacAir as BaseAir<Val>>::num_public_values(&air),
++            ..Default::default()
++        };
++        let degree = get_max_constraint_degree::<Val, _>(&air, layout, air.trace_height());
++        assert!(degree <= 3);
++        assert_eq!(<Pbkdf2HmacAir as BaseAir<Val>>::max_constraint_degree(&air), Some(3));
++        let mut declaration = air.clone();
++        for lookup in <Pbkdf2HmacAir as LookupAir<Val>>::get_lookups(&mut declaration) {
++            assert!(lookup.element_exprs.iter().flatten().all(|expression| expression.degree_multiple() <= 1));
++            assert!(lookup.multiplicities_exprs.iter().all(|expression| expression.degree_multiple() <= 1));
++        }
++    }
++}
++
++#[test]
++fn packed_pbkdf2_final_output_mutation_changes_complete_sha_and_fold_tuples() {
++    use crate::hmac_air::pbkdf2_hmac::{Pbkdf2HmacCols, NUM_PBKDF2_HMAC_COLS, PBKDF2_OUTPUTS_BUS_NAME};
++    use crate::sha512_air::constants::SHA512_COMPRESSIONS_BUS_NAME;
++    use core::borrow::BorrowMut;
++    let mut witness = generate_pbkdf2_hmac_witness::<Val>(1, [0x1234; 8], [0x5678; 8], &bip39_salt_plus_int1());
++    let air = Pbkdf2HmacAir::new_private(1);
++    let honest_sha = messages(&air, &witness.trace, SHA512_COMPRESSIONS_BUS_NAME);
++    let honest_u = messages(&air, &witness.trace, PBKDF2_OUTPUTS_BUS_NAME);
++    for limb in 0..32 {
++        let cols: &mut Pbkdf2HmacCols<Val> = witness.trace.values[NUM_PBKDF2_HMAC_COLS..2 * NUM_PBKDF2_HMAC_COLS].borrow_mut();
++        let original = cols.h_out_packed[limb];
++        cols.h_out_packed[limb] = Val::from_u32(70_000);
++        // Local chaining ends at the final real row; full bus equality must reject this output.
++        p3_air::check_constraints(&air, &witness.trace, &[]);
++        let changed_sha = messages(&air, &witness.trace, SHA512_COMPRESSIONS_BUS_NAME);
++        let changed_u = messages(&air, &witness.trace, PBKDF2_OUTPUTS_BUS_NAME);
++        assert_eq!(changed_sha[1].0[96 + limb], 70_000);
++        assert_eq!(changed_u[0].0[1 + limb], 70_000);
++        assert_ne!(changed_sha, honest_sha);
++        assert_ne!(changed_u, honest_u);
++        let cols: &mut Pbkdf2HmacCols<Val> = witness.trace.values[NUM_PBKDF2_HMAC_COLS..2 * NUM_PBKDF2_HMAC_COLS].borrow_mut();
++        cols.h_out_packed[limb] = original;
++    }
++}
+--- a/libs/mopro/plonky3-adapter/src/pbkdf2_air/tests.rs
++++ b/libs/mopro/plonky3-adapter/src/pbkdf2_air/tests.rs
+@@ -52,6 +52,14 @@
+             Self::Pbkdf2(inner) => <Pbkdf2Air as BaseAir<F>>::width(inner),
+         }
+     }
++    fn main_next_row_columns(&self) -> Vec<usize> {
++        match self {
++            Self::Sha512(inner) => <Sha512Air as BaseAir<F>>::main_next_row_columns(inner),
++            Self::HmacKeysched(inner) => <HmacKeyschedAir as BaseAir<F>>::main_next_row_columns(inner),
++            Self::Pbkdf2Hmac(inner) => <Pbkdf2HmacAir as BaseAir<F>>::main_next_row_columns(inner),
++            Self::Pbkdf2(inner) => <Pbkdf2Air as BaseAir<F>>::main_next_row_columns(inner),
++        }
++    }
+     fn max_constraint_degree(&self) -> Option<usize> {
+         match self {
+             Self::Sha512(inner) => <Sha512Air as BaseAir<F>>::max_constraint_degree(inner),
+--- a/libs/mopro/plonky3-adapter/src/sha512_air/air.rs
++++ b/libs/mopro/plonky3-adapter/src/sha512_air/air.rs
+@@ -66,6 +66,12 @@
+     fn width(&self) -> usize {
+         NUM_SHA512_COLS
+     }
++    // Compression constraints use only the current main row.
++    // Lookup permutation transitions remain managed by the batch prover.
++    fn main_next_row_columns(&self) -> Vec<usize> {
++        Vec::new()
++    }
++
+     fn max_constraint_degree(&self) -> Option<usize> {
+         Some(3)
+     }
+@@ -119,7 +125,6 @@
+         let local: &Sha512Cols<AB::Var> = (*main.current_slice()).borrow();
+ 
+         eval_booleans(builder, local);
+-        eval_initial_state(builder, local);
+         eval_message_schedule(builder, local);
+         eval_compression(builder, local);
+         eval_finalization(builder, local);
+@@ -323,24 +328,45 @@
+     builder.assert_zero(c_expr.clone() * (c_expr.clone() - one) * (c_expr - two));
+ }
+ 
+-fn eval_initial_state<AB: AirBuilder>(builder: &mut AB, local: &Sha512Cols<AB::Var>) {
+-    // a_chain[3 - i] (bit form) = H_in[i] (packed) for i ∈ {0, 1, 2, 3}.
+-    for i in 0..4 {
+-        let chain_bits = &local.a_chain[3 - i];
+-        for k in 0..U64_LIMBS {
+-            let h_packed: AB::Expr = local.h_in[i][k].into();
+-            let chain_packed = pack_limb_from_bits::<AB>(chain_bits, k);
+-            builder.assert_zero(h_packed - chain_packed);
+-        }
+-    }
+-    // e_chain[3 - i] (bit form) = H_in[4 + i] (packed) for i ∈ {0, 1, 2, 3}.
+-    for i in 0..4 {
+-        let chain_bits = &local.e_chain[3 - i];
+-        for k in 0..U64_LIMBS {
+-            let h_packed: AB::Expr = local.h_in[4 + i][k].into();
+-            let chain_packed = pack_limb_from_bits::<AB>(chain_bits, k);
+-            builder.assert_zero(h_packed - chain_packed);
+-        }
++/// Input words follow the canonical H0..H7 bus order, low limb first.
++fn initial_word<AB: AirBuilder>(local: &Sha512Cols<AB::Var>, i: usize) -> [AB::Expr; U64_LIMBS] {
++    pack_word::<AB>(if i < 4 {
++        &local.a_chain[3 - i]
++    } else {
++        &local.e_chain[7 - i]
++    })
++}
++
++/// The top carry is constrained independently, so nonlinear inputs never
++/// enter a squared or cubed residual. All equations have degree at most three.
++fn assert_add_inline<AB: AirBuilder>(
++    builder: &mut AB,
++    x: &[AB::Expr; U64_LIMBS],
++    y: &[AB::Expr; U64_LIMBS],
++    z: &[AB::Expr; U64_LIMBS],
++    sum: &[AB::Expr; U64_LIMBS],
++    carries: &[AB::Var; CARRIES_PER_ADD],
++    top: AB::Var,
++    three_inputs: bool,
++) {
++    if three_inputs {
++        assert_in_0_1_2::<AB>(builder, top);
++    } else {
++        builder.assert_bool(top);
++    }
++    let mut carry_in = AB::Expr::ZERO;
++    for k in 0..U64_LIMBS {
++        let carry_out: AB::Expr = if k < CARRIES_PER_ADD {
++            carries[k].into()
++        } else {
++            top.into()
++        };
++        builder.assert_zero(
++            x[k].clone() + y[k].clone() + z[k].clone() + carry_in
++                - sum[k].clone()
++                - AB::Expr::from_u32(1 << 16) * carry_out.clone(),
++        );
++        carry_in = carry_out;
+     }
+ }
+ 
+@@ -350,47 +376,46 @@
+ 
+         // (a) σ_0(W_{t-15}) packed equals polynomial in W_{t-15} bits.
+         let w_t_15 = &local.w[t - 15];
+-        for k in 0..U64_LIMBS {
+-            let expected = pack_limb_from_bit_exprs::<AB>(k, &|bit_i| {
++        let sigma0: [AB::Expr; U64_LIMBS] = core::array::from_fn(|k| {
++            pack_limb_from_bit_exprs::<AB>(k, &|bit_i| {
+                 small_sigma_bit_at::<AB>(w_t_15, bit_i, SMALL_SIGMA0_ROTATIONS, SMALL_SIGMA0_SHIFT)
+-            });
+-            let committed: AB::Expr = local.sched_sigma0[i][k].into();
+-            builder.assert_zero(committed - expected);
+-        }
++            })
++        });
+ 
+         // (b) σ_1(W_{t-2}) packed equals polynomial in W_{t-2} bits.
+         let w_t_2 = &local.w[t - 2];
+-        for k in 0..U64_LIMBS {
+-            let expected = pack_limb_from_bit_exprs::<AB>(k, &|bit_i| {
++        let sigma1: [AB::Expr; U64_LIMBS] = core::array::from_fn(|k| {
++            pack_limb_from_bit_exprs::<AB>(k, &|bit_i| {
+                 small_sigma_bit_at::<AB>(w_t_2, bit_i, SMALL_SIGMA1_ROTATIONS, SMALL_SIGMA1_SHIFT)
+-            });
+-            let committed: AB::Expr = local.sched_sigma1[i][k].into();
+-            builder.assert_zero(committed - expected);
+-        }
++            })
++        });
+ 
+         // (c) sched_tmp = σ_1(W_{t-2}) + W_{t-7}  (add2)
+-        let sigma1 = packed_to_expr::<AB>(&local.sched_sigma1[i]);
+         let w_t_7 = pack_word::<AB>(&local.w[t - 7]);
+         let sched_tmp = packed_to_expr::<AB>(&local.sched_tmp[i]);
+-        assert_add2::<AB>(
++        assert_add_inline::<AB>(
+             builder,
+             &sigma1,
+             &w_t_7,
++            &core::array::from_fn(|_| AB::Expr::ZERO),
+             &sched_tmp,
+             &local.sched_tmp_carries[i],
++            local.sched_tmp_top_carry[i],
++            false,
+         );
+ 
+         // (d) W_t = sched_tmp + σ_0(W_{t-15}) + W_{t-16}  (add3)
+-        let sigma0 = packed_to_expr::<AB>(&local.sched_sigma0[i]);
+         let w_t_16 = pack_word::<AB>(&local.w[t - 16]);
+         let w_t = pack_word::<AB>(&local.w[t]);
+-        assert_add3::<AB>(
++        assert_add_inline::<AB>(
+             builder,
+             &sched_tmp,
+             &sigma0,
+             &w_t_16,
+             &w_t,
+             &local.w_carries[i],
++            local.w_top_carry[i],
++            true,
+         );
+     }
+ }
+@@ -410,38 +435,34 @@
+         let h_bits = &local.e_chain[t];
+ 
+         // (a) Σ_1(e) packed.
+-        for k in 0..U64_LIMBS {
+-            let expected = pack_limb_from_bit_exprs::<AB>(k, &|bit_i| {
++        let sigma1_e: [AB::Expr; U64_LIMBS] = core::array::from_fn(|k| {
++            pack_limb_from_bit_exprs::<AB>(k, &|bit_i| {
+                 big_sigma_bit_at::<AB>(e_bits, bit_i, BIG_SIGMA1_ROTATIONS)
+-            });
+-            let committed: AB::Expr = round.sigma1_e[k].into();
+-            builder.assert_zero(committed - expected);
+-        }
++            })
++        });
+ 
+         // (b) Ch(e, f, g) packed. Per-bit: ch_i = e·f + (1−e)·g  =  e·f + g − e·g. Degree 2.
+-        for k in 0..U64_LIMBS {
+-            let expected = pack_limb_from_bit_exprs::<AB>(k, &|bit_i| {
++        let ch: [AB::Expr; U64_LIMBS] = core::array::from_fn(|k| {
++            pack_limb_from_bit_exprs::<AB>(k, &|bit_i| {
+                 let e: AB::Expr = e_bits[bit_i].into();
+                 let f: AB::Expr = f_bits[bit_i].into();
+                 let g: AB::Expr = g_bits[bit_i].into();
+                 e.clone() * f - e * g.clone() + g
+-            });
+-            let committed: AB::Expr = round.ch[k].into();
+-            builder.assert_zero(committed - expected);
+-        }
++            })
++        });
+ 
+         // (c) tmp_1 = h + Σ_1(e) + Ch  (add3)
+         let h_packed = pack_word::<AB>(h_bits);
+-        let sigma1_e = packed_to_expr::<AB>(&round.sigma1_e);
+-        let ch = packed_to_expr::<AB>(&round.ch);
+         let tmp1 = packed_to_expr::<AB>(&round.tmp1);
+-        assert_add3::<AB>(
++        assert_add_inline::<AB>(
+             builder,
+             &h_packed,
+             &sigma1_e,
+             &ch,
+             &tmp1,
+             &round.tmp1_carries,
++            round.tmp1_top_carry,
++            true,
+         );
+ 
+         // (d) T_1 = tmp_1 + K_t + W_t  (add3). K_t is a constant.
+@@ -454,17 +475,15 @@
+         assert_add3::<AB>(builder, &tmp1, &k_packed, &w_t, &t1, &round.t1_carries);
+ 
+         // (e) Σ_0(a) packed.
+-        for k in 0..U64_LIMBS {
+-            let expected = pack_limb_from_bit_exprs::<AB>(k, &|bit_i| {
++        let sigma0_a: [AB::Expr; U64_LIMBS] = core::array::from_fn(|k| {
++            pack_limb_from_bit_exprs::<AB>(k, &|bit_i| {
+                 big_sigma_bit_at::<AB>(a_bits, bit_i, BIG_SIGMA0_ROTATIONS)
+-            });
+-            let committed: AB::Expr = round.sigma0_a[k].into();
+-            builder.assert_zero(committed - expected);
+-        }
++            })
++        });
+ 
+         // (f) Maj(a, b, c) packed. Per-bit: maj_i = ab + ac + bc − 2abc. Degree 3.
+-        for k in 0..U64_LIMBS {
+-            let expected = pack_limb_from_bit_exprs::<AB>(k, &|bit_i| {
++        let maj: [AB::Expr; U64_LIMBS] = core::array::from_fn(|k| {
++            pack_limb_from_bit_exprs::<AB>(k, &|bit_i| {
+                 let a: AB::Expr = a_bits[bit_i].into();
+                 let b: AB::Expr = b_bits[bit_i].into();
+                 let c: AB::Expr = c_bits[bit_i].into();
+@@ -474,22 +493,20 @@
+                 let abc = ab.clone() * c.clone();
+                 let two = AB::Expr::TWO;
+                 ab + ac + bc - two * abc
+-            });
+-            let committed: AB::Expr = round.maj[k].into();
+-            builder.assert_zero(committed - expected);
+-        }
++            })
++        });
+ 
+         // (g) a' = T_1 + Σ_0(a) + Maj  (add3); output is `pack_word(a_chain[t+4])`.
+-        let sigma0_a = packed_to_expr::<AB>(&round.sigma0_a);
+-        let maj = packed_to_expr::<AB>(&round.maj);
+         let a_prime = pack_word::<AB>(&local.a_chain[t + 4]);
+-        assert_add3::<AB>(
++        assert_add_inline::<AB>(
+             builder,
+             &t1,
+             &sigma0_a,
+             &maj,
+             &a_prime,
+             &round.a_prime_carries,
++            round.a_prime_top_carry,
++            true,
+         );
+ 
+         // (h) e' = d + T_1  (add2); output is `pack_word(e_chain[t+4])`.
+@@ -507,7 +524,7 @@
+         } else {
+             &local.e_chain[CHAIN_LEN - 1 - (i - 4)]
+         };
+-        let h_in = packed_to_expr::<AB>(&local.h_in[i]);
++        let h_in = initial_word::<AB>(local, i);
+         let final_packed = pack_word::<AB>(final_bits);
+         let h_out = pack_word::<AB>(&local.h_out[i]);
+         assert_add2::<AB>(
+@@ -572,7 +589,19 @@
+             Vec::with_capacity(STATE_WORDS * U64_LIMBS);
+         for word_index in 0..STATE_WORDS {
+             for limb_index in 0..U64_LIMBS {
+-                h_in_limbs.push(main_local.h_in[word_index][limb_index].into());
++                let bits = if word_index < 4 {
++                    &main_local.a_chain[3 - word_index]
++                } else {
++                    &main_local.e_chain[7 - word_index]
++                };
++                let mut limb: SymbolicExpression<F> = F::ZERO.into();
++                for bit in 0..BITS_PER_LIMB {
++                    let value: SymbolicExpression<F> =
++                        bits[limb_index * BITS_PER_LIMB + bit].into();
++                    let weight: SymbolicExpression<F> = F::from_u32(1 << bit).into();
++                    limb = limb + weight * value;
++                }
++                h_in_limbs.push(limb);
+             }
+         }
+         let mut block_bits: Vec<SymbolicExpression<F>> =
+--- a/libs/mopro/plonky3-adapter/src/sha512_air/columns.rs
++++ b/libs/mopro/plonky3-adapter/src/sha512_air/columns.rs
+@@ -6,7 +6,7 @@
+ //! It was then cross-checked against Plonky3 PR #1563 and Binius64.
+ //!
+ //! All structs are `repr(C)` so the slice <-> struct transmutation in
+-//! `Borrow` / `BorrowMut` is well-defined: every field is an array of `T`,
++//! `Borrow` / `BorrowMut` is well-defined: every field is a `T` or array of `T`,
+ //! the struct has no padding, and `size_of::<Sha512Cols<u8>>()` gives the
+ //! exact scalar column count.
+ 
+@@ -20,8 +20,10 @@
+ /// Number of carries committed per modular add. A 64-bit value is 4
+ /// limbs; carries flow between adjacent limbs. The carry out of the
+ /// top limb is discarded by the `mod 2^64` reduction and is enforced
+-/// implicitly by a cubic on the top-limb difference (§6.1, last
+-/// paragraph), so we commit only `U64_LIMBS - 1 = 3` carry columns.
++/// implicitly by a cubic on additions with linear inputs.
++/// Additions consuming inlined nonlinear expressions commit a separate top
++/// carry so their residual is never squared or cubed.
++/// This constant counts only the `U64_LIMBS - 1 = 3` interior carries.
+ pub const CARRIES_PER_ADD: usize = U64_LIMBS - 1;
+ 
+ /// Per-round packed intermediates and carry columns. One instance per
+@@ -33,17 +35,12 @@
+ /// definition.
+ #[repr(C)]
+ pub struct Sha512RoundCols<T> {
+-    /// `Σ_1(e)` — defined in `air.rs` as `Σ 2^i · (XOR3 of rotated e bits)`.
+-    pub sigma1_e: [T; U64_LIMBS],
+-
+-    /// `Ch(e, f, g)` — defined in `air.rs` as a per-bit polynomial.
+-    pub ch: [T; U64_LIMBS],
+-
+     /// `tmp_1 = h + Σ_1(e) + Ch(e,f,g)  (mod 2^64)` — output of an `add3`.
+     pub tmp1: [T; U64_LIMBS],
+ 
+     /// Carries for the `tmp_1` add3, between adjacent limbs.
+-    /// Each `∈ {0, 1, 2}`. Top-limb carry not committed (§6.1).
++    /// Explicit top carry for the inlined add3, in {0,1,2}.
++    pub tmp1_top_carry: T,
+     pub tmp1_carries: [T; CARRIES_PER_ADD],
+ 
+     /// `T_1 = tmp_1 + K_t + W_t  (mod 2^64)` — output of an `add3`.
+@@ -51,17 +48,13 @@
+ 
+     /// Carries for the `T_1` add3.
+     pub t1_carries: [T; CARRIES_PER_ADD],
+-
+-    /// `Σ_0(a)`.
+-    pub sigma0_a: [T; U64_LIMBS],
+-
+-    /// `Maj(a, b, c)`.
+-    pub maj: [T; U64_LIMBS],
+ 
+     /// Carries for `a'_t = T_1 + Σ_0(a) + Maj(a,b,c)  (mod 2^64)`.
+     /// `a'_t` itself is the next slot of `a_chain` (bit view, range-
+     /// checked by booleans), so no packed `a'_t` column is needed —
+     /// only its add3 carries live here.
++    /// Explicit top carry for the inlined add3, in {0,1,2}.
++    pub a_prime_top_carry: T,
+     pub a_prime_carries: [T; CARRIES_PER_ADD],
+ 
+     /// Carries for `e'_t = d + T_1  (mod 2^64)` — an `add2`. Each carry
+@@ -75,11 +68,6 @@
+ /// reference fields of one row. There are no transition constraints.
+ #[repr(C)]
+ pub struct Sha512Cols<T> {
+-    /// Input chaining state `H^in_0..H^in_7`, packed view (4 limbs each).
+-    /// Range-checked indirectly via §5.3 binding to `a_chain[0..4]` and
+-    /// `e_chain[0..4]` bits.
+-    pub h_in: [[T; U64_LIMBS]; STATE_WORDS],
+-
+     /// Working-variable `a`-chain in bit view, length `4 + 80 = 84`.
+     ///
+     /// Indices `[0..4]` mirror the input state `(H_3, H_2, H_1, H_0)`;
+@@ -96,21 +84,19 @@
+     /// `[16..80]` are constrained by the schedule recurrence.
+     pub w: [[T; WORD_BITS]; NUM_COMPRESSION_ROUNDS],
+ 
+-    /// `σ_0(W_{t-15})` packed limbs, indexed by `i = t - 16`, length 64.
+-    pub sched_sigma0: [[T; U64_LIMBS]; SCHEDULE_EXTENSIONS],
+-
+-    /// `σ_1(W_{t-2})` packed limbs, indexed by `i = t - 16`, length 64.
+-    pub sched_sigma1: [[T; U64_LIMBS]; SCHEDULE_EXTENSIONS],
+-
+     /// `sched_tmp_t = σ_1(W_{t-2}) + W_{t-7}  (mod 2^64)`, packed.
+     /// Splits the 4-term recurrence into two ≤ 3-term adds.
+     pub sched_tmp: [[T; U64_LIMBS]; SCHEDULE_EXTENSIONS],
+ 
+     /// Carries for the `sched_tmp` add2 (`∈ {0, 1}`).
++    /// Explicit top carry for the inlined add2, in {0,1}.
++    pub sched_tmp_top_carry: [T; SCHEDULE_EXTENSIONS],
+     pub sched_tmp_carries: [[T; CARRIES_PER_ADD]; SCHEDULE_EXTENSIONS],
+ 
+     /// Carries for the `W_t = sched_tmp + σ_0(W_{t-15}) + W_{t-16}` add3.
+     /// Each `∈ {0, 1, 2}`. `W_t` itself lives in `w[t]` (bit view).
++    /// Explicit top carry for the inlined add3, in {0,1,2}.
++    pub w_top_carry: [T; SCHEDULE_EXTENSIONS],
+     pub w_carries: [[T; CARRIES_PER_ADD]; SCHEDULE_EXTENSIONS],
+ 
+     /// Per-round intermediates. One `Sha512RoundCols` per round.
+@@ -173,7 +159,7 @@
+ impl<T> Borrow<Sha512Cols<T>> for [T] {
+     fn borrow(&self) -> &Sha512Cols<T> {
+         debug_assert_eq!(self.len(), NUM_SHA512_COLS);
+-        // Safety: `Sha512Cols` is `repr(C)` and contains only `T` arrays;
++        // Safety: `Sha512Cols` is `repr(C)` and contains only `T` scalars and arrays;
+         // its layout is a flat sequence of `NUM_SHA512_COLS` columns.
+         let (prefix, shorts, suffix) = unsafe { self.align_to::<Sha512Cols<T>>() };
+         debug_assert!(prefix.is_empty(), "alignment mismatch");
+@@ -205,20 +191,18 @@
+     #[test]
+     fn num_cols_equals_explicit_sum() {
+         const EXPECTED: usize =
+-            // h_in packed
+-            STATE_WORDS * U64_LIMBS
+             // a_chain bits
+-            + CHAIN_LEN * WORD_BITS
++            CHAIN_LEN * WORD_BITS
+             // e_chain bits
+             + CHAIN_LEN * WORD_BITS
+             // w bits
+             + NUM_COMPRESSION_ROUNDS * WORD_BITS
+-            // sched_sigma0 + sched_sigma1 + sched_tmp packed
+-            + 3 * SCHEDULE_EXTENSIONS * U64_LIMBS
++            // sched_tmp packed plus two explicit top carries per schedule step
++            + SCHEDULE_EXTENSIONS * U64_LIMBS + 2 * SCHEDULE_EXTENSIONS
+             // sched_tmp_carries + w_carries
+             + 2 * SCHEDULE_EXTENSIONS * CARRIES_PER_ADD
+-            // rounds: 6 packed values × U64_LIMBS + 4 carry sets × CARRIES_PER_ADD
+-            + NUM_COMPRESSION_ROUNDS * (6 * U64_LIMBS + 4 * CARRIES_PER_ADD)
++            // rounds: two packed words, four carry sets, and two explicit top carries
++            + NUM_COMPRESSION_ROUNDS * (2 * U64_LIMBS + 4 * CARRIES_PER_ADD + 2)
+             // h_out bits
+             + STATE_WORDS * WORD_BITS
+             // h_out_carries
+@@ -227,13 +211,11 @@
+         assert_eq!(NUM_SHA512_COLS, EXPECTED);
+     }
+ 
+-    /// Sanity check the column count is in the order of magnitude the
+-    /// spec predicts (§4.8 estimate ≈ 19,104, plus 1,368 carry columns
+-    /// from §6.1, ≈ 20,472).
+-    #[test]
+-    fn num_cols_in_expected_range() {
++    /// Pin the full inlining experiment width: 20,472 - 1,792 - 32 + 288.
++    #[test]
++    fn num_cols_matches_full_inlining_width() {
+         assert!(
+-            (20_000..=21_000).contains(&NUM_SHA512_COLS),
++            NUM_SHA512_COLS == 18_936,
+             "NUM_SHA512_COLS = {} fell outside the expected range; \
+              update the spec §4.8 estimate or check for accidental drift",
+             NUM_SHA512_COLS,
+@@ -256,13 +238,13 @@
+     /// Round-cols size is exactly the sum of its fields.
+     #[test]
+     fn round_cols_size_is_flat() {
+-        const ROUND_EXPECTED: usize = 6 * U64_LIMBS               // sigma1_e, ch, tmp1, t1, sigma0_a, maj
++        const ROUND_EXPECTED: usize = 2 * U64_LIMBS + 2 // tmp1, t1, and two explicit top carries
+             + 4 * CARRIES_PER_ADD; // tmp1, t1, a', e' carries
+ 
+         assert_eq!(size_of::<Sha512RoundCols<u8>>(), ROUND_EXPECTED);
+     }
+ 
+-    /// `repr(C)` introduces no padding when every field is `[T; N]` with
++    /// `repr(C)` introduces no padding when every field is `T` or `[T; N]` with
+     /// the same `T` — `align_of::<[T; N]>() == align_of::<T>()`, so each
+     /// field's offset is automatically aligned. This test pins that
+     /// invariant for every `T` we actually instantiate (`u8` for size
+--- a/libs/mopro/plonky3-adapter/src/sha512_air/coverage_tests.rs
++++ b/libs/mopro/plonky3-adapter/src/sha512_air/coverage_tests.rs
+@@ -41,6 +41,87 @@
+         degree,
+         Some(3),
+         "AIR claims a higher max degree than spec §6.4 — FRI parameters were tuned for ≤ 3"
++    );
++}
++
++/// Evaluate every ordinary SHA assertion symbolically rather than trusting
++/// BaseAir::max_constraint_degree. This includes all inlined sigma/Ch/Maj
++/// additions, explicit top-carry ranges, bit checks and feedforward equations.
++#[test]
++fn air_symbolically_inferred_constraint_degree_is_three() {
++    use p3_air::symbolic::{get_symbolic_constraints, AirLayout};
++
++    let air = Sha512Air::default();
++    let constraints =
++        get_symbolic_constraints::<BabyBear, _>(&air, AirLayout::from_air::<BabyBear>(&air));
++    assert!(
++        !constraints.is_empty(),
++        "symbolic evaluation emitted no constraints"
++    );
++    assert_eq!(
++        constraints.iter().map(|c| c.degree_multiple()).max(),
++        Some(3),
++        "inlined SHA constraints exceeded the existing degree-three budget"
++    );
++}
++
++/// The batch wrapper resolves the changed h_in expressions into lookup
++/// interactions before evaluating the leaf AIR. Infer both base and extension
++/// constraints, including LogUp fraction pins and accumulator boundaries.
++#[test]
++fn chain_sha_symbolically_inferred_constraint_degree_is_three() {
++    use p3_air::symbolic::AirLayout;
++    use p3_batch_stark::symbolic::get_symbolic_constraints;
++    use p3_lookup::{LogUpGadget, Lookups};
++
++    // The batch lookup reads the preprocessed real-row selector. The default
++    // constructor is standalone-only and declares no preprocessed columns.
++    let air = crate::bip39_to_solana::ChainAir::Sha512(Sha512Air::new(
++        crate::chain_layout::MIN_TRACE_HEIGHT,
++    ));
++    let layout = AirLayout::from_air::<BabyBear>(&air);
++    assert_eq!(
++        layout.preprocessed_width,
++        crate::sha512_air::columns::NUM_SHA512_PREPROCESSED_COLS,
++        "batch symbolic fixture must include the real-row selector"
++    );
++    let lookups = Lookups::<BabyBear>::from_air::<crate::Challenge, _>(&air);
++    assert_eq!(
++        lookups.len(),
++        1,
++        "SHA must emit its single compression lookup"
++    );
++    assert_eq!(lookups[0].elements.len(), 1);
++    assert_eq!(lookups[0].elements[0].len(), 128);
++    for element in &lookups[0].elements[0] {
++        assert_eq!(
++            element.degree_multiple(),
++            1,
++            "compression tuple must stay linear"
++        );
++    }
++    let gadget = LogUpGadget::new();
++    // There is one SHA interaction, so packing must preserve this context.
++    let packed = lookups.pack_same_bus(&gadget, 3);
++    assert_eq!(packed.len(), 1);
++    let (base, extension) = get_symbolic_constraints::<BabyBear, crate::Challenge, _, _>(
++        &air, layout, &packed, &gadget,
++    );
++    assert!(
++        !base.is_empty(),
++        "wrapper emitted no ordinary SHA constraints"
++    );
++    assert!(
++        !extension.is_empty(),
++        "wrapper emitted no LogUp constraints"
++    );
++    assert_eq!(
++        base.iter()
++            .map(|c| c.degree_multiple())
++            .chain(extension.iter().map(|c| c.degree_multiple()))
++            .max(),
++        Some(3),
++        "SHA batch wrapper exceeded the existing degree-three budget"
+     );
+ }
+ 
+@@ -234,6 +315,7 @@
+     let our_digest = h_out_bytes_be(&row);
+     let sha2_digest = sha2_compress512(h_in, block);
+     assert_eq!(our_digest, sha2_digest);
++    assert_constraints_accept(h_in, block);
+ }
+ 
+ /// Two proofs over different message content must differ AND verify
+--- a/libs/mopro/plonky3-adapter/src/sha512_air/generation.rs
++++ b/libs/mopro/plonky3-adapter/src/sha512_air/generation.rs
+@@ -135,11 +135,6 @@
+     assert_eq!(row.len(), NUM_SHA512_COLS);
+     let cols: &mut Sha512Cols<u64> = row.borrow_mut();
+ 
+-    // ── §5.1, §4.7: H_in (packed)
+-    for i in 0..STATE_WORDS {
+-        cols.h_in[i] = to_limbs_le(h_in[i]);
+-    }
+-
+     // ── §4.4 / §5.3: a_chain[0..4], e_chain[0..4] = reversed initial state ─
+     // a_chain[3-i] = H_in[i] for i ∈ {0..4}, so reading round-0 reads
+     // a = a_chain[3] = H_0, b = a_chain[2] = H_1, c = a_chain[1] = H_2,
+@@ -165,18 +160,19 @@
+ 
+         let s0 = small_sigma0(w_values[t - 15]);
+         let s1 = small_sigma1(w_values[t - 2]);
+-        cols.sched_sigma0[i] = to_limbs_le(s0);
+-        cols.sched_sigma1[i] = to_limbs_le(s1);
+ 
+         // sched_tmp = s1 + W[t - 7]   (add2)
+         let (sched_tmp_limbs, sched_tmp_carries) = add2_with_carries(s1, w_values[t - 7]);
+         cols.sched_tmp[i] = sched_tmp_limbs;
+         cols.sched_tmp_carries[i] = sched_tmp_carries;
++        cols.sched_tmp_top_carry[i] = ((s1 as u128 + w_values[t - 7] as u128) >> 64) as u64;
+         let sched_tmp_value = limbs_to_u64(sched_tmp_limbs);
+ 
+         // W[t] = sched_tmp + s0 + W[t - 16]   (add3); output goes to w[t] in bit form
+         let (wt_limbs, w_car) = add3_with_carries(sched_tmp_value, s0, w_values[t - 16]);
+         cols.w_carries[i] = w_car;
++        cols.w_top_carry[i] =
++            ((sched_tmp_value as u128 + s0 as u128 + w_values[t - 16] as u128) >> 64) as u64;
+         let wt_value = limbs_to_u64(wt_limbs);
+         cols.w[t] = to_bits_le(wt_value);
+         w_values[t] = wt_value;
+@@ -204,13 +200,12 @@
+         // (a) Σ_1(e), (b) Ch(e, f, g)
+         let s1 = big_sigma1(e);
+         let ch_val = ch(e, f, g);
+-        cols.rounds[t].sigma1_e = to_limbs_le(s1);
+-        cols.rounds[t].ch = to_limbs_le(ch_val);
+ 
+         // (c) tmp_1 = h + Σ_1(e) + Ch(e,f,g)
+         let (tmp1_limbs, tmp1_car) = add3_with_carries(h, s1, ch_val);
+         cols.rounds[t].tmp1 = tmp1_limbs;
+         cols.rounds[t].tmp1_carries = tmp1_car;
++        cols.rounds[t].tmp1_top_carry = ((h as u128 + s1 as u128 + ch_val as u128) >> 64) as u64;
+         let tmp1_value = limbs_to_u64(tmp1_limbs);
+ 
+         // (d) T_1 = tmp_1 + K_t + W_t
+@@ -222,12 +217,12 @@
+         // (e) Σ_0(a), Maj(a, b, c)
+         let s0 = big_sigma0(a);
+         let maj_val = maj(a, b, c);
+-        cols.rounds[t].sigma0_a = to_limbs_le(s0);
+-        cols.rounds[t].maj = to_limbs_le(maj_val);
+ 
+         // (f) a' = T_1 + Σ_0(a) + Maj — output goes to a_chain[t+4] (bit view)
+         let (a_prime_limbs, a_prime_car) = add3_with_carries(t1_value, s0, maj_val);
+         cols.rounds[t].a_prime_carries = a_prime_car;
++        cols.rounds[t].a_prime_top_carry =
++            ((t1_value as u128 + s0 as u128 + maj_val as u128) >> 64) as u64;
+         let a_prime_value = limbs_to_u64(a_prime_limbs);
+         cols.a_chain[t + 4] = to_bits_le(a_prime_value);
+         a_values[t + 4] = a_prime_value;
+@@ -462,6 +457,8 @@
+         // Per round: tmp1, t1, a_prime are add3 (carries in {0,1,2});
+         //            e_prime is add2 (carries in {0,1}).
+         for (t, r) in cols.rounds.iter().enumerate() {
++            assert!(r.tmp1_top_carry <= 2);
++            assert!(r.a_prime_top_carry <= 2);
+             for &c in r.tmp1_carries.iter() {
+                 assert!(c <= 2, "round {t} tmp1 carry {c} out of {{0,1,2}}");
+             }
+@@ -477,6 +474,8 @@
+         }
+         // Schedule: sched_tmp is add2, w is add3.
+         for i in 0..cols.sched_tmp_carries.len() {
++            assert!(cols.sched_tmp_top_carry[i] <= 1);
++            assert!(cols.w_top_carry[i] <= 2);
+             for &c in cols.sched_tmp_carries[i].iter() {
+                 assert!(c <= 1, "sched_tmp[{i}] carry {c} out of {{0,1}}");
+             }
+--- a/libs/mopro/plonky3-adapter/src/sha512_air/soundness_tests.rs
++++ b/libs/mopro/plonky3-adapter/src/sha512_air/soundness_tests.rs
+@@ -98,18 +98,13 @@
+ }
+ 
+ #[test]
+-fn rejects_h_in_packed_decoupled_from_chain() {
+-    let mut row = honest_trace_u64();
+-    {
+-        let cols: &mut Sha512Cols<u64> = (&mut row[..NUM_SHA512_COLS]).borrow_mut();
+-        // Modify h_in[0]'s low limb without updating a_chain[3] (the
+-        // chain entry it's supposed to bind to via §5.3).
+-        cols.h_in[0][0] ^= 0xABCD;
+-    }
+-    assert!(
+-        !constraints_accept(&row),
+-        "initial-state binding constraint missing"
+-    );
++fn rejects_initial_state_bit_corruption() {
++    let mut row = honest_trace_u64();
++    {
++        let cols: &mut Sha512Cols<u64> = (&mut row[..NUM_SHA512_COLS]).borrow_mut();
++        cols.a_chain[3][0] ^= 1;
++    }
++    assert!(!constraints_accept(&row));
+ }
+ 
+ #[test]
+@@ -128,35 +123,33 @@
+ }
+ 
+ #[test]
+-fn rejects_sigma1_e_packed_corruption() {
+-    let mut row = honest_trace_u64();
+-    {
+-        let cols: &mut Sha512Cols<u64> = (&mut row[..NUM_SHA512_COLS]).borrow_mut();
+-        // Corrupt round-5's Σ_1(e) low limb. The defining constraint
+-        // `sigma1_e[0] = pack_word(XOR3(rotated e bits))` then breaks.
+-        cols.rounds[5].sigma1_e[0] ^= 0x1234;
+-    }
+-    assert!(!constraints_accept(&row), "Σ_1 definition missing");
+-}
+-
+-#[test]
+-fn rejects_ch_packed_corruption() {
+-    let mut row = honest_trace_u64();
+-    {
+-        let cols: &mut Sha512Cols<u64> = (&mut row[..NUM_SHA512_COLS]).borrow_mut();
+-        cols.rounds[3].ch[1] ^= 0xBEEF;
+-    }
+-    assert!(!constraints_accept(&row), "Ch definition missing");
+-}
+-
+-#[test]
+-fn rejects_maj_packed_corruption() {
+-    let mut row = honest_trace_u64();
+-    {
+-        let cols: &mut Sha512Cols<u64> = (&mut row[..NUM_SHA512_COLS]).borrow_mut();
+-        cols.rounds[7].maj[2] ^= 0xCAFE;
+-    }
+-    assert!(!constraints_accept(&row), "Maj definition missing");
++fn rejects_inline_tmp1_top_carry_out_of_range() {
++    let mut row = honest_trace_u64();
++    {
++        let cols: &mut Sha512Cols<u64> = (&mut row[..NUM_SHA512_COLS]).borrow_mut();
++        cols.rounds[5].tmp1_top_carry = 3;
++    }
++    assert!(!constraints_accept(&row));
++}
++
++#[test]
++fn rejects_inline_schedule_top_carry_out_of_range() {
++    let mut row = honest_trace_u64();
++    {
++        let cols: &mut Sha512Cols<u64> = (&mut row[..NUM_SHA512_COLS]).borrow_mut();
++        cols.sched_tmp_top_carry[3] = 2;
++    }
++    assert!(!constraints_accept(&row));
++}
++
++#[test]
++fn rejects_inline_a_prime_top_carry_out_of_range() {
++    let mut row = honest_trace_u64();
++    {
++        let cols: &mut Sha512Cols<u64> = (&mut row[..NUM_SHA512_COLS]).borrow_mut();
++        cols.rounds[7].a_prime_top_carry = 3;
++    }
++    assert!(!constraints_accept(&row));
+ }
+ 
+ #[test]
+@@ -331,3 +324,35 @@
+     }
+     assert!(!constraints_accept(&row), "late-round constraint missing");
+ }
++
++/// Every new carry must bind the addition even when its value is in range.
++#[test]
++fn rejects_each_inline_top_carry_bit_flip() {
++    for family in 0..4 {
++        let mut row = honest_trace_u64();
++        {
++            let cols: &mut Sha512Cols<u64> = (&mut row[..NUM_SHA512_COLS]).borrow_mut();
++            let carry = match family {
++                0 => &mut cols.sched_tmp_top_carry[0],
++                1 => &mut cols.w_top_carry[0],
++                2 => &mut cols.rounds[0].tmp1_top_carry,
++                _ => &mut cols.rounds[0].a_prime_top_carry,
++            };
++            *carry = if *carry == 0 { 1 } else { 0 };
++        }
++        assert!(
++            !constraints_accept(&row),
++            "unbound top carry family {family}"
++        );
++    }
++}
++
++#[test]
++fn rejects_inline_w_top_carry_out_of_range() {
++    let mut row = honest_trace_u64();
++    {
++        let cols: &mut Sha512Cols<u64> = (&mut row[..NUM_SHA512_COLS]).borrow_mut();
++        cols.w_top_carry[3] = 3;
++    }
++    assert!(!constraints_accept(&row));
++}
+--- a/libs/mopro/plonky3-adapter/src/slip10_air/tests.rs
++++ b/libs/mopro/plonky3-adapter/src/slip10_air/tests.rs
+@@ -41,6 +41,13 @@
+             Self::Sha512(inner) => <Sha512Air as BaseAir<F>>::width(inner),
+             Self::Slip10Hmac(inner) => <Slip10HmacAir as BaseAir<F>>::width(inner),
+             Self::Slip10(inner) => <Slip10Air as BaseAir<F>>::width(inner),
++        }
++    }
++    fn main_next_row_columns(&self) -> Vec<usize> {
++        match self {
++            Self::Sha512(inner) => <Sha512Air as BaseAir<F>>::main_next_row_columns(inner),
++            Self::Slip10Hmac(inner) => <Slip10HmacAir as BaseAir<F>>::main_next_row_columns(inner),
++            Self::Slip10(inner) => <Slip10Air as BaseAir<F>>::main_next_row_columns(inner),
+         }
+     }
+     fn max_constraint_degree(&self) -> Option<usize> {

@@ -1,0 +1,22 @@
+{
+  "source_url": "https://csrc.nist.gov/CSRC/media/Projects/Cryptographic-Algorithm-Validation-Program/documents/shs/shabytetestvectors.zip",
+  "archive_sha256": "929ef80b7b3418aca026643f6f248815913b60e01741a44bba9e118067f4c9b8",
+  "files": {
+    "SHA512ShortMsg.rsp": {
+      "sha256": "e53a36c03609e5a3e3cc4b6e117a499db7864c23ec825c6cec99503a45f40764",
+      "bytes": 36800
+    },
+    "SHA512LongMsg.rsp": {
+      "sha256": "b1f3f05d5c209777954d49521d7ea1349447c36a0c52849e044bc397a27dd410",
+      "bytes": 1687845
+    }
+  },
+  "installed_snapshots": [
+    "baseline",
+    "variant-a-small-sha",
+    "variant-b-sha-current-only",
+    "variant-c-packed-pbkdf2",
+    "variant-d-sha-inline"
+  ],
+  "unix_time": 1796456550.567122
+}

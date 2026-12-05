@@ -6,7 +6,7 @@
 //! It was then cross-checked against Plonky3 PR #1563 and Binius64.
 //!
 //! All structs are `repr(C)` so the slice <-> struct transmutation in
-//! `Borrow` / `BorrowMut` is well-defined: every field is an array of `T`,
+//! `Borrow` / `BorrowMut` is well-defined: every field is a `T` or array of `T`,
 //! the struct has no padding, and `size_of::<Sha512Cols<u8>>()` gives the
 //! exact scalar column count.
 
@@ -20,8 +20,10 @@ use crate::sha512_air::constants::{
 /// Number of carries committed per modular add. A 64-bit value is 4
 /// limbs; carries flow between adjacent limbs. The carry out of the
 /// top limb is discarded by the `mod 2^64` reduction and is enforced
-/// implicitly by a cubic on the top-limb difference (§6.1, last
-/// paragraph), so we commit only `U64_LIMBS - 1 = 3` carry columns.
+/// implicitly by a cubic on additions with linear inputs.
+/// Additions consuming inlined nonlinear expressions commit a separate top
+/// carry so their residual is never squared or cubed.
+/// This constant counts only the `U64_LIMBS - 1 = 3` interior carries.
 pub const CARRIES_PER_ADD: usize = U64_LIMBS - 1;
 
 /// Per-round packed intermediates and carry columns. One instance per
@@ -33,17 +35,12 @@ pub const CARRIES_PER_ADD: usize = U64_LIMBS - 1;
 /// definition.
 #[repr(C)]
 pub struct Sha512RoundCols<T> {
-    /// `Σ_1(e)` — defined in `air.rs` as `Σ 2^i · (XOR3 of rotated e bits)`.
-    pub sigma1_e: [T; U64_LIMBS],
-
-    /// `Ch(e, f, g)` — defined in `air.rs` as a per-bit polynomial.
-    pub ch: [T; U64_LIMBS],
-
     /// `tmp_1 = h + Σ_1(e) + Ch(e,f,g)  (mod 2^64)` — output of an `add3`.
     pub tmp1: [T; U64_LIMBS],
 
     /// Carries for the `tmp_1` add3, between adjacent limbs.
-    /// Each `∈ {0, 1, 2}`. Top-limb carry not committed (§6.1).
+    /// Explicit top carry for the inlined add3, in {0,1,2}.
+    pub tmp1_top_carry: T,
     pub tmp1_carries: [T; CARRIES_PER_ADD],
 
     /// `T_1 = tmp_1 + K_t + W_t  (mod 2^64)` — output of an `add3`.
@@ -52,16 +49,12 @@ pub struct Sha512RoundCols<T> {
     /// Carries for the `T_1` add3.
     pub t1_carries: [T; CARRIES_PER_ADD],
 
-    /// `Σ_0(a)`.
-    pub sigma0_a: [T; U64_LIMBS],
-
-    /// `Maj(a, b, c)`.
-    pub maj: [T; U64_LIMBS],
-
     /// Carries for `a'_t = T_1 + Σ_0(a) + Maj(a,b,c)  (mod 2^64)`.
     /// `a'_t` itself is the next slot of `a_chain` (bit view, range-
     /// checked by booleans), so no packed `a'_t` column is needed —
     /// only its add3 carries live here.
+    /// Explicit top carry for the inlined add3, in {0,1,2}.
+    pub a_prime_top_carry: T,
     pub a_prime_carries: [T; CARRIES_PER_ADD],
 
     /// Carries for `e'_t = d + T_1  (mod 2^64)` — an `add2`. Each carry
@@ -75,11 +68,6 @@ pub struct Sha512RoundCols<T> {
 /// reference fields of one row. There are no transition constraints.
 #[repr(C)]
 pub struct Sha512Cols<T> {
-    /// Input chaining state `H^in_0..H^in_7`, packed view (4 limbs each).
-    /// Range-checked indirectly via §5.3 binding to `a_chain[0..4]` and
-    /// `e_chain[0..4]` bits.
-    pub h_in: [[T; U64_LIMBS]; STATE_WORDS],
-
     /// Working-variable `a`-chain in bit view, length `4 + 80 = 84`.
     ///
     /// Indices `[0..4]` mirror the input state `(H_3, H_2, H_1, H_0)`;
@@ -96,21 +84,19 @@ pub struct Sha512Cols<T> {
     /// `[16..80]` are constrained by the schedule recurrence.
     pub w: [[T; WORD_BITS]; NUM_COMPRESSION_ROUNDS],
 
-    /// `σ_0(W_{t-15})` packed limbs, indexed by `i = t - 16`, length 64.
-    pub sched_sigma0: [[T; U64_LIMBS]; SCHEDULE_EXTENSIONS],
-
-    /// `σ_1(W_{t-2})` packed limbs, indexed by `i = t - 16`, length 64.
-    pub sched_sigma1: [[T; U64_LIMBS]; SCHEDULE_EXTENSIONS],
-
     /// `sched_tmp_t = σ_1(W_{t-2}) + W_{t-7}  (mod 2^64)`, packed.
     /// Splits the 4-term recurrence into two ≤ 3-term adds.
     pub sched_tmp: [[T; U64_LIMBS]; SCHEDULE_EXTENSIONS],
 
     /// Carries for the `sched_tmp` add2 (`∈ {0, 1}`).
+    /// Explicit top carry for the inlined add2, in {0,1}.
+    pub sched_tmp_top_carry: [T; SCHEDULE_EXTENSIONS],
     pub sched_tmp_carries: [[T; CARRIES_PER_ADD]; SCHEDULE_EXTENSIONS],
 
     /// Carries for the `W_t = sched_tmp + σ_0(W_{t-15}) + W_{t-16}` add3.
     /// Each `∈ {0, 1, 2}`. `W_t` itself lives in `w[t]` (bit view).
+    /// Explicit top carry for the inlined add3, in {0,1,2}.
+    pub w_top_carry: [T; SCHEDULE_EXTENSIONS],
     pub w_carries: [[T; CARRIES_PER_ADD]; SCHEDULE_EXTENSIONS],
 
     /// Per-round intermediates. One `Sha512RoundCols` per round.
@@ -173,7 +159,7 @@ impl<T> BorrowMut<Sha512PreprocessedCols<T>> for [T] {
 impl<T> Borrow<Sha512Cols<T>> for [T] {
     fn borrow(&self) -> &Sha512Cols<T> {
         debug_assert_eq!(self.len(), NUM_SHA512_COLS);
-        // Safety: `Sha512Cols` is `repr(C)` and contains only `T` arrays;
+        // Safety: `Sha512Cols` is `repr(C)` and contains only `T` scalars and arrays;
         // its layout is a flat sequence of `NUM_SHA512_COLS` columns.
         let (prefix, shorts, suffix) = unsafe { self.align_to::<Sha512Cols<T>>() };
         debug_assert!(prefix.is_empty(), "alignment mismatch");
@@ -205,20 +191,18 @@ mod tests {
     #[test]
     fn num_cols_equals_explicit_sum() {
         const EXPECTED: usize =
-            // h_in packed
-            STATE_WORDS * U64_LIMBS
             // a_chain bits
-            + CHAIN_LEN * WORD_BITS
+            CHAIN_LEN * WORD_BITS
             // e_chain bits
             + CHAIN_LEN * WORD_BITS
             // w bits
             + NUM_COMPRESSION_ROUNDS * WORD_BITS
-            // sched_sigma0 + sched_sigma1 + sched_tmp packed
-            + 3 * SCHEDULE_EXTENSIONS * U64_LIMBS
+            // sched_tmp packed plus two explicit top carries per schedule step
+            + SCHEDULE_EXTENSIONS * U64_LIMBS + 2 * SCHEDULE_EXTENSIONS
             // sched_tmp_carries + w_carries
             + 2 * SCHEDULE_EXTENSIONS * CARRIES_PER_ADD
-            // rounds: 6 packed values × U64_LIMBS + 4 carry sets × CARRIES_PER_ADD
-            + NUM_COMPRESSION_ROUNDS * (6 * U64_LIMBS + 4 * CARRIES_PER_ADD)
+            // rounds: two packed words, four carry sets, and two explicit top carries
+            + NUM_COMPRESSION_ROUNDS * (2 * U64_LIMBS + 4 * CARRIES_PER_ADD + 2)
             // h_out bits
             + STATE_WORDS * WORD_BITS
             // h_out_carries
@@ -227,13 +211,11 @@ mod tests {
         assert_eq!(NUM_SHA512_COLS, EXPECTED);
     }
 
-    /// Sanity check the column count is in the order of magnitude the
-    /// spec predicts (§4.8 estimate ≈ 19,104, plus 1,368 carry columns
-    /// from §6.1, ≈ 20,472).
+    /// Pin the full inlining experiment width: 20,472 - 1,792 - 32 + 288.
     #[test]
-    fn num_cols_in_expected_range() {
+    fn num_cols_matches_full_inlining_width() {
         assert!(
-            (20_000..=21_000).contains(&NUM_SHA512_COLS),
+            NUM_SHA512_COLS == 18_936,
             "NUM_SHA512_COLS = {} fell outside the expected range; \
              update the spec §4.8 estimate or check for accidental drift",
             NUM_SHA512_COLS,
@@ -256,13 +238,13 @@ mod tests {
     /// Round-cols size is exactly the sum of its fields.
     #[test]
     fn round_cols_size_is_flat() {
-        const ROUND_EXPECTED: usize = 6 * U64_LIMBS               // sigma1_e, ch, tmp1, t1, sigma0_a, maj
+        const ROUND_EXPECTED: usize = 2 * U64_LIMBS + 2 // tmp1, t1, and two explicit top carries
             + 4 * CARRIES_PER_ADD; // tmp1, t1, a', e' carries
 
         assert_eq!(size_of::<Sha512RoundCols<u8>>(), ROUND_EXPECTED);
     }
 
-    /// `repr(C)` introduces no padding when every field is `[T; N]` with
+    /// `repr(C)` introduces no padding when every field is `T` or `[T; N]` with
     /// the same `T` — `align_of::<[T; N]>() == align_of::<T>()`, so each
     /// field's offset is automatically aligned. This test pins that
     /// invariant for every `T` we actually instantiate (`u8` for size
