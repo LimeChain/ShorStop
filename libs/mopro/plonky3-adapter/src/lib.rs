@@ -23,6 +23,8 @@ pub mod hmac_air;
 pub mod pbkdf2_air;
 pub mod private_links;
 pub mod range_check_u16_air;
+pub mod recovery_profiles;
+pub mod compact_seed_sha;
 pub mod sha512_air;
 pub mod slip10_air;
 pub mod solana_address;
@@ -38,6 +40,13 @@ mod lookup_compat;
 
 #[cfg(test)]
 mod lookup_privacy_tests;
+
+#[cfg(test)]
+mod recovery_profiles_tests;
+
+#[cfg(test)]
+#[path = "../../../../scripts/recovery_profiles_bench.rs"]
+mod recovery_profile_bench;
 
 use core::borrow::Borrow;
 

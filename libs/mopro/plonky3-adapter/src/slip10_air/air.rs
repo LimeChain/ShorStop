@@ -60,6 +60,7 @@ const CLAMP_HIGH_FORCED_BIT_MASK: u32 = 0x40;
 pub struct Slip10Air {
     num_lookups: usize,
     mode: crate::private_links::LinkMode,
+    seed_root: bool,
 }
 
 impl Slip10Air {
@@ -67,6 +68,15 @@ impl Slip10Air {
         Self {
             mode: crate::private_links::LinkMode::PrivateBus,
             ..Self::default()
+        }
+    }
+
+    /// Accept a private seed witness without requiring an upstream seed producer.
+    /// All computation and downstream private lookup bindings remain enabled.
+    pub fn new_private_seed_root() -> Self {
+        Self {
+            seed_root: true,
+            ..Self::new_private()
         }
     }
 }
@@ -208,11 +218,14 @@ impl<F: Field> LookupAir<F> for Slip10Air {
 
         let multiplicity: SymbolicExpression<F> = preprocessed_local.is_extract_row.into();
         let lookup_inputs = [(tuple, multiplicity, Direction::Receive)];
-        let mut lookups = vec![LookupAir::register_lookup(
-            self,
-            Kind::Global(SLIP10_PRIV_OUTPUTS_BUS_NAME.to_string()),
-            &lookup_inputs,
-        )];
+        let mut lookups = Vec::new();
+        if !self.seed_root {
+            lookups.push(LookupAir::register_lookup(
+                self,
+                Kind::Global(SLIP10_PRIV_OUTPUTS_BUS_NAME.to_string()),
+                &lookup_inputs,
+            ));
+        }
         if self.mode == crate::private_links::LinkMode::PrivateBus {
             use crate::hmac_air::helpers::{compression_tuple, inline_block_bits_for_padded_msg};
             use crate::sha512_air::constants::{SHA512_COMPRESSIONS_BUS_NAME, SHA512_IV};
@@ -274,5 +287,85 @@ impl<F: Field> LookupAir<F> for Slip10Air {
             }
         }
         lookups
+    }
+}
+
+#[cfg(test)]
+mod seed_root_tests {
+    use super::*;
+    use p3_air::BaseLeaf;
+    use p3_baby_bear::BabyBear;
+    use p3_lookup::InteractionSymbolicBuilder;
+
+    fn declarations(air: &mut Slip10Air) -> Vec<Lookup<BabyBear>> {
+        air.get_lookups()
+    }
+
+    fn signature(lookup: &Lookup<BabyBear>) -> String {
+        // Auxiliary column indices shift after removing the upstream receive.
+        format!(
+            "{:?}:{:?}:{:?}",
+            lookup.kind, lookup.element_exprs, lookup.multiplicities_exprs
+        )
+    }
+
+    #[test]
+    fn private_seed_root_retains_sha_and_all_indexed_scalar_sends() {
+        let public = declarations(&mut Slip10Air::default());
+        let private = declarations(&mut Slip10Air::new_private());
+        let mut root_air = Slip10Air::new_private_seed_root();
+        let root = declarations(&mut root_air);
+        assert_eq!(public.len(), 1);
+        assert_eq!(private.len(), 34);
+        assert_eq!(root.len(), 33);
+        assert!(matches!(&private[0].kind, Kind::Global(name)
+            if name == SLIP10_PRIV_OUTPUTS_BUS_NAME));
+        assert_eq!(private[0].element_exprs[0].len(), NUM_PRIV_BITS);
+        assert_eq!(signature(&public[0]), signature(&private[0]));
+        assert!(matches!(&root[0].kind, Kind::Global(name)
+            if name == crate::sha512_air::constants::SHA512_COMPRESSIONS_BUS_NAME));
+        for (retained, original) in root.iter().zip(&private[1..]) {
+            assert_eq!(signature(retained), signature(original));
+        }
+        for (byte, lookup) in root[1..].iter().enumerate() {
+            assert!(matches!(&lookup.kind, Kind::Global(name)
+                if name == crate::private_links::ED25519_SCALAR_BYTES_BUS_NAME));
+            assert_eq!(lookup.element_exprs.len(), 1);
+            assert_eq!(lookup.element_exprs[0].len(), 2);
+            assert!(matches!(&lookup.element_exprs[0][0],
+                SymbolicExpression::Leaf(BaseLeaf::Constant(value))
+                    if *value == BabyBear::from_u32(byte as u32)));
+        }
+        let mut builder = InteractionSymbolicBuilder::<BabyBear, BabyBear>::new(AirLayout {
+            main_width: NUM_SLIP10_AIR_COLS,
+            preprocessed_width: NUM_SLIP10_AIR_PREPROCESSED_COLS,
+            num_public_values: 0,
+            ..Default::default()
+        });
+        crate::lookup_compat::eval_lookups(&root_air, &mut builder);
+        let interactions = builder.global_interactions();
+        assert_eq!(interactions.len(), root.len());
+        // Receives have provided counts; sends retain their unit-count bound.
+        assert_eq!(interactions[0].count_weight, 0);
+        for interaction in &interactions[1..] {
+            assert_eq!(interaction.count_weight, 1);
+        }
+        assert_eq!(root_air.mode, crate::private_links::LinkMode::PrivateBus);
+        assert_eq!(
+            <Slip10Air as BaseAir<BabyBear>>::num_public_values(&root_air),
+            0
+        );
+        assert_eq!(
+            <Slip10Air as BaseAir<BabyBear>>::num_public_values(&Slip10Air::new_private()),
+            0
+        );
+        assert_eq!(
+            <Slip10Air as BaseAir<BabyBear>>::num_public_values(&Slip10Air::default()),
+            NUM_PUBLIC_VALUES
+        );
+        assert_eq!(
+            format!("{root:?}"),
+            format!("{:?}", declarations(&mut root_air))
+        );
     }
 }

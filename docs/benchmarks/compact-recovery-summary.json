@@ -1,0 +1,4003 @@
+{
+  "engines": {
+    "plonky3": {
+      "raw_run": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/compact-recovery-2026-12-05/plonky3-run-3",
+      "identity": {
+        "engine": "plonky3",
+        "source_sha256": {
+          "scripts/bench_compact_recovery.py": "21930a4c6277c5f254e6edb55cff965321a06abed7209075c452418ba2e091af",
+          "scripts/bench_plonky3_upgrade.py": "6b2d81680dbb22f91512df619c9e954ebafd2f14629e0555a7e9a8a8eaa7d378",
+          "docs/benchmarks/plonky3-circuit-runner.py": "3d372dcfd3e6fabd208095c69e41a23c3d6c313d2471954955bb5e8d1b29fddd",
+          "libs/mopro/Cargo.toml": "5d39d8e268c69e4bec8b766c869fee7bb32c7a640233f5862fde47c45d322385",
+          "libs/mopro/Cargo.lock": "4284d4cb937ea0f78342d8f84255a877a609a4d82bf479bcf080c9456791cd6c",
+          "libs/mopro/rust-toolchain.toml": "a7d7b80ccaad6daa0219fdf9c7275d1456da3ca36dbca4a1664ad8616e8342ef",
+          "libs/mopro/plonky3-adapter/Cargo.toml": "4ce1ec356cbc9bde7cf4641481ca64f25b99c07555485b58a21cfa4461f0602c",
+          "scripts/recovery_profiles_bench.rs": "ebadb22a89e85748023a38c8763215aafc18a1ae571f396a191c5b89ed0199b9",
+          "scripts/recovery_proof_inspection.rs": "3902a2d41ad362390c229e6d74b0f074c1dd6e61ca21bf22df77fc2706e2b9ea",
+          "libs/mopro/plonky3-adapter/src/batched_air.rs": "f3a44e70a1e97473d71d9f1cdd9457dd201b424ece0f28e097fd9d3f1cbe043f",
+          "libs/mopro/plonky3-adapter/src/bench_split.rs": "ee7281b62c86143dbb3ee41b1d2d68581ba4e3ca58554ed3e9a6d3165c3552a1",
+          "libs/mopro/plonky3-adapter/src/bip39_to_solana.rs": "2822b54cedaf6ca14a26bba324d1366c975594361276f0d1e4a053d9ff7af671",
+          "libs/mopro/plonky3-adapter/src/bip39_to_solana_air/air.rs": "bc2addd9ec28be52ea29a70b7c5724bd017e28739979fc76d4dbce02b847ee92",
+          "libs/mopro/plonky3-adapter/src/bip39_to_solana_air/columns.rs": "5e505e110f6377436feb9b092013144f590ec135d31d81b3645403efd06c20d5",
+          "libs/mopro/plonky3-adapter/src/bip39_to_solana_air/generation.rs": "3b42e82080061d116c8d8097297e811d044f1063b76f897d299e957c2b10da03",
+          "libs/mopro/plonky3-adapter/src/bip39_to_solana_air/mod.rs": "ade9d8f7a4a76addbafb11b55bd71c34c44de3f3132474ff305867016d03298f",
+          "libs/mopro/plonky3-adapter/src/bip39_to_solana_air/tests.rs": "010f13e5310748b00aecfa94c1e847a719d61666dd82a92d35edc5c17f8daaef",
+          "libs/mopro/plonky3-adapter/src/chain_layout.rs": "3fc59ca1eb6a249907e4b956b024112464802962295cf23d8b49fbc15133c27b",
+          "libs/mopro/plonky3-adapter/src/compact_seed_sha/tests.rs": "243bc0e08733edee3263b772931465e49fba78799548c696bb8dd2f46a88aaf7",
+          "libs/mopro/plonky3-adapter/src/compact_seed_sha.rs": "5789c545893f87414b2f65d16e5b0af896b21d0c2b06d32ae49afbf17fa2fa5d",
+          "libs/mopro/plonky3-adapter/src/corrected_fixture_data.rs": "6dcc48ea6ac36256f986e423194561a58d686631de18318c8e1c56a5a2334b69",
+          "libs/mopro/plonky3-adapter/src/ed25519_air/air.rs": "23aa3a32162cc427efcd55ef74b051a4a40f0ac9817fd87dfb0f84bdba703887",
+          "libs/mopro/plonky3-adapter/src/ed25519_air/columns.rs": "124f8a92fcbfa3b3d89f34944cbaf4c0aa0723974c3c5e27ee77cfc956222814",
+          "libs/mopro/plonky3-adapter/src/ed25519_air/constants.rs": "b3705db5bf6ea27acba9bafd6982d4daa24432a892d19ca6f0e3092bc6d6c8dd",
+          "libs/mopro/plonky3-adapter/src/ed25519_air/coverage_tests.rs": "ff05d6b9fa5dfe10e03115f58b946adc9435e2d9185a9a029682221d2e4ef7d4",
+          "libs/mopro/plonky3-adapter/src/ed25519_air/field.rs": "331097f7f8afc310465621cb499e4e546ab4201c80ed2dbca6811853333e14c5",
+          "libs/mopro/plonky3-adapter/src/ed25519_air/generation.rs": "880ddc098fe7d90f3bb8387d5bab2d3f0ec3ab12cdf229bcf7df4dec0b46c912",
+          "libs/mopro/plonky3-adapter/src/ed25519_air/mod.rs": "f9c416633135b5ea2233269e38d622a9c9c4a5fda5f7d7cae722bf0c87539869",
+          "libs/mopro/plonky3-adapter/src/ed25519_air/mul_witness.rs": "b55a14b95e898f3e174f804db719be43542846b3f15c3b43d7e7da0e662aa7d2",
+          "libs/mopro/plonky3-adapter/src/ed25519_air/nist_tests.rs": "a7c6ff8e832c0e9881c2e912403f5be818fbf151cfc2c670695d51e6a5792769",
+          "libs/mopro/plonky3-adapter/src/ed25519_air/point.rs": "c9c4d04950db3c97456e5af0535939189b3db0d231b926b510bd7c4c7db98c36",
+          "libs/mopro/plonky3-adapter/src/ed25519_air/precomputed_base_multiples.rs": "e83cfb57b50f40b3946a68efea09cb262bc03f537e04067ac4a98409527c4ef5",
+          "libs/mopro/plonky3-adapter/src/ed25519_air/prove_verify_helpers.rs": "96c4b9d7d030133c971254def150b656b38aa9e34b1035e8c663b5a76880a72a",
+          "libs/mopro/plonky3-adapter/src/ed25519_air/prove_verify_tests.rs": "b12192e3259de7f494c9191b1276892d9181a19f9473290256f56e23c6e1a610",
+          "libs/mopro/plonky3-adapter/src/ed25519_air/soundness_tests.rs": "5dfb25785bdec4f388e96ece03967dc9b16fa5ce051353e5b2d48e19c47d0751",
+          "libs/mopro/plonky3-adapter/src/ed25519_air/test_helpers.rs": "68117e2bfb0d3bd3fa8ec7648ccbc5edb21cbff48a5c2876e3597abc753d0807",
+          "libs/mopro/plonky3-adapter/src/hmac_air/bus_smoke_tests.rs": "94b9416e61c08c82bc68b7065d8fa0a8a9a451431b54242110995a5715c6486b",
+          "libs/mopro/plonky3-adapter/src/hmac_air/constants.rs": "c4750827a4a0d3c12d3fd279fec5b0d2a010514e91559955b0724774d7b834b0",
+          "libs/mopro/plonky3-adapter/src/hmac_air/helpers.rs": "2e08f913da926973e4528f8e0cd15464dde1e1becd17a0d1b8e79b5800d1c79c",
+          "libs/mopro/plonky3-adapter/src/hmac_air/keysched.rs": "e7a6fca1ce9df4a930cfab8bf3c37724ea43819180bd584b56ded52e57220b26",
+          "libs/mopro/plonky3-adapter/src/hmac_air/keysched_tests.rs": "e054bfa9e1a9fd545434bf08a5fe0001ae9e266f1fafcc6c5be5812867efe688",
+          "libs/mopro/plonky3-adapter/src/hmac_air/mod.rs": "51536abbe30c94a47c5ffe2bd2367cb274579afe12e74b168fa9b2829cce2834",
+          "libs/mopro/plonky3-adapter/src/hmac_air/pbkdf2_hmac.rs": "1029954072b9446e25d30c4d983848ad7198f7abb806deb2c198d00f4ec931fb",
+          "libs/mopro/plonky3-adapter/src/hmac_air/pbkdf2_hmac_tests.rs": "db31e3381139ad57f225cbab1c790b66471617975d68e609d5c64332fe1b304f",
+          "libs/mopro/plonky3-adapter/src/hmac_air/private_link_tests.rs": "a73a8a68ba63dd0ed77a37302203f02e3ec3772189e3f255cf0d58605e20bcbc",
+          "libs/mopro/plonky3-adapter/src/hmac_air/slip10_hmac.rs": "ed55e3d19b200b8141cecf331a99c9a079907395024bb98e26cb81ac8bc32aa6",
+          "libs/mopro/plonky3-adapter/src/hmac_air/slip10_hmac_tests.rs": "2954b0c22ab6820e610ce2e062b75aabb2453aac179603971c15cfaf971f856d",
+          "libs/mopro/plonky3-adapter/src/lib.rs": "14d3f1ef5366b5c3cc153f6ee661d849dedc986bfcb88ea6b33f907c6c0c0332",
+          "libs/mopro/plonky3-adapter/src/lookup_compat.rs": "3ca8fc3018db275636f5ce9f26dc578ed907ba17d9435df7e862e12091204054",
+          "libs/mopro/plonky3-adapter/src/lookup_privacy_tests.rs": "dbc12408daee6a7146ab8f727c2c90e199d6848eec306a2bc12d5d3956e5d401",
+          "libs/mopro/plonky3-adapter/src/pbkdf2_air/air.rs": "965ab1f91bf759f893a833cfb3445a77fbd8aa00d0c9cee417b0d58a471a7998",
+          "libs/mopro/plonky3-adapter/src/pbkdf2_air/columns.rs": "3aa4ea4fcd03db8dd0ed2f76741b957c4197ffa0d9f9ba22d9f83b4e795b290a",
+          "libs/mopro/plonky3-adapter/src/pbkdf2_air/constants.rs": "7f84b21f7b1b4992504b000f7cdc12feb876d6047d3cd915101898816d5c1ba2",
+          "libs/mopro/plonky3-adapter/src/pbkdf2_air/generation.rs": "a3a9fefd6685ba7ec51e228052c9421266b05290de4cbb3ab24842baa8861ce6",
+          "libs/mopro/plonky3-adapter/src/pbkdf2_air/mod.rs": "4e58c61d91ef687eeb2b52b6f4a726799e601757fae9017dc60e920f0de1f254",
+          "libs/mopro/plonky3-adapter/src/pbkdf2_air/tests.rs": "299d1dc5f96e76872abdc310f53c43c11d582dbeeaabcf6f9b7671f34d4d0710",
+          "libs/mopro/plonky3-adapter/src/private_links.rs": "19def1487a48978a47c9704df2ac70ea08ef95994e22f5961353cc38f314dd22",
+          "libs/mopro/plonky3-adapter/src/range_check_u16_air/air.rs": "1051d54f6ea4701e7d03ce67e5441fea775674f5418631e5b82bb066ed1d9823",
+          "libs/mopro/plonky3-adapter/src/range_check_u16_air/columns.rs": "75581b4eed86a22d55e3a2198e91b48beadc9e65e97787b6d9f45a37929bbc2d",
+          "libs/mopro/plonky3-adapter/src/range_check_u16_air/constants.rs": "d11f9efea9b18811205248f98ba9ba16c41525ef01e5b35f1857276534a2cd89",
+          "libs/mopro/plonky3-adapter/src/range_check_u16_air/generation.rs": "315166ed370d9b6fa5a4ccb4a65cd75961436d0280d918bbd2ac3742642a3028",
+          "libs/mopro/plonky3-adapter/src/range_check_u16_air/mod.rs": "f653c5f549cc88bf780207eaf9a4931c17f6111a632f22e5dda5a186ccc59de9",
+          "libs/mopro/plonky3-adapter/src/recovery_profiles.rs": "6103a3deb02ef6e31c463d90c269d020799be340d6894167c24acd389b66696e",
+          "libs/mopro/plonky3-adapter/src/recovery_profiles_tests.rs": "4713613733a293a13611f436093749cca0f82cc106742de76cb338c9aa86a18d",
+          "libs/mopro/plonky3-adapter/src/sha512_air/air.rs": "04263ccd6bafaf0b4d6fe9ffe0330244225e6fb440c7c2110a97a1fa305dfc96",
+          "libs/mopro/plonky3-adapter/src/sha512_air/columns.rs": "25d55290a59b89378c8626995c6c9085fd459b4295cff4be2f2eb40c33ea7867",
+          "libs/mopro/plonky3-adapter/src/sha512_air/constants.rs": "0303246a7453cc75ed85b88f8905d8bbc5b35ef1a67541b0c1e6ecf457de6deb",
+          "libs/mopro/plonky3-adapter/src/sha512_air/coverage_tests.rs": "936865b465d8e6144f8d6ab1ab8b92af9d729b98d548de29ab7ebe0285f54023",
+          "libs/mopro/plonky3-adapter/src/sha512_air/generation.rs": "d10b62af4dda2d5cda29063fe75dcf5b8f0ef45683cdd12486d2b0356966ff25",
+          "libs/mopro/plonky3-adapter/src/sha512_air/mod.rs": "162ba43be225143f2228a7ecd00117f70afa17b3f66fb680abbe10baa120666f",
+          "libs/mopro/plonky3-adapter/src/sha512_air/nist_tests.rs": "0b5d499bc4a40b7793e12098cbdaa3262636171e9450f69a79bc4e3813844910",
+          "libs/mopro/plonky3-adapter/src/sha512_air/soundness_tests.rs": "79cdfc6fbe223ea73e2730fc404b609e7b869c7ffac52ed969fa69b4446817ce",
+          "libs/mopro/plonky3-adapter/src/slip10_air/air.rs": "ca7c753ab0e933c3336eb6ac481c58e49fddde7a8799efb4d311440e8092dff9",
+          "libs/mopro/plonky3-adapter/src/slip10_air/columns.rs": "8015f3d6103731647228c5fd1ef4018ae7d54c39edb51fa7d4574f06f4fc1030",
+          "libs/mopro/plonky3-adapter/src/slip10_air/generation.rs": "2494a5989447a68be86e501b95740283a69467427d9d117a65b9867278153199",
+          "libs/mopro/plonky3-adapter/src/slip10_air/mod.rs": "370069d7e9f0ee879de51eded61f9eb7335d737db9dd9103720b7ed2a5fbf9d7",
+          "libs/mopro/plonky3-adapter/src/slip10_air/tests.rs": "2a68f69014163a7a176a35614d6a4440b99d8b7a266d7be787b825718bc3d281",
+          "libs/mopro/plonky3-adapter/src/solana_address.rs": "a402b42a2304d766ad38d2d084dab48bce0c1c4548a978021b97443b34806076"
+        },
+        "binary_sha256": "49daad0c0f919b035c805d582153c6e168c32cff97e4d77826d63ece72f7afd4",
+        "build_receipt": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/compact-recovery-2026-12-05/p3-build-3/build.json",
+        "build_receipt_sha256": "a50c97f00445e4423374880947c554c2b481dd069462b27825be9212be0bd3ae",
+        "operational_limits": {
+          "seconds": 120,
+          "memory_bytes": 3000000000
+        },
+        "acceptance_budgets": {
+          "prove_seconds": 30,
+          "physical_footprint_bytes": 3000000000
+        },
+        "environment": {
+          "RAYON_NUM_THREADS": "1"
+        },
+        "host_before": {
+          "unix_time": 1796481202.034427,
+          "commands": [
+            {
+              "command": [
+                "/usr/bin/vm_stat"
+              ],
+              "returncode": 0,
+              "stdout": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                                    79509.\nPages active:                                 372913.\nPages inactive:                               362937.\nPages speculative:                              9476.\nPages throttled:                                   0.\nPages wired down:                             119252.\nPages purgeable:                                6763.\n\"Translation faults\":                      283984962.\nPages copy-on-write:                        27403163.\nPages zero filled:                         149036585.\nPages reactivated:                          14340610.\nPages purged:                                 692896.\nFile-backed pages:                            148507.\nAnonymous pages:                              596819.\nPages stored in compressor:                   597876.\nPages occupied by compressor:                  64640.\nDecompressions:                             23106937.\nCompressions:                               30385000.\nPageins:                                     3218676.\nPageouts:                                      23259.\nSwapins:                                      388567.\nSwapouts:                                     715823.\n",
+              "stderr": ""
+            },
+            {
+              "command": [
+                "/usr/sbin/sysctl",
+                "vm.swapusage"
+              ],
+              "returncode": 0,
+              "stdout": "vm.swapusage: total = 6144.00M  used = 4553.06M  free = 1590.94M  (encrypted)\n",
+              "stderr": ""
+            },
+            {
+              "command": [
+                "/usr/bin/memory_pressure",
+                "-Q"
+              ],
+              "returncode": 0,
+              "stdout": "The system has 17179869184 (1048576 pages with a page size of 16384).\nSystem-wide memory free percentage: 81%\n",
+              "stderr": ""
+            }
+          ]
+        },
+        "validation_reused_from": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/compact-recovery-2026-12-05/plonky3-run-2",
+        "validation_identity_sha256": "bdb630ec349d982e61f4a73882d2e7c1314869a464612a1b7029ddf5159321d4",
+        "validation_results_sha256": "cca8d6a8e02ba92490bc5a7dc4ac0f5cb830de98a935fd3722ee76f00253298f"
+      },
+      "revision": "62b250308b405e4a03181f0884d55b504d1657f3",
+      "build_command_hashes": {
+        "command.receipt.json": "1c0bb131df51fb3de526f29be70114e9c9de4386ea4fe8ab233f330935c7fa35",
+        "command.stdout.log": "906e2f4951984323471b51cef0c4be42c3583188549b71353ff38032410a0e60",
+        "command.stderr.log": "8171596b6344ff540b9adca62a0cf7000ccc62c0540ef4ad5c3e212b03a588b6"
+      },
+      "build_binary_hash_recorded": false,
+      "post_build_observation": {
+        "observed_unix_time": 1796481011.844453,
+        "compile_output_path": "/Users/danielhalachev/ArchitectureClub/ShorStop/libs/mopro/target/release/deps/plonky3_adapter-60fba274b261e52c",
+        "binary_sha256": "49daad0c0f919b035c805d582153c6e168c32cff97e4d77826d63ece72f7afd4",
+        "retained_binary_sha256": "49daad0c0f919b035c805d582153c6e168c32cff97e4d77826d63ece72f7afd4",
+        "limits": "This hash comparison was recorded after the successful build, not at compiler completion.",
+        "build_receipt_sha256": "a50c97f00445e4423374880947c554c2b481dd069462b27825be9212be0bd3ae",
+        "command_receipt_sha256": "1c0bb131df51fb3de526f29be70114e9c9de4386ea4fe8ab233f330935c7fa35",
+        "command_stdout_sha256": "906e2f4951984323471b51cef0c4be42c3583188549b71353ff38032410a0e60",
+        "command_stderr_sha256": "8171596b6344ff540b9adca62a0cf7000ccc62c0540ef4ad5c3e212b03a588b6",
+        "sidecar_sha256": "ee1a738838163105861d455df55d148c6abbf5bf6e568326ba492bf66e00f3d8",
+        "historical_compiler_completion_hash": false
+      },
+      "validation_reused": {
+        "from": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/compact-recovery-2026-12-05/plonky3-run-2",
+        "checks_reused": 21,
+        "reason": "Metric parser fix; identical executable and native source inputs",
+        "identity_sha256": "bdb630ec349d982e61f4a73882d2e7c1314869a464612a1b7029ddf5159321d4",
+        "results_sha256": "cca8d6a8e02ba92490bc5a7dc4ac0f5cb830de98a935fd3722ee76f00253298f"
+      },
+      "checks_passed": 21,
+      "check_names": [
+        "compact_seed_sha::tests::compact_sha_matches_independent_sha512_vectors_and_layout",
+        "compact_seed_sha::tests::initial_padding_seed_carry_and_boolean_corruption_are_rejected",
+        "compact_seed_sha::tests::regenerated_schedule_state_and_digest_faults_are_rejected",
+        "hmac_air::slip10_hmac::seed_root_tests::private_seed_root_omits_only_pbkdf2_receive",
+        "lookup_privacy_tests::hiding_terminals_resist_byte_dictionary_attack",
+        "lookup_privacy_tests::lookup_terminal_presence_and_single_air_balance_are_checked",
+        "lookup_privacy_tests::terminal_mask_algebra_includes_zero_gamma_exception",
+        "lookup_privacy_tests::terminal_redistribution_and_permutation_opening_tampering_are_rejected",
+        "lookup_privacy_tests::zero_offsets_recover_exact_byte_despite_hiding_pcs",
+        "recovery_profiles_tests::artifact_schema_contains_only_public_statement_and_native_proof",
+        "recovery_profiles_tests::compact_seed_regenerated_downstream_rejects_sha_faults",
+        "recovery_profiles_tests::compact_seed_vectors_context_profile_and_wrong_seed",
+        "recovery_profiles_tests::ed25519_honest_producers_reject_regenerated_consumers_at_private_boundaries",
+        "recovery_profiles_tests::ed25519_seed_matches_independent_rfc8032_vectors",
+        "recovery_profiles_tests::invalid_raw_paths_fail_before_proving",
+        "recovery_profiles_tests::malformed_artifacts_and_headers_are_rejected",
+        "recovery_profiles_tests::native_proofs_bind_public_context_path_and_required_profile",
+        "recovery_profiles_tests::slip10_honest_producers_reject_regenerated_consumers_at_private_boundaries",
+        "recovery_profiles_tests::slip10_seed_matches_independent_default_and_nondefault_path_fixtures",
+        "recovery_profiles_tests::wrong_seed_proves_its_own_address_but_cannot_claim_the_target",
+        "slip10_air::air::seed_root_tests::private_seed_root_retains_sha_and_all_indexed_scalar_sends"
+      ],
+      "fresh_pipeline_pairs": 12,
+      "cases": [
+        {
+          "profile": "slip10-seed",
+          "trial": "initial",
+          "prove_api_seconds": 6.116698792,
+          "verify_api_seconds": 0.848876167,
+          "artifact_bytes": 9976708,
+          "peak_rss_bytes": 1677115392.0,
+          "physical_footprint_bytes": 1638598192.0,
+          "artifact_sha256": "59a444960a01d5c08ce1b6fceb4f833127667d597048a43657dc7d1675c6248a"
+        },
+        {
+          "profile": "ed25519-seed",
+          "trial": "initial",
+          "prove_api_seconds": 5.8577485,
+          "verify_api_seconds": 0.774315041,
+          "artifact_bytes": 8769161,
+          "peak_rss_bytes": 1610825728.0,
+          "physical_footprint_bytes": 1569916440.0,
+          "artifact_sha256": "418c8670d8cdb29537bb0c7604c5de49301c4816bfec4602589e4d9db94dd454"
+        },
+        {
+          "profile": "ed25519-seed-compact",
+          "trial": "initial",
+          "prove_api_seconds": 4.838225292,
+          "verify_api_seconds": 0.375680917,
+          "artifact_bytes": 3442101,
+          "peak_rss_bytes": 1254555648.0,
+          "physical_footprint_bytes": 1252754704.0,
+          "artifact_sha256": "78ca6acb55cafe4724aef854d82ab8072e27ff737448d5a783ab778e0a60ee84"
+        },
+        {
+          "profile": "ed25519-seed",
+          "trial": "warm1",
+          "prove_api_seconds": 7.047534583,
+          "verify_api_seconds": 0.7862085,
+          "artifact_bytes": 8765956,
+          "peak_rss_bytes": 1609875456.0,
+          "physical_footprint_bytes": 1568327192.0,
+          "artifact_sha256": "188824509cb997ff4068fb1dca7d6b0021421c3ad2c85d666a264075e77c86ce"
+        },
+        {
+          "profile": "ed25519-seed-compact",
+          "trial": "warm1",
+          "prove_api_seconds": 4.372880334,
+          "verify_api_seconds": 0.394140834,
+          "artifact_bytes": 3446274,
+          "peak_rss_bytes": 1255391232.0,
+          "physical_footprint_bytes": 1253623104.0,
+          "artifact_sha256": "da4ad9fcac0e33108adf7329e2013142fcf72742eaecf3ec5fe599de1302bdb9"
+        },
+        {
+          "profile": "slip10-seed",
+          "trial": "warm1",
+          "prove_api_seconds": 9.882475333,
+          "verify_api_seconds": 0.847182334,
+          "artifact_bytes": 9985175,
+          "peak_rss_bytes": 1673641984.0,
+          "physical_footprint_bytes": 1635157576.0,
+          "artifact_sha256": "d2d2681b286d2dc3ed538bc33b58bbc7a5865bbf35cba1fe873f80a0dc2425b2"
+        },
+        {
+          "profile": "ed25519-seed-compact",
+          "trial": "warm2",
+          "prove_api_seconds": 5.143344375,
+          "verify_api_seconds": 0.371059042,
+          "artifact_bytes": 3438246,
+          "peak_rss_bytes": 1256374272.0,
+          "physical_footprint_bytes": 1254573328.0,
+          "artifact_sha256": "09691f4ed0f1368ecc799bf495c12ba05dd744623d52194b2f70a3c418bca8b9"
+        },
+        {
+          "profile": "slip10-seed",
+          "trial": "warm2",
+          "prove_api_seconds": 6.837870542,
+          "verify_api_seconds": 0.862227541,
+          "artifact_bytes": 9977314,
+          "peak_rss_bytes": 1673592832.0,
+          "physical_footprint_bytes": 1634813512.0,
+          "artifact_sha256": "92567ca17d9baa4531e65b2949f8bc54449db9176b30d5f6407abad4884af891"
+        },
+        {
+          "profile": "ed25519-seed",
+          "trial": "warm2",
+          "prove_api_seconds": 5.396114667,
+          "verify_api_seconds": 0.796552083,
+          "artifact_bytes": 8772085,
+          "peak_rss_bytes": 1608548352.0,
+          "physical_footprint_bytes": 1567852056.0,
+          "artifact_sha256": "3d05a73d93cc1f5b4b04eb95f6e2a57c36ee3fdd978ce146889ec0720ea3f1f6"
+        },
+        {
+          "profile": "slip10-seed",
+          "trial": "warm3",
+          "prove_api_seconds": 5.756086125,
+          "verify_api_seconds": 0.840422875,
+          "artifact_bytes": 9974420,
+          "peak_rss_bytes": 1674919936.0,
+          "physical_footprint_bytes": 1636009544.0,
+          "artifact_sha256": "0ca59d18829d567e119a38bba430f2b230c9674e13026bfbaadea5bbb27150c7"
+        },
+        {
+          "profile": "ed25519-seed",
+          "trial": "warm3",
+          "prove_api_seconds": 8.104796708,
+          "verify_api_seconds": 0.796566916,
+          "artifact_bytes": 8786838,
+          "peak_rss_bytes": 1614135296.0,
+          "physical_footprint_bytes": 1576912408.0,
+          "artifact_sha256": "1f485d5c0e87a34be790ab37b4560b5ec700a5ae18252a69218a22c2d91aa8cc"
+        },
+        {
+          "profile": "ed25519-seed-compact",
+          "trial": "warm3",
+          "prove_api_seconds": 4.645527583,
+          "verify_api_seconds": 0.380168625,
+          "artifact_bytes": 3437990,
+          "peak_rss_bytes": 1259569152.0,
+          "physical_footprint_bytes": 1257768208.0,
+          "artifact_sha256": "a79d1a5b3d92c4ce3df9b1ffff3d340779f1e1ad928920a53a71517b8f2b41dc"
+        }
+      ],
+      "aggregates": {
+        "slip10-seed": {
+          "prove_api_seconds": {
+            "median": 6.837870542,
+            "minimum": 5.756086125,
+            "maximum": 9.882475333,
+            "samples": 3
+          },
+          "verify_api_seconds": {
+            "median": 0.847182334,
+            "minimum": 0.840422875,
+            "maximum": 0.862227541,
+            "samples": 3
+          },
+          "artifact_bytes": {
+            "median": 9977314,
+            "minimum": 9974420,
+            "maximum": 9985175,
+            "samples": 3
+          },
+          "peak_rss_bytes": {
+            "median": 1673641984.0,
+            "minimum": 1673592832.0,
+            "maximum": 1674919936.0,
+            "samples": 3
+          },
+          "physical_footprint_bytes": {
+            "median": 1635157576.0,
+            "minimum": 1634813512.0,
+            "maximum": 1636009544.0,
+            "samples": 3
+          }
+        },
+        "ed25519-seed": {
+          "prove_api_seconds": {
+            "median": 7.047534583,
+            "minimum": 5.396114667,
+            "maximum": 8.104796708,
+            "samples": 3
+          },
+          "verify_api_seconds": {
+            "median": 0.796552083,
+            "minimum": 0.7862085,
+            "maximum": 0.796566916,
+            "samples": 3
+          },
+          "artifact_bytes": {
+            "median": 8772085,
+            "minimum": 8765956,
+            "maximum": 8786838,
+            "samples": 3
+          },
+          "peak_rss_bytes": {
+            "median": 1609875456.0,
+            "minimum": 1608548352.0,
+            "maximum": 1614135296.0,
+            "samples": 3
+          },
+          "physical_footprint_bytes": {
+            "median": 1568327192.0,
+            "minimum": 1567852056.0,
+            "maximum": 1576912408.0,
+            "samples": 3
+          }
+        },
+        "ed25519-seed-compact": {
+          "prove_api_seconds": {
+            "median": 4.645527583,
+            "minimum": 4.372880334,
+            "maximum": 5.143344375,
+            "samples": 3
+          },
+          "verify_api_seconds": {
+            "median": 0.380168625,
+            "minimum": 0.371059042,
+            "maximum": 0.394140834,
+            "samples": 3
+          },
+          "artifact_bytes": {
+            "median": 3438246,
+            "minimum": 3437990,
+            "maximum": 3446274,
+            "samples": 3
+          },
+          "peak_rss_bytes": {
+            "median": 1256374272.0,
+            "minimum": 1255391232.0,
+            "maximum": 1259569152.0,
+            "samples": 3
+          },
+          "physical_footprint_bytes": {
+            "median": 1254573328.0,
+            "minimum": 1253623104.0,
+            "maximum": 1257768208.0,
+            "samples": 3
+          }
+        }
+      },
+      "diagnostics": {
+        "ed25519-seed": {
+          "serialized_bytes": {
+            "artifact_magic": {
+              "median": 8,
+              "minimum": 8,
+              "maximum": 8,
+              "samples": 3
+            },
+            "artifact_format_version": {
+              "median": 1,
+              "minimum": 1,
+              "maximum": 1,
+              "samples": 3
+            },
+            "artifact_engine_profile": {
+              "median": 2,
+              "minimum": 2,
+              "maximum": 2,
+              "samples": 3
+            },
+            "artifact_profile_tag": {
+              "median": 1,
+              "minimum": 1,
+              "maximum": 1,
+              "samples": 3
+            },
+            "artifact_path": {
+              "median": 1,
+              "minimum": 1,
+              "maximum": 1,
+              "samples": 3
+            },
+            "artifact_address": {
+              "median": 32,
+              "minimum": 32,
+              "maximum": 32,
+              "samples": 3
+            },
+            "artifact_destination": {
+              "median": 32,
+              "minimum": 32,
+              "maximum": 32,
+              "samples": 3
+            },
+            "artifact_blockhash": {
+              "median": 32,
+              "minimum": 32,
+              "maximum": 32,
+              "samples": 3
+            },
+            "artifact_proof_vector": {
+              "median": 8771976,
+              "minimum": 8765847,
+              "maximum": 8786729,
+              "samples": 3
+            },
+            "artifact_proof_length_prefix": {
+              "median": 4,
+              "minimum": 4,
+              "maximum": 4,
+              "samples": 3
+            },
+            "artifact_total": {
+              "median": 8772085,
+              "minimum": 8765956,
+              "maximum": 8786838,
+              "samples": 3
+            },
+            "proof_commitments": {
+              "median": 159,
+              "minimum": 155,
+              "maximum": 162,
+              "samples": 3
+            },
+            "proof_opened_values": {
+              "median": 478552,
+              "minimum": 478552,
+              "maximum": 478552,
+              "samples": 3
+            },
+            "proof_opening_proof": {
+              "median": 8293180,
+              "minimum": 8287044,
+              "maximum": 8307929,
+              "samples": 3
+            },
+            "proof_lookup_terminals": {
+              "median": 70,
+              "minimum": 70,
+              "maximum": 70,
+              "samples": 3
+            },
+            "proof_degree_bits": {
+              "median": 6,
+              "minimum": 6,
+              "maximum": 6,
+              "samples": 3
+            },
+            "proof_lookup_pow_witness": {
+              "median": 5,
+              "minimum": 5,
+              "maximum": 5,
+              "samples": 3
+            },
+            "proof_ood_pow_witness": {
+              "median": 4,
+              "minimum": 4,
+              "maximum": 4,
+              "samples": 3
+            },
+            "proof_total": {
+              "median": 8771972,
+              "minimum": 8765843,
+              "maximum": 8786725,
+              "samples": 3
+            },
+            "ood_instance_length_prefix": {
+              "median": 1,
+              "minimum": 1,
+              "maximum": 1,
+              "samples": 3
+            },
+            "ood_0_trace_local": {
+              "median": 302979,
+              "minimum": 302979,
+              "maximum": 302979,
+              "samples": 3
+            },
+            "ood_0_trace_next": {
+              "median": 1,
+              "minimum": 1,
+              "maximum": 1,
+              "samples": 3
+            },
+            "ood_0_preprocessed_local": {
+              "median": 18,
+              "minimum": 18,
+              "maximum": 18,
+              "samples": 3
+            },
+            "ood_0_preprocessed_next": {
+              "median": 1,
+              "minimum": 1,
+              "maximum": 1,
+              "samples": 3
+            },
+            "ood_0_quotient_chunks": {
+              "median": 521,
+              "minimum": 521,
+              "maximum": 521,
+              "samples": 3
+            },
+            "ood_0_random": {
+              "median": 66,
+              "minimum": 66,
+              "maximum": 66,
+              "samples": 3
+            },
+            "ood_0_permutation_local": {
+              "median": 129,
+              "minimum": 129,
+              "maximum": 129,
+              "samples": 3
+            },
+            "ood_0_permutation_next": {
+              "median": 129,
+              "minimum": 129,
+              "maximum": 129,
+              "samples": 3
+            },
+            "ood_0_total": {
+              "median": 303844,
+              "minimum": 303844,
+              "maximum": 303844,
+              "samples": 3
+            },
+            "ood_1_trace_local": {
+              "median": 12290,
+              "minimum": 12290,
+              "maximum": 12290,
+              "samples": 3
+            },
+            "ood_1_trace_next": {
+              "median": 12291,
+              "minimum": 12291,
+              "maximum": 12291,
+              "samples": 3
+            },
+            "ood_1_preprocessed_local": {
+              "median": 18,
+              "minimum": 18,
+              "maximum": 18,
+              "samples": 3
+            },
+            "ood_1_preprocessed_next": {
+              "median": 1,
+              "minimum": 1,
+              "maximum": 1,
+              "samples": 3
+            },
+            "ood_1_quotient_chunks": {
+              "median": 521,
+              "minimum": 521,
+              "maximum": 521,
+              "samples": 3
+            },
+            "ood_1_random": {
+              "median": 66,
+              "minimum": 66,
+              "maximum": 66,
+              "samples": 3
+            },
+            "ood_1_permutation_local": {
+              "median": 833,
+              "minimum": 833,
+              "maximum": 833,
+              "samples": 3
+            },
+            "ood_1_permutation_next": {
+              "median": 833,
+              "minimum": 833,
+              "maximum": 833,
+              "samples": 3
+            },
+            "ood_1_total": {
+              "median": 26853,
+              "minimum": 26853,
+              "maximum": 26853,
+              "samples": 3
+            },
+            "ood_2_trace_local": {
+              "median": 22850,
+              "minimum": 22850,
+              "maximum": 22850,
+              "samples": 3
+            },
+            "ood_2_trace_next": {
+              "median": 22851,
+              "minimum": 22851,
+              "maximum": 22851,
+              "samples": 3
+            },
+            "ood_2_preprocessed_local": {
+              "median": 2131,
+              "minimum": 2131,
+              "maximum": 2131,
+              "samples": 3
+            },
+            "ood_2_preprocessed_next": {
+              "median": 1,
+              "minimum": 1,
+              "maximum": 1,
+              "samples": 3
+            },
+            "ood_2_quotient_chunks": {
+              "median": 521,
+              "minimum": 521,
+              "maximum": 521,
+              "samples": 3
+            },
+            "ood_2_random": {
+              "median": 66,
+              "minimum": 66,
+              "maximum": 66,
+              "samples": 3
+            },
+            "ood_2_permutation_local": {
+              "median": 47426,
+              "minimum": 47426,
+              "maximum": 47426,
+              "samples": 3
+            },
+            "ood_2_permutation_next": {
+              "median": 47426,
+              "minimum": 47426,
+              "maximum": 47426,
+              "samples": 3
+            },
+            "ood_2_total": {
+              "median": 143272,
+              "minimum": 143272,
+              "maximum": 143272,
+              "samples": 3
+            },
+            "ood_3_trace_local": {
+              "median": 17,
+              "minimum": 17,
+              "maximum": 17,
+              "samples": 3
+            },
+            "ood_3_trace_next": {
+              "median": 18,
+              "minimum": 18,
+              "maximum": 18,
+              "samples": 3
+            },
+            "ood_3_preprocessed_local": {
+              "median": 18,
+              "minimum": 18,
+              "maximum": 18,
+              "samples": 3
+            },
+            "ood_3_preprocessed_next": {
+              "median": 1,
+              "minimum": 1,
+              "maximum": 1,
+              "samples": 3
+            },
+            "ood_3_quotient_chunks": {
+              "median": 521,
+              "minimum": 521,
+              "maximum": 521,
+              "samples": 3
+            },
+            "ood_3_random": {
+              "median": 66,
+              "minimum": 66,
+              "maximum": 66,
+              "samples": 3
+            },
+            "ood_3_permutation_local": {
+              "median": 129,
+              "minimum": 129,
+              "maximum": 129,
+              "samples": 3
+            },
+            "ood_3_permutation_next": {
+              "median": 129,
+              "minimum": 129,
+              "maximum": 129,
+              "samples": 3
+            },
+            "ood_3_total": {
+              "median": 899,
+              "minimum": 899,
+              "maximum": 899,
+              "samples": 3
+            },
+            "ood_4_trace_local": {
+              "median": 1537,
+              "minimum": 1537,
+              "maximum": 1537,
+              "samples": 3
+            },
+            "ood_4_trace_next": {
+              "median": 1538,
+              "minimum": 1538,
+              "maximum": 1538,
+              "samples": 3
+            },
+            "ood_4_preprocessed_local": {
+              "median": 18,
+              "minimum": 18,
+              "maximum": 18,
+              "samples": 3
+            },
+            "ood_4_preprocessed_next": {
+              "median": 1,
+              "minimum": 1,
+              "maximum": 1,
+              "samples": 3
+            },
+            "ood_4_quotient_chunks": {
+              "median": 521,
+              "minimum": 521,
+              "maximum": 521,
+              "samples": 3
+            },
+            "ood_4_random": {
+              "median": 66,
+              "minimum": 66,
+              "maximum": 66,
+              "samples": 3
+            },
+            "ood_4_permutation_local": {
+              "median": 1,
+              "minimum": 1,
+              "maximum": 1,
+              "samples": 3
+            },
+            "ood_4_permutation_next": {
+              "median": 1,
+              "minimum": 1,
+              "maximum": 1,
+              "samples": 3
+            },
+            "ood_4_total": {
+              "median": 3683,
+              "minimum": 3683,
+              "maximum": 3683,
+              "samples": 3
+            },
+            "ood_total": {
+              "median": 478552,
+              "minimum": 478552,
+              "maximum": 478552,
+              "samples": 3
+            },
+            "pcs_hiding_random_openings": {
+              "median": 4100,
+              "minimum": 4100,
+              "maximum": 4100,
+              "samples": 3
+            },
+            "fri_batch_pow_witness": {
+              "median": 4,
+              "minimum": 4,
+              "maximum": 4,
+              "samples": 3
+            },
+            "fri_commit_phase_commits": {
+              "median": 664,
+              "minimum": 664,
+              "maximum": 665,
+              "samples": 3
+            },
+            "fri_commit_pow_witnesses": {
+              "median": 69,
+              "minimum": 69,
+              "maximum": 69,
+              "samples": 3
+            },
+            "fri_input_openings": {
+              "median": 8010801,
+              "minimum": 8007995,
+              "maximum": 8015384,
+              "samples": 3
+            },
+            "fri_commit_phase_openings": {
+              "median": 277520,
+              "minimum": 274191,
+              "maximum": 287687,
+              "samples": 3
+            },
+            "fri_final_poly": {
+              "median": 17,
+              "minimum": 17,
+              "maximum": 17,
+              "samples": 3
+            },
+            "fri_query_pow_witness": {
+              "median": 4,
+              "minimum": 4,
+              "maximum": 4,
+              "samples": 3
+            },
+            "fri_total": {
+              "median": 8289080,
+              "minimum": 8282944,
+              "maximum": 8303829,
+              "samples": 3
+            },
+            "pcs_total": {
+              "median": 8293180,
+              "minimum": 8287044,
+              "maximum": 8307929,
+              "samples": 3
+            },
+            "fri_input_batch_length_prefix": {
+              "median": 1,
+              "minimum": 1,
+              "maximum": 1,
+              "samples": 3
+            },
+            "fri_input_0_opened_values": {
+              "median": 12949,
+              "minimum": 12949,
+              "maximum": 12949,
+              "samples": 3
+            },
+            "fri_input_0_salts": {
+              "median": 6709,
+              "minimum": 6709,
+              "maximum": 6709,
+              "samples": 3
+            },
+            "fri_input_0_merkle_paths": {
+              "median": 38179,
+              "minimum": 37617,
+              "maximum": 39100,
+              "samples": 3
+            },
+            "fri_input_0_total": {
+              "median": 57837,
+              "minimum": 57275,
+              "maximum": 58758,
+              "samples": 3
+            },
+            "fri_input_0_row_container_prefixes": {
+              "median": 79,
+              "minimum": 79,
+              "maximum": 79,
+              "samples": 3
+            },
+            "fri_input_0_matrix_0_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_0_matrix_1_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_0_matrix_2_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_0_matrix_3_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_0_matrix_4_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_0_rows_total": {
+              "median": 12949,
+              "minimum": 12949,
+              "maximum": 12949,
+              "samples": 3
+            },
+            "fri_input_1_opened_values": {
+              "median": 6630469,
+              "minimum": 6630469,
+              "maximum": 6630469,
+              "samples": 3
+            },
+            "fri_input_1_salts": {
+              "median": 6709,
+              "minimum": 6709,
+              "maximum": 6709,
+              "samples": 3
+            },
+            "fri_input_1_merkle_paths": {
+              "median": 38194,
+              "minimum": 37629,
+              "maximum": 39119,
+              "samples": 3
+            },
+            "fri_input_1_total": {
+              "median": 6675372,
+              "minimum": 6674807,
+              "maximum": 6676297,
+              "samples": 3
+            },
+            "fri_input_1_row_container_prefixes": {
+              "median": 79,
+              "minimum": 79,
+              "maximum": 79,
+              "samples": 3
+            },
+            "fri_input_1_matrix_0_rows": {
+              "median": 5909514,
+              "minimum": 5909514,
+              "maximum": 5909514,
+              "samples": 3
+            },
+            "fri_input_1_matrix_1_rows": {
+              "median": 241020,
+              "minimum": 241020,
+              "maximum": 241020,
+              "samples": 3
+            },
+            "fri_input_1_matrix_2_rows": {
+              "median": 446940,
+              "minimum": 446940,
+              "maximum": 446940,
+              "samples": 3
+            },
+            "fri_input_1_matrix_3_rows": {
+              "median": 1638,
+              "minimum": 1638,
+              "maximum": 1638,
+              "samples": 3
+            },
+            "fri_input_1_matrix_4_rows": {
+              "median": 31278,
+              "minimum": 31278,
+              "maximum": 31278,
+              "samples": 3
+            },
+            "fri_input_1_rows_total": {
+              "median": 6630469,
+              "minimum": 6630469,
+              "maximum": 6630469,
+              "samples": 3
+            },
+            "fri_input_2_opened_values": {
+              "median": 103039,
+              "minimum": 103039,
+              "maximum": 103039,
+              "samples": 3
+            },
+            "fri_input_2_salts": {
+              "median": 53119,
+              "minimum": 53119,
+              "maximum": 53119,
+              "samples": 3
+            },
+            "fri_input_2_merkle_paths": {
+              "median": 38206,
+              "minimum": 37667,
+              "maximum": 39083,
+              "samples": 3
+            },
+            "fri_input_2_total": {
+              "median": 194364,
+              "minimum": 193825,
+              "maximum": 195241,
+              "samples": 3
+            },
+            "fri_input_2_row_container_prefixes": {
+              "median": 79,
+              "minimum": 79,
+              "maximum": 79,
+              "samples": 3
+            },
+            "fri_input_2_matrix_0_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_1_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_2_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_3_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_4_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_5_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_6_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_7_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_8_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_9_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_10_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_11_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_12_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_13_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_14_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_15_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_16_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_17_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_18_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_19_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_20_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_21_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_22_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_23_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_24_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_25_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_26_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_27_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_28_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_29_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_30_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_31_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_32_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_33_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_34_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_35_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_36_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_37_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_38_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_39_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_rows_total": {
+              "median": 103039,
+              "minimum": 103039,
+              "maximum": 103039,
+              "samples": 3
+            },
+            "fri_input_3_opened_values": {
+              "median": 43291,
+              "minimum": 43291,
+              "maximum": 43291,
+              "samples": 3
+            },
+            "fri_input_3_salts": {
+              "median": 6709,
+              "minimum": 6709,
+              "maximum": 6709,
+              "samples": 3
+            },
+            "fri_input_3_merkle_paths": {
+              "median": 38196,
+              "minimum": 37619,
+              "maximum": 39102,
+              "samples": 3
+            },
+            "fri_input_3_total": {
+              "median": 88196,
+              "minimum": 87619,
+              "maximum": 89102,
+              "samples": 3
+            },
+            "fri_input_3_row_container_prefixes": {
+              "median": 79,
+              "minimum": 79,
+              "maximum": 79,
+              "samples": 3
+            },
+            "fri_input_3_matrix_0_rows": {
+              "median": 390,
+              "minimum": 390,
+              "maximum": 390,
+              "samples": 3
+            },
+            "fri_input_3_matrix_1_rows": {
+              "median": 390,
+              "minimum": 390,
+              "maximum": 390,
+              "samples": 3
+            },
+            "fri_input_3_matrix_2_rows": {
+              "median": 41652,
+              "minimum": 41652,
+              "maximum": 41652,
+              "samples": 3
+            },
+            "fri_input_3_matrix_3_rows": {
+              "median": 390,
+              "minimum": 390,
+              "maximum": 390,
+              "samples": 3
+            },
+            "fri_input_3_matrix_4_rows": {
+              "median": 390,
+              "minimum": 390,
+              "maximum": 390,
+              "samples": 3
+            },
+            "fri_input_3_rows_total": {
+              "median": 43291,
+              "minimum": 43291,
+              "maximum": 43291,
+              "samples": 3
+            },
+            "fri_input_4_opened_values": {
+              "median": 951445,
+              "minimum": 951445,
+              "maximum": 951445,
+              "samples": 3
+            },
+            "fri_input_4_salts": {
+              "median": 5383,
+              "minimum": 5383,
+              "maximum": 5383,
+              "samples": 3
+            },
+            "fri_input_4_merkle_paths": {
+              "median": 38203,
+              "minimum": 37640,
+              "maximum": 39157,
+              "samples": 3
+            },
+            "fri_input_4_total": {
+              "median": 995031,
+              "minimum": 994468,
+              "maximum": 995985,
+              "samples": 3
+            },
+            "fri_input_4_row_container_prefixes": {
+              "median": 79,
+              "minimum": 79,
+              "maximum": 79,
+              "samples": 3
+            },
+            "fri_input_4_matrix_0_rows": {
+              "median": 3822,
+              "minimum": 3822,
+              "maximum": 3822,
+              "samples": 3
+            },
+            "fri_input_4_matrix_1_rows": {
+              "median": 17550,
+              "minimum": 17550,
+              "maximum": 17550,
+              "samples": 3
+            },
+            "fri_input_4_matrix_2_rows": {
+              "median": 926172,
+              "minimum": 926172,
+              "maximum": 926172,
+              "samples": 3
+            },
+            "fri_input_4_matrix_3_rows": {
+              "median": 3822,
+              "minimum": 3822,
+              "maximum": 3822,
+              "samples": 3
+            },
+            "fri_input_4_rows_total": {
+              "median": 951445,
+              "minimum": 951445,
+              "maximum": 951445,
+              "samples": 3
+            },
+            "fri_inputs_total": {
+              "median": 8010801,
+              "minimum": 8007995,
+              "maximum": 8015384,
+              "samples": 3
+            },
+            "fri_phase_length_prefix": {
+              "median": 1,
+              "minimum": 1,
+              "maximum": 1,
+              "samples": 3
+            },
+            "fri_phase_0_sibling_values": {
+              "median": 1327,
+              "minimum": 1327,
+              "maximum": 1327,
+              "samples": 3
+            },
+            "fri_phase_0_salts": {
+              "median": 1405,
+              "minimum": 1405,
+              "maximum": 1405,
+              "samples": 3
+            },
+            "fri_phase_0_merkle_paths": {
+              "median": 35249,
+              "minimum": 34665,
+              "maximum": 36142,
+              "samples": 3
+            },
+            "fri_phase_0_total": {
+              "median": 37981,
+              "minimum": 37397,
+              "maximum": 38874,
+              "samples": 3
+            },
+            "fri_phase_1_sibling_values": {
+              "median": 1327,
+              "minimum": 1327,
+              "maximum": 1327,
+              "samples": 3
+            },
+            "fri_phase_1_salts": {
+              "median": 1405,
+              "minimum": 1405,
+              "maximum": 1405,
+              "samples": 3
+            },
+            "fri_phase_1_merkle_paths": {
+              "median": 32245,
+              "minimum": 31691,
+              "maximum": 33175,
+              "samples": 3
+            },
+            "fri_phase_1_total": {
+              "median": 34977,
+              "minimum": 34423,
+              "maximum": 35907,
+              "samples": 3
+            },
+            "fri_phase_2_sibling_values": {
+              "median": 1327,
+              "minimum": 1327,
+              "maximum": 1327,
+              "samples": 3
+            },
+            "fri_phase_2_salts": {
+              "median": 1405,
+              "minimum": 1405,
+              "maximum": 1405,
+              "samples": 3
+            },
+            "fri_phase_2_merkle_paths": {
+              "median": 29290,
+              "minimum": 28847,
+              "maximum": 30163,
+              "samples": 3
+            },
+            "fri_phase_2_total": {
+              "median": 32022,
+              "minimum": 31579,
+              "maximum": 32895,
+              "samples": 3
+            },
+            "fri_phase_3_sibling_values": {
+              "median": 1327,
+              "minimum": 1327,
+              "maximum": 1327,
+              "samples": 3
+            },
+            "fri_phase_3_salts": {
+              "median": 1405,
+              "minimum": 1405,
+              "maximum": 1405,
+              "samples": 3
+            },
+            "fri_phase_3_merkle_paths": {
+              "median": 26310,
+              "minimum": 25915,
+              "maximum": 27212,
+              "samples": 3
+            },
+            "fri_phase_3_total": {
+              "median": 29042,
+              "minimum": 28647,
+              "maximum": 29944,
+              "samples": 3
+            },
+            "fri_phase_4_sibling_values": {
+              "median": 1327,
+              "minimum": 1327,
+              "maximum": 1327,
+              "samples": 3
+            },
+            "fri_phase_4_salts": {
+              "median": 1405,
+              "minimum": 1405,
+              "maximum": 1405,
+              "samples": 3
+            },
+            "fri_phase_4_merkle_paths": {
+              "median": 23337,
+              "minimum": 22946,
+              "maximum": 24280,
+              "samples": 3
+            },
+            "fri_phase_4_total": {
+              "median": 26069,
+              "minimum": 25678,
+              "maximum": 27012,
+              "samples": 3
+            },
+            "fri_phase_5_sibling_values": {
+              "median": 1327,
+              "minimum": 1327,
+              "maximum": 1327,
+              "samples": 3
+            },
+            "fri_phase_5_salts": {
+              "median": 1405,
+              "minimum": 1405,
+              "maximum": 1405,
+              "samples": 3
+            },
+            "fri_phase_5_merkle_paths": {
+              "median": 20371,
+              "minimum": 20036,
+              "maximum": 21313,
+              "samples": 3
+            },
+            "fri_phase_5_total": {
+              "median": 23103,
+              "minimum": 22768,
+              "maximum": 24045,
+              "samples": 3
+            },
+            "fri_phase_6_sibling_values": {
+              "median": 1327,
+              "minimum": 1327,
+              "maximum": 1327,
+              "samples": 3
+            },
+            "fri_phase_6_salts": {
+              "median": 1405,
+              "minimum": 1405,
+              "maximum": 1405,
+              "samples": 3
+            },
+            "fri_phase_6_merkle_paths": {
+              "median": 17430,
+              "minimum": 17156,
+              "maximum": 18365,
+              "samples": 3
+            },
+            "fri_phase_6_total": {
+              "median": 20162,
+              "minimum": 19888,
+              "maximum": 21097,
+              "samples": 3
+            },
+            "fri_phase_7_sibling_values": {
+              "median": 1327,
+              "minimum": 1327,
+              "maximum": 1327,
+              "samples": 3
+            },
+            "fri_phase_7_salts": {
+              "median": 1405,
+              "minimum": 1405,
+              "maximum": 1405,
+              "samples": 3
+            },
+            "fri_phase_7_merkle_paths": {
+              "median": 14487,
+              "minimum": 14185,
+              "maximum": 15413,
+              "samples": 3
+            },
+            "fri_phase_7_total": {
+              "median": 17219,
+              "minimum": 16917,
+              "maximum": 18145,
+              "samples": 3
+            },
+            "fri_phase_8_sibling_values": {
+              "median": 1327,
+              "minimum": 1327,
+              "maximum": 1327,
+              "samples": 3
+            },
+            "fri_phase_8_salts": {
+              "median": 1405,
+              "minimum": 1405,
+              "maximum": 1405,
+              "samples": 3
+            },
+            "fri_phase_8_merkle_paths": {
+              "median": 11502,
+              "minimum": 11448,
+              "maximum": 12428,
+              "samples": 3
+            },
+            "fri_phase_8_total": {
+              "median": 14234,
+              "minimum": 14180,
+              "maximum": 15160,
+              "samples": 3
+            },
+            "fri_phase_9_sibling_values": {
+              "median": 1327,
+              "minimum": 1327,
+              "maximum": 1327,
+              "samples": 3
+            },
+            "fri_phase_9_salts": {
+              "median": 1405,
+              "minimum": 1405,
+              "maximum": 1405,
+              "samples": 3
+            },
+            "fri_phase_9_merkle_paths": {
+              "median": 8670,
+              "minimum": 8621,
+              "maximum": 9472,
+              "samples": 3
+            },
+            "fri_phase_9_total": {
+              "median": 11402,
+              "minimum": 11353,
+              "maximum": 12204,
+              "samples": 3
+            },
+            "fri_phase_10_sibling_values": {
+              "median": 1327,
+              "minimum": 1327,
+              "maximum": 1327,
+              "samples": 3
+            },
+            "fri_phase_10_salts": {
+              "median": 1405,
+              "minimum": 1405,
+              "maximum": 1405,
+              "samples": 3
+            },
+            "fri_phase_10_merkle_paths": {
+              "median": 6110,
+              "minimum": 6078,
+              "maximum": 6803,
+              "samples": 3
+            },
+            "fri_phase_10_total": {
+              "median": 8842,
+              "minimum": 8810,
+              "maximum": 9535,
+              "samples": 3
+            },
+            "fri_phase_11_sibling_values": {
+              "median": 1327,
+              "minimum": 1327,
+              "maximum": 1327,
+              "samples": 3
+            },
+            "fri_phase_11_salts": {
+              "median": 1405,
+              "minimum": 1405,
+              "maximum": 1405,
+              "samples": 3
+            },
+            "fri_phase_11_merkle_paths": {
+              "median": 3678,
+              "minimum": 3566,
+              "maximum": 4152,
+              "samples": 3
+            },
+            "fri_phase_11_total": {
+              "median": 6410,
+              "minimum": 6298,
+              "maximum": 6884,
+              "samples": 3
+            },
+            "fri_phase_12_sibling_values": {
+              "median": 1327,
+              "minimum": 1327,
+              "maximum": 1327,
+              "samples": 3
+            },
+            "fri_phase_12_salts": {
+              "median": 1405,
+              "minimum": 1405,
+              "maximum": 1405,
+              "samples": 3
+            },
+            "fri_phase_12_merkle_paths": {
+              "median": 1863,
+              "minimum": 1684,
+              "maximum": 1866,
+              "samples": 3
+            },
+            "fri_phase_12_total": {
+              "median": 4595,
+              "minimum": 4416,
+              "maximum": 4598,
+              "samples": 3
+            },
+            "fri_phase_13_sibling_values": {
+              "median": 1327,
+              "minimum": 1327,
+              "maximum": 1327,
+              "samples": 3
+            },
+            "fri_phase_13_salts": {
+              "median": 1405,
+              "minimum": 1405,
+              "maximum": 1405,
+              "samples": 3
+            },
+            "fri_phase_13_merkle_paths": {
+              "median": 526,
+              "minimum": 417,
+              "maximum": 609,
+              "samples": 3
+            },
+            "fri_phase_13_total": {
+              "median": 3258,
+              "minimum": 3149,
+              "maximum": 3341,
+              "samples": 3
+            },
+            "fri_phase_14_sibling_values": {
+              "median": 1327,
+              "minimum": 1327,
+              "maximum": 1327,
+              "samples": 3
+            },
+            "fri_phase_14_salts": {
+              "median": 1405,
+              "minimum": 1405,
+              "maximum": 1405,
+              "samples": 3
+            },
+            "fri_phase_14_merkle_paths": {
+              "median": 115,
+              "minimum": 39,
+              "maximum": 187,
+              "samples": 3
+            },
+            "fri_phase_14_total": {
+              "median": 2847,
+              "minimum": 2771,
+              "maximum": 2919,
+              "samples": 3
+            },
+            "fri_phase_15_sibling_values": {
+              "median": 1327,
+              "minimum": 1327,
+              "maximum": 1327,
+              "samples": 3
+            },
+            "fri_phase_15_salts": {
+              "median": 1405,
+              "minimum": 1405,
+              "maximum": 1405,
+              "samples": 3
+            },
+            "fri_phase_15_merkle_paths": {
+              "median": 1,
+              "minimum": 1,
+              "maximum": 1,
+              "samples": 3
+            },
+            "fri_phase_15_total": {
+              "median": 2733,
+              "minimum": 2733,
+              "maximum": 2733,
+              "samples": 3
+            },
+            "fri_phase_16_sibling_values": {
+              "median": 1327,
+              "minimum": 1327,
+              "maximum": 1327,
+              "samples": 3
+            },
+            "fri_phase_16_salts": {
+              "median": 1405,
+              "minimum": 1405,
+              "maximum": 1405,
+              "samples": 3
+            },
+            "fri_phase_16_merkle_paths": {
+              "median": 1,
+              "minimum": 1,
+              "maximum": 1,
+              "samples": 3
+            },
+            "fri_phase_16_total": {
+              "median": 2733,
+              "minimum": 2733,
+              "maximum": 2733,
+              "samples": 3
+            },
+            "fri_phases_total": {
+              "median": 277520,
+              "minimum": 274191,
+              "maximum": 287687,
+              "samples": 3
+            }
+          },
+          "stages": {
+            "artifact_decode_seconds": {
+              "median": 0.006712834,
+              "minimum": 0.006545084,
+              "maximum": 0.006742125,
+              "samples": 3
+            },
+            "proof_decode_seconds": {
+              "median": 0.005876291,
+              "minimum": 0.005776917,
+              "maximum": 0.005884541,
+              "samples": 3
+            },
+            "public_values_seconds": {
+              "median": 0.0001015,
+              "minimum": 9.9458e-05,
+              "maximum": 0.000103292,
+              "samples": 3
+            },
+            "trusted_setup_seconds": {
+              "median": 0.549860875,
+              "minimum": 0.547920125,
+              "maximum": 0.586346834,
+              "samples": 3
+            },
+            "verify_batch_seconds": {
+              "median": 0.2264785,
+              "minimum": 0.225129833,
+              "maximum": 0.236584125,
+              "samples": 3
+            },
+            "cached_verify_batch_seconds_0": {
+              "median": 0.226021958,
+              "minimum": 0.223623583,
+              "maximum": 0.2337375,
+              "samples": 3
+            },
+            "cached_verify_batch_seconds_1": {
+              "median": 0.279722917,
+              "minimum": 0.242638833,
+              "maximum": 0.3030975,
+              "samples": 3
+            }
+          },
+          "cached_verify_batch_seconds": {
+            "median": 0.2381881665,
+            "minimum": 0.223623583,
+            "maximum": 0.3030975,
+            "samples": 6
+          }
+        },
+        "ed25519-seed-compact": {
+          "serialized_bytes": {
+            "artifact_magic": {
+              "median": 8,
+              "minimum": 8,
+              "maximum": 8,
+              "samples": 3
+            },
+            "artifact_format_version": {
+              "median": 1,
+              "minimum": 1,
+              "maximum": 1,
+              "samples": 3
+            },
+            "artifact_engine_profile": {
+              "median": 2,
+              "minimum": 2,
+              "maximum": 2,
+              "samples": 3
+            },
+            "artifact_profile_tag": {
+              "median": 1,
+              "minimum": 1,
+              "maximum": 1,
+              "samples": 3
+            },
+            "artifact_path": {
+              "median": 1,
+              "minimum": 1,
+              "maximum": 1,
+              "samples": 3
+            },
+            "artifact_address": {
+              "median": 32,
+              "minimum": 32,
+              "maximum": 32,
+              "samples": 3
+            },
+            "artifact_destination": {
+              "median": 32,
+              "minimum": 32,
+              "maximum": 32,
+              "samples": 3
+            },
+            "artifact_blockhash": {
+              "median": 32,
+              "minimum": 32,
+              "maximum": 32,
+              "samples": 3
+            },
+            "artifact_proof_vector": {
+              "median": 3438137,
+              "minimum": 3437881,
+              "maximum": 3446165,
+              "samples": 3
+            },
+            "artifact_proof_length_prefix": {
+              "median": 4,
+              "minimum": 4,
+              "maximum": 4,
+              "samples": 3
+            },
+            "artifact_total": {
+              "median": 3438246,
+              "minimum": 3437990,
+              "maximum": 3446274,
+              "samples": 3
+            },
+            "proof_commitments": {
+              "median": 158,
+              "minimum": 156,
+              "maximum": 160,
+              "samples": 3
+            },
+            "proof_opened_values": {
+              "median": 257353,
+              "minimum": 257353,
+              "maximum": 257353,
+              "samples": 3
+            },
+            "proof_opening_proof": {
+              "median": 3180537,
+              "minimum": 3180279,
+              "maximum": 3188567,
+              "samples": 3
+            },
+            "proof_lookup_terminals": {
+              "median": 70,
+              "minimum": 70,
+              "maximum": 70,
+              "samples": 3
+            },
+            "proof_degree_bits": {
+              "median": 6,
+              "minimum": 6,
+              "maximum": 6,
+              "samples": 3
+            },
+            "proof_lookup_pow_witness": {
+              "median": 5,
+              "minimum": 5,
+              "maximum": 5,
+              "samples": 3
+            },
+            "proof_ood_pow_witness": {
+              "median": 4,
+              "minimum": 4,
+              "maximum": 4,
+              "samples": 3
+            },
+            "proof_total": {
+              "median": 3438133,
+              "minimum": 3437877,
+              "maximum": 3446161,
+              "samples": 3
+            },
+            "ood_instance_length_prefix": {
+              "median": 1,
+              "minimum": 1,
+              "maximum": 1,
+              "samples": 3
+            },
+            "ood_0_trace_local": {
+              "median": 40834,
+              "minimum": 40834,
+              "maximum": 40834,
+              "samples": 3
+            },
+            "ood_0_trace_next": {
+              "median": 40835,
+              "minimum": 40835,
+              "maximum": 40835,
+              "samples": 3
+            },
+            "ood_0_preprocessed_local": {
+              "median": 130,
+              "minimum": 130,
+              "maximum": 130,
+              "samples": 3
+            },
+            "ood_0_preprocessed_next": {
+              "median": 1,
+              "minimum": 1,
+              "maximum": 1,
+              "samples": 3
+            },
+            "ood_0_quotient_chunks": {
+              "median": 521,
+              "minimum": 521,
+              "maximum": 521,
+              "samples": 3
+            },
+            "ood_0_random": {
+              "median": 66,
+              "minimum": 66,
+              "maximum": 66,
+              "samples": 3
+            },
+            "ood_0_permutation_local": {
+              "median": 129,
+              "minimum": 129,
+              "maximum": 129,
+              "samples": 3
+            },
+            "ood_0_permutation_next": {
+              "median": 129,
+              "minimum": 129,
+              "maximum": 129,
+              "samples": 3
+            },
+            "ood_0_total": {
+              "median": 82645,
+              "minimum": 82645,
+              "maximum": 82645,
+              "samples": 3
+            },
+            "ood_1_trace_local": {
+              "median": 12290,
+              "minimum": 12290,
+              "maximum": 12290,
+              "samples": 3
+            },
+            "ood_1_trace_next": {
+              "median": 12291,
+              "minimum": 12291,
+              "maximum": 12291,
+              "samples": 3
+            },
+            "ood_1_preprocessed_local": {
+              "median": 18,
+              "minimum": 18,
+              "maximum": 18,
+              "samples": 3
+            },
+            "ood_1_preprocessed_next": {
+              "median": 1,
+              "minimum": 1,
+              "maximum": 1,
+              "samples": 3
+            },
+            "ood_1_quotient_chunks": {
+              "median": 521,
+              "minimum": 521,
+              "maximum": 521,
+              "samples": 3
+            },
+            "ood_1_random": {
+              "median": 66,
+              "minimum": 66,
+              "maximum": 66,
+              "samples": 3
+            },
+            "ood_1_permutation_local": {
+              "median": 833,
+              "minimum": 833,
+              "maximum": 833,
+              "samples": 3
+            },
+            "ood_1_permutation_next": {
+              "median": 833,
+              "minimum": 833,
+              "maximum": 833,
+              "samples": 3
+            },
+            "ood_1_total": {
+              "median": 26853,
+              "minimum": 26853,
+              "maximum": 26853,
+              "samples": 3
+            },
+            "ood_2_trace_local": {
+              "median": 22850,
+              "minimum": 22850,
+              "maximum": 22850,
+              "samples": 3
+            },
+            "ood_2_trace_next": {
+              "median": 22851,
+              "minimum": 22851,
+              "maximum": 22851,
+              "samples": 3
+            },
+            "ood_2_preprocessed_local": {
+              "median": 2131,
+              "minimum": 2131,
+              "maximum": 2131,
+              "samples": 3
+            },
+            "ood_2_preprocessed_next": {
+              "median": 1,
+              "minimum": 1,
+              "maximum": 1,
+              "samples": 3
+            },
+            "ood_2_quotient_chunks": {
+              "median": 521,
+              "minimum": 521,
+              "maximum": 521,
+              "samples": 3
+            },
+            "ood_2_random": {
+              "median": 66,
+              "minimum": 66,
+              "maximum": 66,
+              "samples": 3
+            },
+            "ood_2_permutation_local": {
+              "median": 47426,
+              "minimum": 47426,
+              "maximum": 47426,
+              "samples": 3
+            },
+            "ood_2_permutation_next": {
+              "median": 47426,
+              "minimum": 47426,
+              "maximum": 47426,
+              "samples": 3
+            },
+            "ood_2_total": {
+              "median": 143272,
+              "minimum": 143272,
+              "maximum": 143272,
+              "samples": 3
+            },
+            "ood_3_trace_local": {
+              "median": 17,
+              "minimum": 17,
+              "maximum": 17,
+              "samples": 3
+            },
+            "ood_3_trace_next": {
+              "median": 18,
+              "minimum": 18,
+              "maximum": 18,
+              "samples": 3
+            },
+            "ood_3_preprocessed_local": {
+              "median": 18,
+              "minimum": 18,
+              "maximum": 18,
+              "samples": 3
+            },
+            "ood_3_preprocessed_next": {
+              "median": 1,
+              "minimum": 1,
+              "maximum": 1,
+              "samples": 3
+            },
+            "ood_3_quotient_chunks": {
+              "median": 521,
+              "minimum": 521,
+              "maximum": 521,
+              "samples": 3
+            },
+            "ood_3_random": {
+              "median": 66,
+              "minimum": 66,
+              "maximum": 66,
+              "samples": 3
+            },
+            "ood_3_permutation_local": {
+              "median": 129,
+              "minimum": 129,
+              "maximum": 129,
+              "samples": 3
+            },
+            "ood_3_permutation_next": {
+              "median": 129,
+              "minimum": 129,
+              "maximum": 129,
+              "samples": 3
+            },
+            "ood_3_total": {
+              "median": 899,
+              "minimum": 899,
+              "maximum": 899,
+              "samples": 3
+            },
+            "ood_4_trace_local": {
+              "median": 1537,
+              "minimum": 1537,
+              "maximum": 1537,
+              "samples": 3
+            },
+            "ood_4_trace_next": {
+              "median": 1538,
+              "minimum": 1538,
+              "maximum": 1538,
+              "samples": 3
+            },
+            "ood_4_preprocessed_local": {
+              "median": 18,
+              "minimum": 18,
+              "maximum": 18,
+              "samples": 3
+            },
+            "ood_4_preprocessed_next": {
+              "median": 1,
+              "minimum": 1,
+              "maximum": 1,
+              "samples": 3
+            },
+            "ood_4_quotient_chunks": {
+              "median": 521,
+              "minimum": 521,
+              "maximum": 521,
+              "samples": 3
+            },
+            "ood_4_random": {
+              "median": 66,
+              "minimum": 66,
+              "maximum": 66,
+              "samples": 3
+            },
+            "ood_4_permutation_local": {
+              "median": 1,
+              "minimum": 1,
+              "maximum": 1,
+              "samples": 3
+            },
+            "ood_4_permutation_next": {
+              "median": 1,
+              "minimum": 1,
+              "maximum": 1,
+              "samples": 3
+            },
+            "ood_4_total": {
+              "median": 3683,
+              "minimum": 3683,
+              "maximum": 3683,
+              "samples": 3
+            },
+            "ood_total": {
+              "median": 257353,
+              "minimum": 257353,
+              "maximum": 257353,
+              "samples": 3
+            },
+            "pcs_hiding_random_openings": {
+              "median": 4165,
+              "minimum": 4165,
+              "maximum": 4165,
+              "samples": 3
+            },
+            "fri_batch_pow_witness": {
+              "median": 4,
+              "minimum": 4,
+              "maximum": 4,
+              "samples": 3
+            },
+            "fri_commit_phase_commits": {
+              "median": 660,
+              "minimum": 657,
+              "maximum": 662,
+              "samples": 3
+            },
+            "fri_commit_pow_witnesses": {
+              "median": 69,
+              "minimum": 69,
+              "maximum": 69,
+              "samples": 3
+            },
+            "fri_input_openings": {
+              "median": 2899776,
+              "minimum": 2899281,
+              "maximum": 2902361,
+              "samples": 3
+            },
+            "fri_commit_phase_openings": {
+              "median": 276077,
+              "minimum": 275845,
+              "maximum": 281287,
+              "samples": 3
+            },
+            "fri_final_poly": {
+              "median": 17,
+              "minimum": 17,
+              "maximum": 17,
+              "samples": 3
+            },
+            "fri_query_pow_witness": {
+              "median": 4,
+              "minimum": 4,
+              "maximum": 4,
+              "samples": 3
+            },
+            "fri_total": {
+              "median": 3176372,
+              "minimum": 3176114,
+              "maximum": 3184402,
+              "samples": 3
+            },
+            "pcs_total": {
+              "median": 3180537,
+              "minimum": 3180279,
+              "maximum": 3188567,
+              "samples": 3
+            },
+            "fri_input_batch_length_prefix": {
+              "median": 1,
+              "minimum": 1,
+              "maximum": 1,
+              "samples": 3
+            },
+            "fri_input_0_opened_values": {
+              "median": 12949,
+              "minimum": 12949,
+              "maximum": 12949,
+              "samples": 3
+            },
+            "fri_input_0_salts": {
+              "median": 6709,
+              "minimum": 6709,
+              "maximum": 6709,
+              "samples": 3
+            },
+            "fri_input_0_merkle_paths": {
+              "median": 37968,
+              "minimum": 37825,
+              "maximum": 38501,
+              "samples": 3
+            },
+            "fri_input_0_total": {
+              "median": 57626,
+              "minimum": 57483,
+              "maximum": 58159,
+              "samples": 3
+            },
+            "fri_input_0_row_container_prefixes": {
+              "median": 79,
+              "minimum": 79,
+              "maximum": 79,
+              "samples": 3
+            },
+            "fri_input_0_matrix_0_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_0_matrix_1_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_0_matrix_2_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_0_matrix_3_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_0_matrix_4_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_0_rows_total": {
+              "median": 12949,
+              "minimum": 12949,
+              "maximum": 12949,
+              "samples": 3
+            },
+            "fri_input_1_opened_values": {
+              "median": 1518583,
+              "minimum": 1518583,
+              "maximum": 1518583,
+              "samples": 3
+            },
+            "fri_input_1_salts": {
+              "median": 6709,
+              "minimum": 6709,
+              "maximum": 6709,
+              "samples": 3
+            },
+            "fri_input_1_merkle_paths": {
+              "median": 37902,
+              "minimum": 37806,
+              "maximum": 38427,
+              "samples": 3
+            },
+            "fri_input_1_total": {
+              "median": 1563194,
+              "minimum": 1563098,
+              "maximum": 1563719,
+              "samples": 3
+            },
+            "fri_input_1_row_container_prefixes": {
+              "median": 79,
+              "minimum": 79,
+              "maximum": 79,
+              "samples": 3
+            },
+            "fri_input_1_matrix_0_rows": {
+              "median": 797628,
+              "minimum": 797628,
+              "maximum": 797628,
+              "samples": 3
+            },
+            "fri_input_1_matrix_1_rows": {
+              "median": 241020,
+              "minimum": 241020,
+              "maximum": 241020,
+              "samples": 3
+            },
+            "fri_input_1_matrix_2_rows": {
+              "median": 446940,
+              "minimum": 446940,
+              "maximum": 446940,
+              "samples": 3
+            },
+            "fri_input_1_matrix_3_rows": {
+              "median": 1638,
+              "minimum": 1638,
+              "maximum": 1638,
+              "samples": 3
+            },
+            "fri_input_1_matrix_4_rows": {
+              "median": 31278,
+              "minimum": 31278,
+              "maximum": 31278,
+              "samples": 3
+            },
+            "fri_input_1_rows_total": {
+              "median": 1518583,
+              "minimum": 1518583,
+              "maximum": 1518583,
+              "samples": 3
+            },
+            "fri_input_2_opened_values": {
+              "median": 103039,
+              "minimum": 103039,
+              "maximum": 103039,
+              "samples": 3
+            },
+            "fri_input_2_salts": {
+              "median": 53119,
+              "minimum": 53119,
+              "maximum": 53119,
+              "samples": 3
+            },
+            "fri_input_2_merkle_paths": {
+              "median": 37965,
+              "minimum": 37811,
+              "maximum": 38429,
+              "samples": 3
+            },
+            "fri_input_2_total": {
+              "median": 194123,
+              "minimum": 193969,
+              "maximum": 194587,
+              "samples": 3
+            },
+            "fri_input_2_row_container_prefixes": {
+              "median": 79,
+              "minimum": 79,
+              "maximum": 79,
+              "samples": 3
+            },
+            "fri_input_2_matrix_0_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_1_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_2_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_3_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_4_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_5_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_6_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_7_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_8_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_9_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_10_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_11_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_12_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_13_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_14_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_15_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_16_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_17_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_18_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_19_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_20_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_21_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_22_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_23_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_24_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_25_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_26_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_27_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_28_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_29_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_30_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_31_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_32_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_33_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_34_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_35_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_36_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_37_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_38_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_matrix_39_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_2_rows_total": {
+              "median": 103039,
+              "minimum": 103039,
+              "maximum": 103039,
+              "samples": 3
+            },
+            "fri_input_3_opened_values": {
+              "median": 45475,
+              "minimum": 45475,
+              "maximum": 45475,
+              "samples": 3
+            },
+            "fri_input_3_salts": {
+              "median": 6709,
+              "minimum": 6709,
+              "maximum": 6709,
+              "samples": 3
+            },
+            "fri_input_3_merkle_paths": {
+              "median": 37877,
+              "minimum": 37862,
+              "maximum": 38440,
+              "samples": 3
+            },
+            "fri_input_3_total": {
+              "median": 90061,
+              "minimum": 90046,
+              "maximum": 90624,
+              "samples": 3
+            },
+            "fri_input_3_row_container_prefixes": {
+              "median": 79,
+              "minimum": 79,
+              "maximum": 79,
+              "samples": 3
+            },
+            "fri_input_3_matrix_0_rows": {
+              "median": 2574,
+              "minimum": 2574,
+              "maximum": 2574,
+              "samples": 3
+            },
+            "fri_input_3_matrix_1_rows": {
+              "median": 390,
+              "minimum": 390,
+              "maximum": 390,
+              "samples": 3
+            },
+            "fri_input_3_matrix_2_rows": {
+              "median": 41652,
+              "minimum": 41652,
+              "maximum": 41652,
+              "samples": 3
+            },
+            "fri_input_3_matrix_3_rows": {
+              "median": 390,
+              "minimum": 390,
+              "maximum": 390,
+              "samples": 3
+            },
+            "fri_input_3_matrix_4_rows": {
+              "median": 390,
+              "minimum": 390,
+              "maximum": 390,
+              "samples": 3
+            },
+            "fri_input_3_rows_total": {
+              "median": 45475,
+              "minimum": 45475,
+              "maximum": 45475,
+              "samples": 3
+            },
+            "fri_input_4_opened_values": {
+              "median": 951445,
+              "minimum": 951445,
+              "maximum": 951445,
+              "samples": 3
+            },
+            "fri_input_4_salts": {
+              "median": 5383,
+              "minimum": 5383,
+              "maximum": 5383,
+              "samples": 3
+            },
+            "fri_input_4_merkle_paths": {
+              "median": 37943,
+              "minimum": 37856,
+              "maximum": 38443,
+              "samples": 3
+            },
+            "fri_input_4_total": {
+              "median": 994771,
+              "minimum": 994684,
+              "maximum": 995271,
+              "samples": 3
+            },
+            "fri_input_4_row_container_prefixes": {
+              "median": 79,
+              "minimum": 79,
+              "maximum": 79,
+              "samples": 3
+            },
+            "fri_input_4_matrix_0_rows": {
+              "median": 3822,
+              "minimum": 3822,
+              "maximum": 3822,
+              "samples": 3
+            },
+            "fri_input_4_matrix_1_rows": {
+              "median": 17550,
+              "minimum": 17550,
+              "maximum": 17550,
+              "samples": 3
+            },
+            "fri_input_4_matrix_2_rows": {
+              "median": 926172,
+              "minimum": 926172,
+              "maximum": 926172,
+              "samples": 3
+            },
+            "fri_input_4_matrix_3_rows": {
+              "median": 3822,
+              "minimum": 3822,
+              "maximum": 3822,
+              "samples": 3
+            },
+            "fri_input_4_rows_total": {
+              "median": 951445,
+              "minimum": 951445,
+              "maximum": 951445,
+              "samples": 3
+            },
+            "fri_inputs_total": {
+              "median": 2899776,
+              "minimum": 2899281,
+              "maximum": 2902361,
+              "samples": 3
+            },
+            "fri_phase_length_prefix": {
+              "median": 1,
+              "minimum": 1,
+              "maximum": 1,
+              "samples": 3
+            },
+            "fri_phase_0_sibling_values": {
+              "median": 1327,
+              "minimum": 1327,
+              "maximum": 1327,
+              "samples": 3
+            },
+            "fri_phase_0_salts": {
+              "median": 1405,
+              "minimum": 1405,
+              "maximum": 1405,
+              "samples": 3
+            },
+            "fri_phase_0_merkle_paths": {
+              "median": 34935,
+              "minimum": 34840,
+              "maximum": 35546,
+              "samples": 3
+            },
+            "fri_phase_0_total": {
+              "median": 37667,
+              "minimum": 37572,
+              "maximum": 38278,
+              "samples": 3
+            },
+            "fri_phase_1_sibling_values": {
+              "median": 1327,
+              "minimum": 1327,
+              "maximum": 1327,
+              "samples": 3
+            },
+            "fri_phase_1_salts": {
+              "median": 1405,
+              "minimum": 1405,
+              "maximum": 1405,
+              "samples": 3
+            },
+            "fri_phase_1_merkle_paths": {
+              "median": 32005,
+              "minimum": 31927,
+              "maximum": 32527,
+              "samples": 3
+            },
+            "fri_phase_1_total": {
+              "median": 34737,
+              "minimum": 34659,
+              "maximum": 35259,
+              "samples": 3
+            },
+            "fri_phase_2_sibling_values": {
+              "median": 1327,
+              "minimum": 1327,
+              "maximum": 1327,
+              "samples": 3
+            },
+            "fri_phase_2_salts": {
+              "median": 1405,
+              "minimum": 1405,
+              "maximum": 1405,
+              "samples": 3
+            },
+            "fri_phase_2_merkle_paths": {
+              "median": 29025,
+              "minimum": 28958,
+              "maximum": 29574,
+              "samples": 3
+            },
+            "fri_phase_2_total": {
+              "median": 31757,
+              "minimum": 31690,
+              "maximum": 32306,
+              "samples": 3
+            },
+            "fri_phase_3_sibling_values": {
+              "median": 1327,
+              "minimum": 1327,
+              "maximum": 1327,
+              "samples": 3
+            },
+            "fri_phase_3_salts": {
+              "median": 1405,
+              "minimum": 1405,
+              "maximum": 1405,
+              "samples": 3
+            },
+            "fri_phase_3_merkle_paths": {
+              "median": 26119,
+              "minimum": 26029,
+              "maximum": 26603,
+              "samples": 3
+            },
+            "fri_phase_3_total": {
+              "median": 28851,
+              "minimum": 28761,
+              "maximum": 29335,
+              "samples": 3
+            },
+            "fri_phase_4_sibling_values": {
+              "median": 1327,
+              "minimum": 1327,
+              "maximum": 1327,
+              "samples": 3
+            },
+            "fri_phase_4_salts": {
+              "median": 1405,
+              "minimum": 1405,
+              "maximum": 1405,
+              "samples": 3
+            },
+            "fri_phase_4_merkle_paths": {
+              "median": 23158,
+              "minimum": 23120,
+              "maximum": 23648,
+              "samples": 3
+            },
+            "fri_phase_4_total": {
+              "median": 25890,
+              "minimum": 25852,
+              "maximum": 26380,
+              "samples": 3
+            },
+            "fri_phase_5_sibling_values": {
+              "median": 1327,
+              "minimum": 1327,
+              "maximum": 1327,
+              "samples": 3
+            },
+            "fri_phase_5_salts": {
+              "median": 1405,
+              "minimum": 1405,
+              "maximum": 1405,
+              "samples": 3
+            },
+            "fri_phase_5_merkle_paths": {
+              "median": 20236,
+              "minimum": 20110,
+              "maximum": 20720,
+              "samples": 3
+            },
+            "fri_phase_5_total": {
+              "median": 22968,
+              "minimum": 22842,
+              "maximum": 23452,
+              "samples": 3
+            },
+            "fri_phase_6_sibling_values": {
+              "median": 1327,
+              "minimum": 1327,
+              "maximum": 1327,
+              "samples": 3
+            },
+            "fri_phase_6_salts": {
+              "median": 1405,
+              "minimum": 1405,
+              "maximum": 1405,
+              "samples": 3
+            },
+            "fri_phase_6_merkle_paths": {
+              "median": 17402,
+              "minimum": 17184,
+              "maximum": 17740,
+              "samples": 3
+            },
+            "fri_phase_6_total": {
+              "median": 20134,
+              "minimum": 19916,
+              "maximum": 20472,
+              "samples": 3
+            },
+            "fri_phase_7_sibling_values": {
+              "median": 1327,
+              "minimum": 1327,
+              "maximum": 1327,
+              "samples": 3
+            },
+            "fri_phase_7_salts": {
+              "median": 1405,
+              "minimum": 1405,
+              "maximum": 1405,
+              "samples": 3
+            },
+            "fri_phase_7_merkle_paths": {
+              "median": 14539,
+              "minimum": 14281,
+              "maximum": 14797,
+              "samples": 3
+            },
+            "fri_phase_7_total": {
+              "median": 17271,
+              "minimum": 17013,
+              "maximum": 17529,
+              "samples": 3
+            },
+            "fri_phase_8_sibling_values": {
+              "median": 1327,
+              "minimum": 1327,
+              "maximum": 1327,
+              "samples": 3
+            },
+            "fri_phase_8_salts": {
+              "median": 1405,
+              "minimum": 1405,
+              "maximum": 1405,
+              "samples": 3
+            },
+            "fri_phase_8_merkle_paths": {
+              "median": 11624,
+              "minimum": 11443,
+              "maximum": 11817,
+              "samples": 3
+            },
+            "fri_phase_8_total": {
+              "median": 14356,
+              "minimum": 14175,
+              "maximum": 14549,
+              "samples": 3
+            },
+            "fri_phase_9_sibling_values": {
+              "median": 1327,
+              "minimum": 1327,
+              "maximum": 1327,
+              "samples": 3
+            },
+            "fri_phase_9_salts": {
+              "median": 1405,
+              "minimum": 1405,
+              "maximum": 1405,
+              "samples": 3
+            },
+            "fri_phase_9_merkle_paths": {
+              "median": 8804,
+              "minimum": 8771,
+              "maximum": 8923,
+              "samples": 3
+            },
+            "fri_phase_9_total": {
+              "median": 11536,
+              "minimum": 11503,
+              "maximum": 11655,
+              "samples": 3
+            },
+            "fri_phase_10_sibling_values": {
+              "median": 1327,
+              "minimum": 1327,
+              "maximum": 1327,
+              "samples": 3
+            },
+            "fri_phase_10_salts": {
+              "median": 1405,
+              "minimum": 1405,
+              "maximum": 1405,
+              "samples": 3
+            },
+            "fri_phase_10_merkle_paths": {
+              "median": 6100,
+              "minimum": 5956,
+              "maximum": 6448,
+              "samples": 3
+            },
+            "fri_phase_10_total": {
+              "median": 8832,
+              "minimum": 8688,
+              "maximum": 9180,
+              "samples": 3
+            },
+            "fri_phase_11_sibling_values": {
+              "median": 1327,
+              "minimum": 1327,
+              "maximum": 1327,
+              "samples": 3
+            },
+            "fri_phase_11_salts": {
+              "median": 1405,
+              "minimum": 1405,
+              "maximum": 1405,
+              "samples": 3
+            },
+            "fri_phase_11_merkle_paths": {
+              "median": 3948,
+              "minimum": 3492,
+              "maximum": 3977,
+              "samples": 3
+            },
+            "fri_phase_11_total": {
+              "median": 6680,
+              "minimum": 6224,
+              "maximum": 6709,
+              "samples": 3
+            },
+            "fri_phase_12_sibling_values": {
+              "median": 1327,
+              "minimum": 1327,
+              "maximum": 1327,
+              "samples": 3
+            },
+            "fri_phase_12_salts": {
+              "median": 1405,
+              "minimum": 1405,
+              "maximum": 1405,
+              "samples": 3
+            },
+            "fri_phase_12_merkle_paths": {
+              "median": 1905,
+              "minimum": 1746,
+              "maximum": 1948,
+              "samples": 3
+            },
+            "fri_phase_12_total": {
+              "median": 4637,
+              "minimum": 4478,
+              "maximum": 4680,
+              "samples": 3
+            },
+            "fri_phase_13_sibling_values": {
+              "median": 1327,
+              "minimum": 1327,
+              "maximum": 1327,
+              "samples": 3
+            },
+            "fri_phase_13_salts": {
+              "median": 1405,
+              "minimum": 1405,
+              "maximum": 1405,
+              "samples": 3
+            },
+            "fri_phase_13_merkle_paths": {
+              "median": 533,
+              "minimum": 493,
+              "maximum": 684,
+              "samples": 3
+            },
+            "fri_phase_13_total": {
+              "median": 3265,
+              "minimum": 3225,
+              "maximum": 3416,
+              "samples": 3
+            },
+            "fri_phase_14_sibling_values": {
+              "median": 1327,
+              "minimum": 1327,
+              "maximum": 1327,
+              "samples": 3
+            },
+            "fri_phase_14_salts": {
+              "median": 1405,
+              "minimum": 1405,
+              "maximum": 1405,
+              "samples": 3
+            },
+            "fri_phase_14_merkle_paths": {
+              "median": 40,
+              "minimum": 39,
+              "maximum": 116,
+              "samples": 3
+            },
+            "fri_phase_14_total": {
+              "median": 2772,
+              "minimum": 2771,
+              "maximum": 2848,
+              "samples": 3
+            },
+            "fri_phase_15_sibling_values": {
+              "median": 1327,
+              "minimum": 1327,
+              "maximum": 1327,
+              "samples": 3
+            },
+            "fri_phase_15_salts": {
+              "median": 1405,
+              "minimum": 1405,
+              "maximum": 1405,
+              "samples": 3
+            },
+            "fri_phase_15_merkle_paths": {
+              "median": 1,
+              "minimum": 1,
+              "maximum": 39,
+              "samples": 3
+            },
+            "fri_phase_15_total": {
+              "median": 2733,
+              "minimum": 2733,
+              "maximum": 2771,
+              "samples": 3
+            },
+            "fri_phase_16_sibling_values": {
+              "median": 1327,
+              "minimum": 1327,
+              "maximum": 1327,
+              "samples": 3
+            },
+            "fri_phase_16_salts": {
+              "median": 1405,
+              "minimum": 1405,
+              "maximum": 1405,
+              "samples": 3
+            },
+            "fri_phase_16_merkle_paths": {
+              "median": 1,
+              "minimum": 1,
+              "maximum": 1,
+              "samples": 3
+            },
+            "fri_phase_16_total": {
+              "median": 2733,
+              "minimum": 2733,
+              "maximum": 2733,
+              "samples": 3
+            },
+            "fri_phases_total": {
+              "median": 276077,
+              "minimum": 275845,
+              "maximum": 281287,
+              "samples": 3
+            }
+          },
+          "stages": {
+            "artifact_decode_seconds": {
+              "median": 0.002695125,
+              "minimum": 0.002594958,
+              "maximum": 0.002741916,
+              "samples": 3
+            },
+            "proof_decode_seconds": {
+              "median": 0.002744,
+              "minimum": 0.002669625,
+              "maximum": 0.002923958,
+              "samples": 3
+            },
+            "public_values_seconds": {
+              "median": 9.3625e-05,
+              "minimum": 9.0125e-05,
+              "maximum": 0.000103916,
+              "samples": 3
+            },
+            "trusted_setup_seconds": {
+              "median": 0.329429958,
+              "minimum": 0.325396667,
+              "maximum": 0.333155208,
+              "samples": 3
+            },
+            "verify_batch_seconds": {
+              "median": 0.037724833,
+              "minimum": 0.035800209,
+              "maximum": 0.0382875,
+              "samples": 3
+            },
+            "cached_verify_batch_seconds_0": {
+              "median": 0.037215833,
+              "minimum": 0.036417333,
+              "maximum": 0.037966542,
+              "samples": 3
+            },
+            "cached_verify_batch_seconds_1": {
+              "median": 0.035978292,
+              "minimum": 0.035368125,
+              "maximum": 0.037806209,
+              "samples": 3
+            }
+          },
+          "cached_verify_batch_seconds": {
+            "median": 0.036816583,
+            "minimum": 0.035368125,
+            "maximum": 0.037966542,
+            "samples": 6
+          }
+        }
+      },
+      "binius_stages": {},
+      "checks_sha256": "cca8d6a8e02ba92490bc5a7dc4ac0f5cb830de98a935fd3722ee76f00253298f",
+      "results_sha256": "d5b83d3397d7245b36657d21d3fcc0b0b7853ca7471fb28c85fdeebded4d8b55",
+      "summary_sha256": "d863ef257dd25694bcf9e4448a6db758d03f082fce1a51a0238bb5e238ad3080",
+      "schedule": [
+        [
+          "slip10-seed",
+          "ed25519-seed",
+          "ed25519-seed-compact"
+        ],
+        [
+          "ed25519-seed",
+          "ed25519-seed-compact",
+          "slip10-seed"
+        ],
+        [
+          "ed25519-seed-compact",
+          "slip10-seed",
+          "ed25519-seed"
+        ],
+        [
+          "slip10-seed",
+          "ed25519-seed",
+          "ed25519-seed-compact"
+        ]
+      ],
+      "expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+      "initial_excluded": true,
+      "os_caches_cleared": false
+    },
+    "binius-spartan": {
+      "raw_run": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/compact-recovery-2026-12-05/binius-run-1",
+      "identity": {
+        "engine": "binius-spartan",
+        "source_sha256": {
+          "scripts/bench_compact_recovery.py": "21930a4c6277c5f254e6edb55cff965321a06abed7209075c452418ba2e091af",
+          "scripts/bench_plonky3_upgrade.py": "6b2d81680dbb22f91512df619c9e954ebafd2f14629e0555a7e9a8a8eaa7d378",
+          "docs/benchmarks/plonky3-circuit-runner.py": "3d372dcfd3e6fabd208095c69e41a23c3d6c313d2471954955bb5e8d1b29fddd",
+          "libs/mopro/binius-recovery-experiment/Cargo.toml": "90407c33f4715a8e96b0b073c6d913a31efc6792755bed58b8d96b1f4928fcd0",
+          "libs/mopro/binius-recovery-experiment/Cargo.lock": "c54c61c5d15ba9305744f83b4c6e24f09039657bb969c1ed801c78e5d90dc654",
+          "libs/mopro/binius-recovery-experiment/rust-toolchain.toml": "515c80a149c1e927d497dbebc399e241822aa0197e8f778c21bf5c136c90afd2",
+          "libs/mopro/binius-recovery-experiment/src/gadgets.rs": "fe5f6dd27f8882dbed0593bf67a563995791909ec4503b53539cf2735c234d9b",
+          "libs/mopro/binius-recovery-experiment/src/lib.rs": "b18a5e6fe8f86605468cf2613e7313bdbe7812fb2b6fc340f13df2a27e658ac8",
+          "libs/mopro/binius-recovery-experiment/src/recovery_bench.rs": "e2c0d5340eff7d0fc242c9642e99efbe1e860e8f28055c6f2ec0fc977a21d430",
+          "libs/mopro/binius-recovery-experiment/src/tests.rs": "91eff26b504c38e338afa704c10091a75bd397b1278d011d85af58fa47893edf"
+        },
+        "binary_sha256": "9e44d0e6804b6de3ea4fcce690d022a53cb6ecd9074dec76eaf1cd27bfbe223a",
+        "build_receipt": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/compact-recovery-2026-12-05/binius-build-1/build.json",
+        "build_receipt_sha256": "fbf612a6b259721d21d350b84eeff1c57c49adc1d01fd42dfa9ae9e2b49dc999",
+        "operational_limits": {
+          "seconds": 120,
+          "memory_bytes": 3000000000
+        },
+        "acceptance_budgets": {
+          "prove_seconds": 30,
+          "physical_footprint_bytes": 3000000000
+        },
+        "environment": {
+          "RAYON_NUM_THREADS": "1"
+        },
+        "host_before": {
+          "unix_time": 1796481450.6155908,
+          "commands": [
+            {
+              "command": [
+                "/usr/bin/vm_stat"
+              ],
+              "returncode": 0,
+              "stdout": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                                    46420.\nPages active:                                 383761.\nPages inactive:                               379639.\nPages speculative:                              3484.\nPages throttled:                                   0.\nPages wired down:                             113252.\nPages purgeable:                                6759.\n\"Translation faults\":                      289925355.\nPages copy-on-write:                        27681399.\nPages zero filled:                         152811513.\nPages reactivated:                          14410930.\nPages purged:                                 710102.\nFile-backed pages:                            157896.\nAnonymous pages:                              608988.\nPages stored in compressor:                   620930.\nPages occupied by compressor:                  82115.\nDecompressions:                             23157090.\nCompressions:                               30461522.\nPageins:                                     3257498.\nPageouts:                                      24061.\nSwapins:                                      392518.\nSwapouts:                                     715823.\n",
+              "stderr": ""
+            },
+            {
+              "command": [
+                "/usr/sbin/sysctl",
+                "vm.swapusage"
+              ],
+              "returncode": 0,
+              "stdout": "vm.swapusage: total = 6144.00M  used = 4497.06M  free = 1646.94M  (encrypted)\n",
+              "stderr": ""
+            },
+            {
+              "command": [
+                "/usr/bin/memory_pressure",
+                "-Q"
+              ],
+              "returncode": 0,
+              "stdout": "The system has 17179869184 (1048576 pages with a page size of 16384).\nSystem-wide memory free percentage: 80%\n",
+              "stderr": ""
+            }
+          ]
+        }
+      },
+      "revision": "487127b4af96f5d0c0bf2c960fcd0c706ef13b11",
+      "build_command_hashes": {
+        "command.receipt.json": "9e0242f81fb846c22b360e61d9a3002689840d68203966272fdee0001c93bba7",
+        "command.stdout.log": "72f0d2455f622a55e7750b560091c9ba34372ff4309fd0d9ed457ea8caeb15ae",
+        "command.stderr.log": "d4e04329528380dfabbd68beee2e0196b59ae7cf74bd99e24bb3f2da8898aab4"
+      },
+      "build_binary_hash_recorded": true,
+      "post_build_observation": null,
+      "validation_reused": null,
+      "checks_passed": 8,
+      "check_names": [
+        "tests::canonical_field_and_point_output_tampering_fail",
+        "tests::disconnected_child_digest_and_scalar_fail_with_regenerated_consumers",
+        "tests::proof_public_context_and_trailing_negatives",
+        "tests::proof_slip10_roundtrip_and_changed_paths_fail",
+        "tests::rfc8032_fixtures",
+        "tests::slip10_default_and_nondefault_fixture",
+        "tests::strict_metadata_and_artifact_decoding",
+        "tests::wrong_ed25519_seed_and_replaced_public_target_fail"
+      ],
+      "fresh_pipeline_pairs": 8,
+      "cases": [
+        {
+          "profile": "slip10-seed",
+          "trial": "initial",
+          "prove_api_seconds": 1.686124,
+          "verify_api_seconds": 1.074747,
+          "artifact_bytes": 555996,
+          "peak_rss_bytes": 1850949632.0,
+          "physical_footprint_bytes": 1823524688.0,
+          "artifact_sha256": "dd7a0eab1a658bcedfed6bd69e3ed3d08b4ace62cb1e81513cc8aac49b39808c"
+        },
+        {
+          "profile": "ed25519-seed",
+          "trial": "initial",
+          "prove_api_seconds": 1.61816,
+          "verify_api_seconds": 0.999551,
+          "artifact_bytes": 555996,
+          "peak_rss_bytes": 1798766592.0,
+          "physical_footprint_bytes": 1768785648.0,
+          "artifact_sha256": "ca895794bd7438281a2445499930830245709e182ed9493f7a41fd4a259028d0"
+        },
+        {
+          "profile": "ed25519-seed",
+          "trial": "warm1",
+          "prove_api_seconds": 1.596512,
+          "verify_api_seconds": 0.999731,
+          "artifact_bytes": 555996,
+          "peak_rss_bytes": 1801093120.0,
+          "physical_footprint_bytes": 1770899184.0,
+          "artifact_sha256": "b9d843bfe036e051032e9486a91c21234c52d0c8e5cde2cda87d20864fc92bcc"
+        },
+        {
+          "profile": "slip10-seed",
+          "trial": "warm1",
+          "prove_api_seconds": 1.686661,
+          "verify_api_seconds": 1.15268,
+          "artifact_bytes": 555996,
+          "peak_rss_bytes": 1856421888.0,
+          "physical_footprint_bytes": 1825048352.0,
+          "artifact_sha256": "c6df4c0ba8d5fa6a3cc885ac630443d3021409b8a71e58fc62c71dedc624553e"
+        },
+        {
+          "profile": "slip10-seed",
+          "trial": "warm2",
+          "prove_api_seconds": 1.682381,
+          "verify_api_seconds": 1.058566,
+          "artifact_bytes": 555996,
+          "peak_rss_bytes": 1849458688.0,
+          "physical_footprint_bytes": 1824737104.0,
+          "artifact_sha256": "faeba22470a4be98cf2c854274f9f570d9a58606203253abc237d9acbbb156be"
+        },
+        {
+          "profile": "ed25519-seed",
+          "trial": "warm2",
+          "prove_api_seconds": 1.613933,
+          "verify_api_seconds": 1.015377,
+          "artifact_bytes": 555996,
+          "peak_rss_bytes": 1797210112.0,
+          "physical_footprint_bytes": 1768359688.0,
+          "artifact_sha256": "5c4093f7e5101bb64f01b0ec9445020b8d0ea3e8fecb36889753794ca75d3bc4"
+        },
+        {
+          "profile": "ed25519-seed",
+          "trial": "warm3",
+          "prove_api_seconds": 1.619392,
+          "verify_api_seconds": 1.003362,
+          "artifact_bytes": 555996,
+          "peak_rss_bytes": 1791557632.0,
+          "physical_footprint_bytes": 1763264240.0,
+          "artifact_sha256": "ba80edf185157eb91b4ab9c69bcf11b2d74703095ca139c3083f7d9f7123cd46"
+        },
+        {
+          "profile": "slip10-seed",
+          "trial": "warm3",
+          "prove_api_seconds": 1.691352,
+          "verify_api_seconds": 1.073129,
+          "artifact_bytes": 555996,
+          "peak_rss_bytes": 1852702720.0,
+          "physical_footprint_bytes": 1822492472.0,
+          "artifact_sha256": "2f4ba868ca63d01ee04f57ab5caecd9624df9aa15353926fa0d4b2b7f591394a"
+        }
+      ],
+      "aggregates": {
+        "slip10-seed": {
+          "prove_api_seconds": {
+            "median": 1.686661,
+            "minimum": 1.682381,
+            "maximum": 1.691352,
+            "samples": 3
+          },
+          "verify_api_seconds": {
+            "median": 1.073129,
+            "minimum": 1.058566,
+            "maximum": 1.15268,
+            "samples": 3
+          },
+          "artifact_bytes": {
+            "median": 555996,
+            "minimum": 555996,
+            "maximum": 555996,
+            "samples": 3
+          },
+          "peak_rss_bytes": {
+            "median": 1852702720.0,
+            "minimum": 1849458688.0,
+            "maximum": 1856421888.0,
+            "samples": 3
+          },
+          "physical_footprint_bytes": {
+            "median": 1824737104.0,
+            "minimum": 1822492472.0,
+            "maximum": 1825048352.0,
+            "samples": 3
+          }
+        },
+        "ed25519-seed": {
+          "prove_api_seconds": {
+            "median": 1.613933,
+            "minimum": 1.596512,
+            "maximum": 1.619392,
+            "samples": 3
+          },
+          "verify_api_seconds": {
+            "median": 1.003362,
+            "minimum": 0.999731,
+            "maximum": 1.015377,
+            "samples": 3
+          },
+          "artifact_bytes": {
+            "median": 555996,
+            "minimum": 555996,
+            "maximum": 555996,
+            "samples": 3
+          },
+          "peak_rss_bytes": {
+            "median": 1797210112.0,
+            "minimum": 1791557632.0,
+            "maximum": 1801093120.0,
+            "samples": 3
+          },
+          "physical_footprint_bytes": {
+            "median": 1768359688.0,
+            "minimum": 1763264240.0,
+            "maximum": 1770899184.0,
+            "samples": 3
+          }
+        }
+      },
+      "diagnostics": {},
+      "binius_stages": {
+        "slip10-seed": {
+          "prove": {
+            "stage_circuit_build_seconds": {
+              "median": 0.489228,
+              "minimum": 0.466721,
+              "maximum": 0.494055,
+              "samples": 3
+            },
+            "stage_prove_seconds": {
+              "median": 0.595998,
+              "minimum": 0.592404,
+              "maximum": 0.60334,
+              "samples": 3
+            },
+            "stage_witness_seconds": {
+              "median": 0.018651,
+              "minimum": 0.01859,
+              "maximum": 0.018752,
+              "samples": 3
+            },
+            "stage_zk_prover_setup_seconds": {
+              "median": 0.155991,
+              "minimum": 0.155454,
+              "maximum": 0.157585,
+              "samples": 3
+            },
+            "stage_zk_verifier_setup_seconds": {
+              "median": 0.34044,
+              "minimum": 0.338956,
+              "maximum": 0.349417,
+              "samples": 3
+            }
+          },
+          "verify": {
+            "stage_circuit_build_seconds": {
+              "median": 0.45886,
+              "minimum": 0.454508,
+              "maximum": 0.459525,
+              "samples": 3
+            },
+            "stage_verify_seconds": {
+              "median": 0.230746,
+              "minimum": 0.219346,
+              "maximum": 0.234746,
+              "samples": 3
+            },
+            "stage_zk_verifier_only_setup_seconds": {
+              "median": 0.343813,
+              "minimum": 0.338159,
+              "maximum": 0.415226,
+              "samples": 3
+            }
+          }
+        },
+        "ed25519-seed": {
+          "prove": {
+            "stage_circuit_build_seconds": {
+              "median": 0.437924,
+              "minimum": 0.42971,
+              "maximum": 0.441572,
+              "samples": 3
+            },
+            "stage_prove_seconds": {
+              "median": 0.603057,
+              "minimum": 0.576064,
+              "maximum": 0.60406,
+              "samples": 3
+            },
+            "stage_witness_seconds": {
+              "median": 0.01796,
+              "minimum": 0.017915,
+              "maximum": 0.018348,
+              "samples": 3
+            },
+            "stage_zk_prover_setup_seconds": {
+              "median": 0.145856,
+              "minimum": 0.143431,
+              "maximum": 0.146075,
+              "samples": 3
+            },
+            "stage_zk_verifier_setup_seconds": {
+              "median": 0.329901,
+              "minimum": 0.328463,
+              "maximum": 0.330878,
+              "samples": 3
+            }
+          },
+          "verify": {
+            "stage_circuit_build_seconds": {
+              "median": 0.407932,
+              "minimum": 0.402639,
+              "maximum": 0.409624,
+              "samples": 3
+            },
+            "stage_verify_seconds": {
+              "median": 0.224896,
+              "minimum": 0.212846,
+              "maximum": 0.226275,
+              "samples": 3
+            },
+            "stage_zk_verifier_only_setup_seconds": {
+              "median": 0.332789,
+              "minimum": 0.332304,
+              "maximum": 0.339023,
+              "samples": 3
+            }
+          }
+        }
+      },
+      "checks_sha256": "04d33082fef2cb3a664bdad0758b1c015f7c7c268c505dc70f445a27c11c5633",
+      "results_sha256": "f637ed363063cda40014016f3ccb9a8f9d5463785107acd3ee0e9f31fd8f835d",
+      "summary_sha256": "95763f91718515e43ba67c8d2a8b5b0c3430100709c7b0d2d5c0494d1dc676b6",
+      "schedule": [
+        [
+          "slip10-seed",
+          "ed25519-seed"
+        ],
+        [
+          "ed25519-seed",
+          "slip10-seed"
+        ],
+        [
+          "slip10-seed",
+          "ed25519-seed"
+        ],
+        [
+          "ed25519-seed",
+          "slip10-seed"
+        ]
+      ],
+      "expected_address_hex": "f036276246a75b9de3349ed42b15e232f6518fc20f5fcd4f1d64e81f9bd258f7",
+      "initial_excluded": true,
+      "os_caches_cleared": false
+    }
+  },
+  "summarizer_sha256": "299d70ea6d50962c4916723c54a6f195978034867bce86c9422bda62399cf9a6",
+  "engine_parameters": {
+    "plonky3": {
+      "base_field": "BabyBear",
+      "base_field_prime": 2013265921,
+      "extension_degree": 4,
+      "hash": "Keccak-256",
+      "queries": 78,
+      "fri_log_blowup": 3,
+      "fri_blowup": 8,
+      "random_codewords": 4,
+      "hiding": true,
+      "native_masked_lookups": true,
+      "query_pow_bits": 24,
+      "commit_pow_bits": 0,
+      "batch_pow_bits": 0,
+      "compact_sha": {
+        "main_width": 2552,
+        "declared_next_used_columns": 1792,
+        "actual_next_opening_width": 2552,
+        "preprocessed_width": 8,
+        "preprocessed_next_width": 0,
+        "real_rows": 81,
+        "padded_rows": 256,
+        "maximum_constraint_degree": 4
+      },
+      "overall_post_quantum_security_bits": null
+    },
+    "binius-spartan": {
+      "hash": "SHA-256",
+      "log_inv_rate": 1,
+      "inverse_rate": 2,
+      "configured_security_bits": 96,
+      "overall_post_quantum_security_bits": null
+    }
+  },
+  "acceptance_budgets": {
+    "prove_seconds": 30,
+    "physical_footprint_bytes": 3000000000
+  },
+  "on_chain_transaction_measured": false,
+  "on_chain_compute_units_measured": false,
+  "on_chain_gas_measured": false,
+  "one_transaction_goal_established": false,
+  "host_observation": {
+    "record": {
+      "observed_unix_time": 1796481030.2366312,
+      "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+      "uname_machine": "arm64",
+      "commands": {
+        "hw.model": "Mac14,9",
+        "hw.memsize": "17179869184",
+        "machdep.cpu.brand_string": "Apple M2 Pro",
+        "hw.ncpu": "10"
+      }
+    },
+    "sha256": "5d03668eddf27877756e4b742438002aa7d6501ed3a25f6f7b8d58cd94c69cf5",
+    "scope": "Package-level host observation"
+  },
+  "regular_library_builds": {
+    "plonky3": {
+      "passed": true,
+      "directory": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/compact-recovery-2026-12-05/library-builds/plonky3",
+      "receipt": {
+        "command": [
+          "cargo",
+          "+1.99.0",
+          "build",
+          "-p",
+          "plonky3-adapter",
+          "--release",
+          "--lib",
+          "--locked",
+          "--offline",
+          "-j",
+          "1"
+        ],
+        "cwd": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/recovery-profiles-2026-12-05/source/libs/mopro",
+        "timeout_seconds": 900,
+        "memory_limit_bytes": 10737418240,
+        "host_before": {
+          "unix_time": 1796481609.1209579,
+          "commands": [
+            {
+              "command": [
+                "/usr/bin/vm_stat"
+              ],
+              "returncode": 0,
+              "stdout": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                                    97885.\nPages active:                                 351077.\nPages inactive:                               345023.\nPages speculative:                              5844.\nPages throttled:                                   0.\nPages wired down:                             115790.\nPages purgeable:                                3149.\n\"Translation faults\":                      294644417.\nPages copy-on-write:                        28658071.\nPages zero filled:                         155172763.\nPages reactivated:                          14493075.\nPages purged:                                 718356.\nFile-backed pages:                            150249.\nAnonymous pages:                              551695.\nPages stored in compressor:                   649876.\nPages occupied by compressor:                  93152.\nDecompressions:                             23161255.\nCompressions:                               30496171.\nPageins:                                     3269673.\nPageouts:                                      24274.\nSwapins:                                      392634.\nSwapouts:                                     715823.\n",
+              "stderr": ""
+            },
+            {
+              "command": [
+                "/usr/sbin/sysctl",
+                "vm.swapusage"
+              ],
+              "returncode": 0,
+              "stdout": "vm.swapusage: total = 6144.00M  used = 4481.06M  free = 1662.94M  (encrypted)\n",
+              "stderr": ""
+            },
+            {
+              "command": [
+                "/usr/bin/memory_pressure",
+                "-Q"
+              ],
+              "returncode": 0,
+              "stdout": "The system has 17179869184 (1048576 pages with a page size of 16384).\nSystem-wide memory free percentage: 79%\n",
+              "stderr": ""
+            }
+          ]
+        },
+        "returncode": 0,
+        "reason": null,
+        "elapsed_seconds": 19.697466624995286,
+        "observed_group_rss_bytes": 809713664,
+        "observed_group_footprint_bytes": 621479688,
+        "host_after": {
+          "unix_time": 1796481628.827096,
+          "commands": [
+            {
+              "command": [
+                "/usr/bin/vm_stat"
+              ],
+              "returncode": 0,
+              "stdout": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                                    77544.\nPages active:                                 358778.\nPages inactive:                               349587.\nPages speculative:                             12293.\nPages throttled:                                   0.\nPages wired down:                             117349.\nPages purgeable:                                3025.\n\"Translation faults\":                      294865564.\nPages copy-on-write:                        28672615.\nPages zero filled:                         155327861.\nPages reactivated:                          14493081.\nPages purged:                                 718364.\nFile-backed pages:                            167362.\nAnonymous pages:                              553296.\nPages stored in compressor:                   649554.\nPages occupied by compressor:                  93064.\nDecompressions:                             23161576.\nCompressions:                               30496171.\nPageins:                                     3283820.\nPageouts:                                      24274.\nSwapins:                                      392662.\nSwapouts:                                     715823.\n",
+              "stderr": ""
+            },
+            {
+              "command": [
+                "/usr/sbin/sysctl",
+                "vm.swapusage"
+              ],
+              "returncode": 0,
+              "stdout": "vm.swapusage: total = 6144.00M  used = 4481.06M  free = 1662.94M  (encrypted)\n",
+              "stderr": ""
+            },
+            {
+              "command": [
+                "/usr/bin/memory_pressure",
+                "-Q"
+              ],
+              "returncode": 0,
+              "stdout": "The system has 17179869184 (1048576 pages with a page size of 16384).\nSystem-wide memory free percentage: 79%\n",
+              "stderr": ""
+            }
+          ]
+        }
+      },
+      "receipt_sha256": "96ff76b6d142209e0a2cf6f4740ba8c5dcaae2c90d3380c0424f14c45cfc37a6",
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_sha256": "caedf50a9d28649ca0da8e5a7dccf7a6a1fbc9c466dbe5604cedf3e7f0d16dcc"
+    },
+    "binius-spartan": {
+      "passed": true,
+      "directory": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/compact-recovery-2026-12-05/library-builds/binius",
+      "receipt": {
+        "command": [
+          "cargo",
+          "+1.99.0",
+          "build",
+          "--release",
+          "--lib",
+          "--locked",
+          "--offline",
+          "-j",
+          "1"
+        ],
+        "cwd": "/Users/danielhalachev/ArchitectureClub/ShorStop/benchmarks/recovery-profiles-2026-12-05/source/libs/mopro/binius-recovery-experiment",
+        "timeout_seconds": 900,
+        "memory_limit_bytes": 10737418240,
+        "host_before": {
+          "unix_time": 1796481628.8354938,
+          "commands": [
+            {
+              "command": [
+                "/usr/bin/vm_stat"
+              ],
+              "returncode": 0,
+              "stdout": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                                    77557.\nPages active:                                 358781.\nPages inactive:                               349587.\nPages speculative:                             12294.\nPages throttled:                                   0.\nPages wired down:                             117349.\nPages purgeable:                                3025.\n\"Translation faults\":                      294866961.\nPages copy-on-write:                        28672971.\nPages zero filled:                         155328009.\nPages reactivated:                          14493081.\nPages purged:                                 718364.\nFile-backed pages:                            167363.\nAnonymous pages:                              553299.\nPages stored in compressor:                   649554.\nPages occupied by compressor:                  93064.\nDecompressions:                             23161576.\nCompressions:                               30496171.\nPageins:                                     3283823.\nPageouts:                                      24274.\nSwapins:                                      392662.\nSwapouts:                                     715823.\n",
+              "stderr": ""
+            },
+            {
+              "command": [
+                "/usr/sbin/sysctl",
+                "vm.swapusage"
+              ],
+              "returncode": 0,
+              "stdout": "vm.swapusage: total = 6144.00M  used = 4481.06M  free = 1662.94M  (encrypted)\n",
+              "stderr": ""
+            },
+            {
+              "command": [
+                "/usr/bin/memory_pressure",
+                "-Q"
+              ],
+              "returncode": 0,
+              "stdout": "The system has 17179869184 (1048576 pages with a page size of 16384).\nSystem-wide memory free percentage: 79%\n",
+              "stderr": ""
+            }
+          ]
+        },
+        "returncode": 0,
+        "reason": null,
+        "elapsed_seconds": 21.732215042000462,
+        "observed_group_rss_bytes": 1004158976,
+        "observed_group_footprint_bytes": 836192176,
+        "host_after": {
+          "unix_time": 1796481650.574864,
+          "commands": [
+            {
+              "command": [
+                "/usr/bin/vm_stat"
+              ],
+              "returncode": 0,
+              "stdout": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                                    57389.\nPages active:                                 370042.\nPages inactive:                               359724.\nPages speculative:                             15882.\nPages throttled:                                   0.\nPages wired down:                             113188.\nPages purgeable:                                7880.\n\"Translation faults\":                      295222592.\nPages copy-on-write:                        28689026.\nPages zero filled:                         155591954.\nPages reactivated:                          14493199.\nPages purged:                                 718445.\nFile-backed pages:                            174102.\nAnonymous pages:                              571546.\nPages stored in compressor:                   647562.\nPages occupied by compressor:                  92480.\nDecompressions:                             23162982.\nCompressions:                               30496171.\nPageins:                                     3288000.\nPageouts:                                      24274.\nSwapins:                                      392674.\nSwapouts:                                     715823.\n",
+              "stderr": ""
+            },
+            {
+              "command": [
+                "/usr/sbin/sysctl",
+                "vm.swapusage"
+              ],
+              "returncode": 0,
+              "stdout": "vm.swapusage: total = 6144.00M  used = 4481.06M  free = 1662.94M  (encrypted)\n",
+              "stderr": ""
+            },
+            {
+              "command": [
+                "/usr/bin/memory_pressure",
+                "-Q"
+              ],
+              "returncode": 0,
+              "stdout": "The system has 17179869184 (1048576 pages with a page size of 16384).\nSystem-wide memory free percentage: 79%\n",
+              "stderr": ""
+            }
+          ]
+        }
+      },
+      "receipt_sha256": "6d245ead00b96869cdcf7a94507f8712736e94d4e5fab72851a92172a4f2b394",
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_sha256": "343a09f7becce906e550c8cc72067750a5379e11fa9cacff5a183106c07f347a"
+    }
+  }
+}

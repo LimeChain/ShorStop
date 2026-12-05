@@ -1,0 +1,8 @@
+{
+  "archive": "recovery-profiles-frozen-source.zip",
+  "sha256": "f3a7d9c92bd516f15ddf2dbfe7a6b19b7f2e69af998edf1212f4833406c83137",
+  "bytes": 329289,
+  "base_commit": "13d691d772d1c9579f175dcd313b9d6563617a1a",
+  "source_files": 76,
+  "contents": "Only allowlisted source files and source hashes; no executable, proof, log or local runtime state."
+}
