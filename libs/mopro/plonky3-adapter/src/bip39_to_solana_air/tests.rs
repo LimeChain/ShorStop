@@ -36,3 +36,21 @@ fn witness_pv_concatenates_address_pq_blockhash() {
         );
     }
 }
+
+#[test]
+fn composition_padding_has_no_semantic_selector() {
+    use crate::bip39_to_solana_air::air::Bip39ToSolanaAir;
+    use p3_air::BaseAir;
+    use p3_matrix::Matrix;
+    let witness = generate_bip39_to_solana_witness::<Val>(&[1; 32], &[2; 32], &[3; 32]);
+    let prep = <Bip39ToSolanaAir as BaseAir<Val>>::preprocessed_trace(&Bip39ToSolanaAir).unwrap();
+    assert_eq!(witness.trace.height(), 256);
+    assert_eq!(prep.height(), witness.trace.height());
+    assert_eq!(prep.values[0].as_canonical_u32(), 1);
+    assert!(prep.values[1..]
+        .iter()
+        .all(|cell| cell.as_canonical_u32() == 0));
+    assert!(witness.trace.values[witness.trace.width..]
+        .iter()
+        .all(|cell| cell.as_canonical_u32() == 0));
+}

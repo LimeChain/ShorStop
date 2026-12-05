@@ -79,14 +79,14 @@ fn assert_prove_or_verify_rejects(
         &config,
         &mut inputs.airs,
         &[ED25519_EXT_TRACE_LOG_HEIGHT, RANGE_CHECK_EXT_TABLE_LOG_HEIGHT],
-    );
+    ).expect("valid STARK proving inputs");
     let traces = [&inputs.ed25519_trace, &inputs.range_check_trace];
     let public_values_per_instance =
         [inputs.ed25519_public_values.clone(), Vec::<Val>::new()];
 
     let common = &prover_data.common;
     let instances =
-        StarkInstance::new_multiple(&inputs.airs, &traces, &public_values_per_instance, common);
+        StarkInstance::new_multiple(&inputs.airs, &traces, &public_values_per_instance);
 
     // Silence the panic message — it would otherwise dump the failed
     // constraint indices to stderr on every soundness run, drowning
@@ -103,7 +103,8 @@ fn assert_prove_or_verify_rejects(
         Err(_panic_payload) => {}
         // Release-mode reject path: prover produced a proof; verifier
         // must reject it.
-        Ok(proof) => {
+        Ok(Err(_prover_error)) => {}
+        Ok(Ok(proof)) => {
             let public_values =
                 vec![inputs.ed25519_public_values, Vec::<Val>::new()];
             let verify_result =

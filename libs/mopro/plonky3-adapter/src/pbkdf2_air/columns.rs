@@ -60,16 +60,17 @@ impl<T> BorrowMut<Pbkdf2AirCols<T>> for [T] {
 #[repr(C)]
 pub struct Pbkdf2AirPreprocessedCols<T> {
     pub iter_index: T,
+    pub is_real: T,
+    pub is_real_transition: T,
+    pub is_last_real: T,
 }
 
-pub const NUM_PBKDF2_AIR_PREPROCESSED_COLS: usize =
-    size_of::<Pbkdf2AirPreprocessedCols<u8>>();
+pub const NUM_PBKDF2_AIR_PREPROCESSED_COLS: usize = size_of::<Pbkdf2AirPreprocessedCols<u8>>();
 
 impl<T> Borrow<Pbkdf2AirPreprocessedCols<T>> for [T] {
     fn borrow(&self) -> &Pbkdf2AirPreprocessedCols<T> {
         debug_assert_eq!(self.len(), NUM_PBKDF2_AIR_PREPROCESSED_COLS);
-        let (prefix, shorts, suffix) =
-            unsafe { self.align_to::<Pbkdf2AirPreprocessedCols<T>>() };
+        let (prefix, shorts, suffix) = unsafe { self.align_to::<Pbkdf2AirPreprocessedCols<T>>() };
         debug_assert!(prefix.is_empty(), "alignment mismatch");
         debug_assert!(suffix.is_empty(), "alignment mismatch");
         debug_assert_eq!(shorts.len(), 1);

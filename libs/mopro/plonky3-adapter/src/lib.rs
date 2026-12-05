@@ -14,6 +14,11 @@
 
 pub mod batched_air;
 pub mod bip39_to_solana;
+pub mod solana_address;
+pub mod private_links;
+pub mod chain_layout;
+#[cfg(test)]
+mod corrected_fixture_data;
 pub mod bip39_to_solana_air;
 pub mod ed25519_air;
 pub mod hmac_air;
@@ -24,6 +29,12 @@ pub mod slip10_air;
 
 #[cfg(test)]
 mod bench_split;
+
+#[cfg(test)]
+#[path = "../../../../scripts/plonky3_upgrade_bench.rs"]
+mod upgrade_bench;
+
+mod lookup_compat;
 
 use core::borrow::Borrow;
 
@@ -188,16 +199,36 @@ fn generate_trace<F: PrimeField64>(a: u64, b: u64, n: usize) -> RowMajorMatrix<F
 }
 
 fn make_config() -> Cfg {
+    // Never use the deterministic public setup configuration for private traces.
+    make_config_with_rngs(fresh_secure_rng(), fresh_secure_rng(), fresh_secure_rng())
+}
+
+/// Public-only preprocessing profile `shorstop-pp-v3-p3-0.8`.
+/// These distinct 32-byte ASCII ChaCha seeds are public domain separators,
+/// not secret entropy. Changing a seed or the construction order
+/// changes the public setup root and therefore the circuit profile.
+/// Construct the input and FRI MMCS separately so stream separation does not
+/// depend on engine-specific RNG clone behavior. Always use a fresh config.
+fn make_public_preprocessing_config() -> Cfg {
+    make_config_with_rngs(
+        SecureRng::from_seed(*b"ShorStop public PP v3 MMCS seed!"),
+        SecureRng::from_seed(*b"ShorStop public PP v3 FRI  seed!"),
+        SecureRng::from_seed(*b"ShorStop public PP v3 MASK seed!"),
+    )
+}
+
+fn make_config_with_rngs(mmcs_rng: SecureRng, fri_rng: SecureRng, mask_rng: SecureRng) -> Cfg {
     let byte_hash = ByteHash {};
     let u64_hash = U64Hash::new(KeccakF {});
     let field_hash = FieldHash::new(u64_hash);
     let compress = MyCompress::new(u64_hash);
 
     // The MMCS RNG salts each Merkle leaf; the PCS RNG masks the trace.
-    // Independent seeds so the two streams don't share state. Each is a
-    // ChaCha-based CSPRNG seeded once from OS entropy (see SecureRng doc).
-    let val_mmcs = ValMmcs::new(field_hash, compress, 0, fresh_secure_rng());
-    let challenge_mmcs = ChallengeMmcs::new(val_mmcs.clone());
+    // Separate ChaCha streams are supplied by the private or public-only
+    // constructor above; all protocol parameters stay identical.
+    let val_mmcs = ValMmcs::new(field_hash.clone(), compress.clone(), 0, mmcs_rng);
+    let fri_mmcs = ValMmcs::new(field_hash, compress, 0, fri_rng);
+    let challenge_mmcs = ChallengeMmcs::new(fri_mmcs);
     let dft = Dft::default();
     // FRI parameters chosen so the FRI-query soundness term clears
     // 128-bit post-quantum security under two strong interpretations
@@ -231,10 +262,11 @@ fn make_config() -> Cfg {
         max_log_arity: 1,
         num_queries: 78,
         commit_proof_of_work_bits: 0,
+        batch_proof_of_work_bits: 0,
         query_proof_of_work_bits: 24,
         mmcs: challenge_mmcs,
     };
-    let pcs = Pcs::new(dft, val_mmcs, fri_params, 4, fresh_secure_rng());
+    let pcs = Pcs::new(dft, val_mmcs, fri_params, 4, mask_rng);
     let challenger = Challenger::from_hasher(vec![], byte_hash);
     Cfg::new(pcs, challenger)
 }
@@ -252,6 +284,14 @@ struct EncodedProof {
 pub enum Plonky3Error {
     #[error("num_steps must be a power of two and >= 4")]
     BadStepCount,
+    #[error("input error: {0}")]
+    Input(String),
+    #[error("setup error: {0}")]
+    Setup(String),
+    #[error("verification error: {0}")]
+    Verify(String),
+    #[error("prove error: {0}")]
+    Prove(String),
     #[error("encode error: {0}")]
     Encode(String),
     #[error("decode error: {0}")]
@@ -274,7 +314,7 @@ pub fn prove_fibonacci(num_steps: u32) -> Result<Vec<u8>, Plonky3Error> {
     let pis = vec![Val::ZERO, Val::ONE, final_right];
 
     let config = make_config();
-    let proof = prove(&config, &FibonacciAir, trace, &pis);
+    let proof = prove(&config, &FibonacciAir, trace, &pis).map_err(|e| Plonky3Error::Prove(format!("{e:?}")))?;
 
     let proof_bytes =
         postcard::to_allocvec(&proof).map_err(|e| Plonky3Error::Encode(e.to_string()))?;
@@ -306,7 +346,7 @@ pub fn prove_keccak_perms(num_perms: u32) -> Result<Vec<u8>, Plonky3Error> {
     let trace = generate_trace_rows::<Val>(inputs, 1);
 
     let config = make_config();
-    let proof = prove(&config, &KeccakAir {}, trace, &[]);
+    let proof = prove(&config, &KeccakAir {}, trace, &[]).map_err(|e| Plonky3Error::Prove(format!("{e:?}")))?;
     postcard::to_allocvec(&proof).map_err(|e| Plonky3Error::Encode(e.to_string()))
 }
 
@@ -336,7 +376,7 @@ pub fn prove_sha512_compressions(num_compressions: u32) -> Result<Vec<u8>, Plonk
     let trace = sha512_air::generation::generate_trace::<Val>(&inputs);
 
     let config = make_config();
-    let proof = prove(&config, &sha512_air::air::Sha512Air::default(), trace, &[]);
+    let proof = prove(&config, &sha512_air::air::Sha512Air::default(), trace, &[]).map_err(|e| Plonky3Error::Prove(format!("{e:?}")))?;
     postcard::to_allocvec(&proof).map_err(|e| Plonky3Error::Encode(e.to_string()))
 }
 
@@ -348,7 +388,7 @@ pub fn prove_sha512_compressions(num_compressions: u32) -> Result<Vec<u8>, Plonk
 fn prove_sha512_one_fixed(input: ([u64; 8], [u64; 16])) -> Result<Vec<u8>, Plonky3Error> {
     let trace = sha512_air::generation::generate_trace::<Val>(&[input]);
     let config = make_config();
-    let proof = prove(&config, &sha512_air::air::Sha512Air::default(), trace, &[]);
+    let proof = prove(&config, &sha512_air::air::Sha512Air::default(), trace, &[]).map_err(|e| Plonky3Error::Prove(format!("{e:?}")))?;
     postcard::to_allocvec(&proof).map_err(|e| Plonky3Error::Encode(e.to_string()))
 }
 

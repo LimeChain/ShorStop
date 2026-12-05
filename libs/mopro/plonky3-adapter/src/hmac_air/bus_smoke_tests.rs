@@ -39,9 +39,10 @@ use p3_air::symbolic::{AirLayout, SymbolicAirBuilder};
 use p3_air::{Air, AirBuilder, BaseAir, SymbolicExpression, WindowAccess};
 use p3_batch_stark::{prove_batch, verify_batch, ProverData, StarkInstance};
 use p3_field::{Field, PrimeCharacteristicRing};
-use p3_lookup::lookup_traits::{Direction, Kind, Lookup};
-use p3_lookup::LookupAir;
+use crate::lookup_compat::{Direction, Kind, Lookup};
+use crate::lookup_compat::LookupAir;
 use p3_matrix::dense::RowMajorMatrix;
+use p3_matrix::Matrix;
 
 use crate::hmac_air::helpers::compression_tuple;
 use crate::sha512_air::air::Sha512Air;
@@ -189,6 +190,15 @@ impl<F: PrimeCharacteristicRing + Clone + Send + Sync> BaseAir<F> for BusBatched
         }
     }
 
+    fn preprocessed_width(&self) -> usize {
+        match self {
+            Self::Sha512(inner) => <Sha512Air as BaseAir<F>>::preprocessed_width(inner),
+            Self::MirrorConsumer(inner) => {
+                <Sha512MirrorConsumerAir as BaseAir<F>>::preprocessed_width(inner)
+            }
+        }
+    }
+
     fn preprocessed_trace(&self) -> Option<RowMajorMatrix<F>> {
         match self {
             Self::Sha512(inner) => <Sha512Air as BaseAir<F>>::preprocessed_trace(inner),
@@ -214,11 +224,12 @@ impl<F: PrimeCharacteristicRing + Clone + Send + Sync> BaseAir<F> for BusBatched
     }
 }
 
-impl<AB: AirBuilder> Air<AB> for BusBatchedAir
+impl<AB: p3_lookup::InteractionBuilder> Air<AB> for BusBatchedAir
 where
-    AB::F: Clone + Send + Sync,
+    AB::F: Field + Clone + Send + Sync,
 {
     fn eval(&self, builder: &mut AB) {
+        crate::lookup_compat::eval_lookups(self, builder);
         match self {
             Self::Sha512(inner) => <Sha512Air as Air<AB>>::eval(inner, builder),
             Self::MirrorConsumer(inner) => {
@@ -294,10 +305,6 @@ fn build_mirror_trace_from_sha_trace(sha_trace: &RowMajorMatrix<Val>) -> RowMajo
 /// 1:1 sender / receiver multiset balance trivial.
 const SMOKE_NUM_COMPRESSIONS: usize = 8;
 
-/// `log2(SMOKE_NUM_COMPRESSIONS) + 1` (the `+ 1` is the is_zk hiding
-/// extension; matches the Ed25519 prove/verify tests' convention).
-const SMOKE_EXT_LOG_HEIGHT: usize = 3 + 1;
-
 /// Eight distinct `(h_in, block)` inputs. `h_in[0]` walks `SHA512_IV[0]`
 /// by `i` so each row's tuple is unique on the bus — a degenerate
 /// "all rows equal" set would still pass multiset equality but would
@@ -318,12 +325,40 @@ fn distinct_smoke_inputs() -> Vec<([u64; STATE_WORDS], [u64; BLOCK_WORDS])> {
 
 #[test]
 fn sha512_sender_and_mirror_receiver_balance_on_bus() {
-    let inputs = distinct_smoke_inputs();
+    assert_mirror_bus_balances(distinct_smoke_inputs(), false);
+}
+
+/// Exercise the 0.8 interaction bridge with matrices large enough for hiding.
+#[test]
+fn sha512_lookup_compat_roundtrip_256() {
+    let fixtures = distinct_smoke_inputs();
+    let inputs = (0..256).map(|i| fixtures[i % fixtures.len()]).collect();
+    assert_mirror_bus_balances(inputs, false);
+}
+
+/// The bridge must reject a receiver tuple missing from the sender multiset.
+#[test]
+fn sha512_lookup_compat_rejects_unbalanced_bus_256() {
+    let fixtures = distinct_smoke_inputs();
+    let inputs = (0..256).map(|i| fixtures[i % fixtures.len()]).collect();
+    assert_mirror_bus_balances(inputs, true);
+}
+
+fn assert_mirror_bus_balances(
+    inputs: Vec<([u64; STATE_WORDS], [u64; BLOCK_WORDS])>,
+    corrupt_receiver: bool,
+) {
+    let num_compressions = inputs.len();
+    let ext_log_height = crate::chain_layout::trace_height(num_compressions).ilog2() as usize + 1;
     let sha_trace = generate_sha512_trace::<Val>(&inputs);
-    let mirror_trace = build_mirror_trace_from_sha_trace(&sha_trace);
+    let mut mirror_trace = build_mirror_trace_from_sha_trace(&sha_trace);
+    if corrupt_receiver {
+        // Mirror AIR has no row constraints, so rejection must come from the bus.
+        mirror_trace.values[0] += Val::ONE;
+    }
 
     let mut airs = [
-        BusBatchedAir::Sha512(Sha512Air::new(SMOKE_NUM_COMPRESSIONS)),
+        BusBatchedAir::Sha512(Sha512Air::new(sha_trace.height())),
         BusBatchedAir::MirrorConsumer(Sha512MirrorConsumerAir),
     ];
 
@@ -331,18 +366,23 @@ fn sha512_sender_and_mirror_receiver_balance_on_bus() {
     let prover_data = ProverData::from_airs_and_degrees(
         &config,
         &mut airs,
-        &[SMOKE_EXT_LOG_HEIGHT, SMOKE_EXT_LOG_HEIGHT],
-    );
+        &[ext_log_height, ext_log_height],
+    ).expect("valid STARK proving inputs");
 
     let traces = [&sha_trace, &mirror_trace];
     let public_values_per_instance = [Vec::<Val>::new(), Vec::<Val>::new()];
 
     let common = &prover_data.common;
     let instances =
-        StarkInstance::new_multiple(&airs, &traces, &public_values_per_instance, common);
+        StarkInstance::new_multiple(&airs, &traces, &public_values_per_instance);
     let proof = prove_batch(&config, &instances, &prover_data);
+    if corrupt_receiver && proof.is_err() {
+        return;
+    }
+    let proof = proof.expect("valid STARK proving inputs");
 
     let public_values = vec![Vec::<Val>::new(), Vec::<Val>::new()];
-    verify_batch(&config, &airs, &proof, &public_values, common)
-        .expect("honest sender + matching receiver must pass batched verify");
+    let verified = verify_batch(&config, &airs, &proof, &public_values, common);
+    assert_eq!(verified.is_ok(), !corrupt_receiver,
+        "bus verification must accept exactly the matching multiset: {verified:?}");
 }

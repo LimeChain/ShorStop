@@ -12,11 +12,11 @@
 
 use core::borrow::Borrow;
 
+use crate::lookup_compat::LookupAir;
+use crate::lookup_compat::{Direction, Kind, Lookup};
 use p3_air::symbolic::{AirLayout, SymbolicAirBuilder};
 use p3_air::{Air, AirBuilder, BaseAir, SymbolicExpression, WindowAccess};
 use p3_field::{Field, PrimeCharacteristicRing};
-use p3_lookup::lookup_traits::{Direction, Kind, Lookup};
-use p3_lookup::LookupAir;
 use p3_matrix::dense::RowMajorMatrix;
 
 use crate::sha512_air::columns::{
@@ -70,6 +70,14 @@ impl<F: PrimeCharacteristicRing + Clone + Send + Sync> BaseAir<F> for Sha512Air 
         Some(3)
     }
 
+    fn preprocessed_width(&self) -> usize {
+        if self.num_real_rows == 0 {
+            0
+        } else {
+            NUM_SHA512_PREPROCESSED_COLS
+        }
+    }
+
     fn preprocessed_trace(&self) -> Option<RowMajorMatrix<F>> {
         // Standalone path (`prove`/`verify` from p3-uni-stark) constructs
         // `Sha512Air::default()` (`num_real_rows = 0`) and ignores
@@ -84,8 +92,13 @@ impl<F: PrimeCharacteristicRing + Clone + Send + Sync> BaseAir<F> for Sha512Air 
         // selector mirrors that pattern: 1 for the original rows, 0 for
         // the padding tail. Multiset equality on the bus then ignores
         // the padding rows (`docs/pipeline-spec.md` §5.7).
-        let padded_height = self.num_real_rows.next_power_of_two();
-        let mut values = vec![F::ZERO; padded_height * NUM_SHA512_PREPROCESSED_COLS];
+        let padded_height = crate::chain_layout::trace_height(self.num_real_rows);
+        let mut values =
+            vec![
+                F::ZERO;
+                crate::chain_layout::checked_product(padded_height, NUM_SHA512_PREPROCESSED_COLS)
+                    .expect("trace allocation size")
+            ];
         for row_index in 0..self.num_real_rows {
             values[row_index * NUM_SHA512_PREPROCESSED_COLS] = F::ONE;
         }
@@ -576,18 +589,14 @@ impl<F: Field> LookupAir<F> for Sha512Air {
                 h_out_bits.push(main_local.h_out[state_word_index][bit_index].into());
             }
         }
-        let tuple = crate::hmac_air::helpers::compression_tuple::<F>(
-            &h_in_limbs,
-            &block_bits,
-            &h_out_bits,
-        );
+        let tuple =
+            crate::hmac_air::helpers::compression_tuple::<F>(&h_in_limbs, &block_bits, &h_out_bits);
 
         // Multiplicity = preprocessed `is_real_compression_row` selector
         // (1 on real rows, 0 on padding). Padding rows are functionally
         // valid compressions but must not appear on the bus
         // (pipeline-spec.md §5.7).
-        let multiplicity: SymbolicExpression<F> =
-            preprocessed_local.is_real_compression_row.into();
+        let multiplicity: SymbolicExpression<F> = preprocessed_local.is_real_compression_row.into();
 
         let lookup_inputs: [(Vec<SymbolicExpression<F>>, SymbolicExpression<F>, Direction); 1] =
             [(tuple, multiplicity, Direction::Send)];
@@ -713,7 +722,7 @@ mod tests {
             let air = Sha512Air::new(num_real);
             let trace = <Sha512Air as BaseAir<BabyBear>>::preprocessed_trace(&air)
                 .expect("Sha512Air::new(>0) must return Some");
-            let expected_height = num_real.next_power_of_two();
+            let expected_height = crate::chain_layout::trace_height(num_real);
             assert_eq!(trace.height(), expected_height, "n={num_real}");
             assert_eq!(trace.width(), NUM_SHA512_PREPROCESSED_COLS);
             for row_index in 0..expected_height {
@@ -736,7 +745,11 @@ mod tests {
     fn lookup_tuple_length_is_128() {
         let mut air = Sha512Air::default();
         let lookups = <Sha512Air as LookupAir<BabyBear>>::get_lookups(&mut air);
-        assert_eq!(lookups.len(), 1, "Sha512Air must register exactly one Lookup");
+        assert_eq!(
+            lookups.len(),
+            1,
+            "Sha512Air must register exactly one Lookup"
+        );
         let lookup = &lookups[0];
         // One outer entry (the canonical compression tuple).
         assert_eq!(lookup.element_exprs.len(), 1, "exactly one outer entry");
@@ -749,7 +762,7 @@ mod tests {
         // The bus name must match the canonical constant; receivers
         // pair on this exact string.
         match &lookup.kind {
-            p3_lookup::lookup_traits::Kind::Global(name) => {
+            crate::lookup_compat::Kind::Global(name) => {
                 assert_eq!(name, SHA512_COMPRESSIONS_BUS_NAME);
             }
             other => panic!("expected Global bus, got {other:?}"),

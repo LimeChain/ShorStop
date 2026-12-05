@@ -82,11 +82,11 @@
 use core::borrow::{Borrow, BorrowMut};
 use core::mem::size_of;
 
+use crate::lookup_compat::LookupAir;
+use crate::lookup_compat::{Direction, Kind, Lookup};
 use p3_air::symbolic::{AirLayout, SymbolicAirBuilder};
 use p3_air::{Air, AirBuilder, BaseAir, SymbolicExpression, WindowAccess};
 use p3_field::{Field, PrimeCharacteristicRing, PrimeField64};
-use p3_lookup::lookup_traits::{Direction, Kind, Lookup};
-use p3_lookup::LookupAir;
 use p3_matrix::dense::RowMajorMatrix;
 
 use crate::hmac_air::constants::{IPAD_BYTE, OPAD_BYTE};
@@ -103,7 +103,7 @@ use crate::sha512_air::constants::{
 pub const NUM_SLIP10_STEPS: usize = 5;
 pub const ROWS_PER_HMAC: usize = 4;
 pub const NUM_REAL_SLIP10_ROWS: usize = NUM_SLIP10_STEPS * ROWS_PER_HMAC;
-pub const SLIP10_TRACE_HEIGHT: usize = NUM_REAL_SLIP10_ROWS.next_power_of_two();
+pub const SLIP10_TRACE_HEIGHT: usize = 256;
 
 /// Bit count of the Ed25519 private scalar that SLIP-0010's last step
 /// produces: 32 bytes × 8 bits = 256 bits.
@@ -342,18 +342,30 @@ const fn byte_flat_to_word_flat(byte_flat_bit: usize) -> usize {
 #[derive(Clone, Default, Debug)]
 pub struct Slip10HmacAir {
     num_lookups: usize,
+    mode: crate::private_links::LinkMode,
 }
 
+impl Slip10HmacAir {
+    pub fn new_private() -> Self {
+        Self {
+            mode: crate::private_links::LinkMode::PrivateBus,
+            ..Self::default()
+        }
+    }
+}
 impl<F: PrimeCharacteristicRing + Clone + Send + Sync> BaseAir<F> for Slip10HmacAir {
     fn width(&self) -> usize {
         NUM_SLIP10_HMAC_COLS
     }
 
     fn max_constraint_degree(&self) -> Option<usize> {
-        // Most constraints are degree-1 (selector × diff). The LogUp
-        // transition is degree 2 (one outer entry, deg-1 multiplicity).
-        // Cap at 3 with headroom.
-        Some(3)
+        // Infer the degree: transition selectors multiply two fixed role
+        // columns and a witness difference, plus the transition selector.
+        None
+    }
+
+    fn preprocessed_width(&self) -> usize {
+        NUM_SLIP10_HMAC_PREPROCESSED_COLS
     }
 
     fn preprocessed_trace(&self) -> Option<RowMajorMatrix<F>> {
@@ -415,7 +427,11 @@ impl<F: PrimeCharacteristicRing + Clone + Send + Sync> BaseAir<F> for Slip10Hmac
     }
 
     fn num_public_values(&self) -> usize {
-        NUM_PUBLIC_VALUES
+        if self.mode == crate::private_links::LinkMode::PrivateBus {
+            16
+        } else {
+            NUM_PUBLIC_VALUES
+        }
     }
 }
 
@@ -448,15 +464,7 @@ where
         let prev_priv_carrier_next = next.prev_step_priv_carrier_bits;
 
         // Public values snapshot.
-        let public_values_snapshot: [AB::PublicVar; NUM_PUBLIC_VALUES] = {
-            let public_values = builder.public_values();
-            debug_assert_eq!(public_values.len(), NUM_PUBLIC_VALUES);
-            let mut snapshot = [public_values[0]; NUM_PUBLIC_VALUES];
-            for i in 0..NUM_PUBLIC_VALUES {
-                snapshot[i] = public_values[i];
-            }
-            snapshot
-        };
+        let public_values_snapshot = builder.public_values().to_vec();
 
         // Selectors as Expr.
         let is_ipad_pre: AB::Expr = preprocessed_local.is_ipad_pre.into();
@@ -628,23 +636,24 @@ where
         // Master inner msg portion: bind block_bits to seed_packed PV
         // per limb. For each (word, limb), pack the 16 corresponding
         // block_bits (in byte-flat layout) and equate to the PV.
-        for word_idx in 0..STATE_WORDS {
-            for limb_index in 0..U64_LIMBS {
-                let mut limb_expr: AB::Expr = AB::Expr::ZERO;
-                for bit_in_limb in 0..BITS_PER_LIMB {
-                    let word_flat_bit =
-                        word_idx * WORD_BITS + limb_index * BITS_PER_LIMB + bit_in_limb;
-                    let block_bit_idx = word_flat_to_byte_flat(word_flat_bit);
-                    let block_bit: AB::Expr = block_bits_local[block_bit_idx].into();
-                    let pow = AB::Expr::from_u32(1u32 << bit_in_limb);
-                    limb_expr = limb_expr + pow * block_bit;
+        if self.mode == crate::private_links::LinkMode::PublicValues {
+            for word_idx in 0..STATE_WORDS {
+                for limb_index in 0..U64_LIMBS {
+                    let mut limb_expr: AB::Expr = AB::Expr::ZERO;
+                    for bit_in_limb in 0..BITS_PER_LIMB {
+                        let word_flat_bit =
+                            word_idx * WORD_BITS + limb_index * BITS_PER_LIMB + bit_in_limb;
+                        let block_bit_idx = word_flat_to_byte_flat(word_flat_bit);
+                        let block_bit: AB::Expr = block_bits_local[block_bit_idx].into();
+                        let pow = AB::Expr::from_u32(1u32 << bit_in_limb);
+                        limb_expr = limb_expr + pow * block_bit;
+                    }
+                    let pv_index = word_idx * U64_LIMBS + limb_index;
+                    let pv: AB::Expr = public_values_snapshot[pv_index].into();
+                    builder.assert_zero(master_inner_selector.clone() * (pv - limb_expr));
                 }
-                let pv_index = word_idx * U64_LIMBS + limb_index;
-                let pv: AB::Expr = public_values_snapshot[pv_index].into();
-                builder.assert_zero(master_inner_selector.clone() * (pv - limb_expr));
             }
         }
-
         // (12) Non-master inner block construction (rows 5, 9, 13, 17):
         // byte 0 = 0x00, bytes 1..33 = prev_priv (byte-flat from carrier),
         // bytes 33..37 = path_index (preprocessed BE bytes),
@@ -720,14 +729,30 @@ where
             }
 
             let purpose_pv_byte: AB::Expr =
-                public_values_snapshot[PURPOSE_BE_PV_OFFSET + path_byte_offset].into();
+                public_values_snapshot[if self.mode == crate::private_links::LinkMode::PrivateBus {
+                    path_byte_offset
+                } else {
+                    PURPOSE_BE_PV_OFFSET + path_byte_offset
+                }]
+                .into();
             builder.assert_zero(is_step_1_inner.clone() * (purpose_pv_byte - packed_byte.clone()));
 
             let coin_type_pv_byte: AB::Expr =
-                public_values_snapshot[COIN_TYPE_BE_PV_OFFSET + path_byte_offset].into();
+                public_values_snapshot[if self.mode == crate::private_links::LinkMode::PrivateBus {
+                    4 + path_byte_offset
+                } else {
+                    COIN_TYPE_BE_PV_OFFSET + path_byte_offset
+                }]
+                .into();
             builder
                 .assert_zero(is_step_2_inner.clone() * (coin_type_pv_byte - packed_byte.clone()));
 
+            if self.mode == crate::private_links::LinkMode::PrivateBus {
+                let account: AB::Expr = public_values_snapshot[8 + path_byte_offset].into();
+                let change: AB::Expr = public_values_snapshot[12 + path_byte_offset].into();
+                builder.assert_zero(is_step_3_inner.clone() * (account - packed_byte.clone()));
+                builder.assert_zero(is_step_4_inner.clone() * (change - packed_byte.clone()));
+            }
             let committed_path_byte: AB::Expr = account_change_byte_be[path_byte_offset].into();
             builder.assert_zero(
                 is_step_3_inner.clone() * (committed_path_byte.clone() - packed_byte.clone()),
@@ -747,7 +772,11 @@ where
         let hardening_bit_idx = path_byte_block_offset * 8 + 7;
         let hardening_bit: AB::Expr = block_bits_local[hardening_bit_idx].into();
         builder.assert_zero(is_step_1_inner.clone() * (hardening_bit.clone() - AB::Expr::ONE));
-        builder.assert_zero(is_step_2_inner.clone() * (hardening_bit - AB::Expr::ONE));
+        builder.assert_zero(is_step_2_inner.clone() * (hardening_bit.clone() - AB::Expr::ONE));
+        if self.mode == crate::private_links::LinkMode::PrivateBus {
+            builder.assert_zero(is_step_3_inner.clone() * (hardening_bit.clone() - AB::Expr::ONE));
+            builder.assert_zero(is_step_4_inner.clone() * (hardening_bit - AB::Expr::ONE));
+        }
 
         // Transition constraints (key chain, h_in chain, carriers).
         // Scoped so when_trans's borrow on builder ends before the
@@ -855,7 +884,11 @@ impl<F: Field> LookupAir<F> for Slip10HmacAir {
         let symbolic_builder = SymbolicAirBuilder::<F>::new(AirLayout {
             main_width: NUM_SLIP10_HMAC_COLS,
             preprocessed_width: NUM_SLIP10_HMAC_PREPROCESSED_COLS,
-            num_public_values: NUM_PUBLIC_VALUES,
+            num_public_values: if self.mode == crate::private_links::LinkMode::PrivateBus {
+                16
+            } else {
+                NUM_PUBLIC_VALUES
+            },
             ..Default::default()
         });
         let main_window = symbolic_builder.main();
@@ -915,6 +948,29 @@ impl<F: Field> LookupAir<F> for Slip10HmacAir {
             &priv_inputs,
         ));
 
+        if self.mode == crate::private_links::LinkMode::PrivateBus {
+            let mut seed = Vec::with_capacity(32);
+            for word in 0..8 {
+                for limb in 0..4 {
+                    let mut packed: SymbolicExpression<F> = F::ZERO.into();
+                    for bit in 0..16 {
+                        let index = word_flat_to_byte_flat(word * 64 + limb * 16 + bit);
+                        packed = packed
+                            + SymbolicExpression::from(F::from_u32(1 << bit))
+                                * SymbolicExpression::from(main_local.block_bits[index]);
+                    }
+                    seed.push(packed);
+                }
+            }
+            let master_inner: SymbolicExpression<F> =
+                SymbolicExpression::from(preprocessed_local.is_inner)
+                    * SymbolicExpression::from(preprocessed_local.is_master_step);
+            lookups.push(LookupAir::register_lookup(
+                self,
+                Kind::Global(crate::private_links::PBKDF2_SEED_BUS_NAME.into()),
+                &[(seed, master_inner, Direction::Receive)],
+            ));
+        }
         lookups
     }
 }

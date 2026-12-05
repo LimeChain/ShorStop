@@ -28,10 +28,15 @@ pub fn generate_pbkdf2_air_witness<F>(u_digests: &[[u8; 64]]) -> Pbkdf2AirWitnes
 where
     F: PrimeField64,
 {
-    let trace_height = u_digests.len();
+    let trace_height = crate::chain_layout::trace_height(u_digests.len());
     assert!(trace_height > 0, "PBKDF2 requires ≥ 1 iteration");
 
-    let mut trace_values = vec![F::ZERO; trace_height * NUM_PBKDF2_AIR_COLS];
+    let mut trace_values =
+        vec![
+            F::ZERO;
+            crate::chain_layout::checked_product(trace_height, NUM_PBKDF2_AIR_COLS)
+                .expect("trace allocation size")
+        ];
     let mut accumulator: [u64; STATE_WORDS] = [0u64; STATE_WORDS];
 
     for (row_index, digest) in u_digests.iter().enumerate() {
@@ -48,8 +53,8 @@ where
             accumulator[word_index] ^= u_words[word_index];
         }
 
-        let row_slice =
-            &mut trace_values[row_index * NUM_PBKDF2_AIR_COLS..(row_index + 1) * NUM_PBKDF2_AIR_COLS];
+        let row_slice = &mut trace_values
+            [row_index * NUM_PBKDF2_AIR_COLS..(row_index + 1) * NUM_PBKDF2_AIR_COLS];
         let cols: &mut Pbkdf2AirCols<F> = row_slice.borrow_mut();
 
         // u_packed: 16-bit-limb-low-first per word, matching the

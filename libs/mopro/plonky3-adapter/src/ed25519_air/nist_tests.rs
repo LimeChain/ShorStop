@@ -184,15 +184,15 @@ fn rfc8032_test_1_prove_batch_and_verify_batch_succeeds() {
         &config,
         &mut inputs.airs,
         &[ED25519_EXT_TRACE_LOG_HEIGHT, RANGE_CHECK_EXT_TABLE_LOG_HEIGHT],
-    );
+    ).expect("valid STARK proving inputs");
     let traces = [&inputs.ed25519_trace, &inputs.range_check_trace];
     let public_values_per_instance =
         [inputs.ed25519_public_values.clone(), Vec::<Val>::new()];
 
     let common = &prover_data.common;
     let instances =
-        StarkInstance::new_multiple(&inputs.airs, &traces, &public_values_per_instance, common);
-    let proof = prove_batch(&config, &instances, &prover_data);
+        StarkInstance::new_multiple(&inputs.airs, &traces, &public_values_per_instance);
+    let proof = prove_batch(&config, &instances, &prover_data).expect("valid STARK proving inputs");
 
     let public_values = vec![inputs.ed25519_public_values, Vec::<Val>::new()];
     verify_batch(&config, &inputs.airs, &proof, &public_values, common)

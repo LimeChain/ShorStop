@@ -52,18 +52,17 @@
 use core::borrow::{Borrow, BorrowMut};
 use core::mem::size_of;
 
+use crate::lookup_compat::LookupAir;
+use crate::lookup_compat::{Direction, Kind, Lookup};
 use p3_air::symbolic::{AirLayout, SymbolicAirBuilder};
 use p3_air::{Air, AirBuilder, BaseAir, SymbolicExpression, WindowAccess};
 use p3_field::{Field, PrimeCharacteristicRing};
-use p3_lookup::lookup_traits::{Direction, Kind, Lookup};
-use p3_lookup::LookupAir;
 use p3_matrix::dense::RowMajorMatrix;
 
 use crate::hmac_air::constants::{IPAD_BYTE, OPAD_BYTE};
 use crate::hmac_air::helpers::{
-    compression_tuple, eval_state_packed_equals_h_out_bits,
-    inline_block_bits_for_ipad_or_opad, BLOCK_BIT_COUNT_BYTE_FLAT, BLOCK_BIT_COUNT_WORD_FLAT,
-    H_IN_LIMB_COUNT, H_OUT_BIT_COUNT,
+    compression_tuple, eval_state_packed_equals_h_out_bits, inline_block_bits_for_ipad_or_opad,
+    BLOCK_BIT_COUNT_BYTE_FLAT, BLOCK_BIT_COUNT_WORD_FLAT, H_IN_LIMB_COUNT, H_OUT_BIT_COUNT,
 };
 use crate::sha512_air::columns::NUM_SHA512_COLS;
 use crate::sha512_air::constants::{
@@ -81,7 +80,7 @@ pub const NUM_REAL_KEYSCHED_ROWS: usize = 2;
 /// = 2` this is already a power of two, so the trace has exactly 2 rows
 /// (no padding tail). Spec §6.3.1's "2 real + 2 padding" was conservative;
 /// FRI's minimum-height constraint is satisfied at height 2 already.
-pub const KEYSCHED_TRACE_HEIGHT: usize = NUM_REAL_KEYSCHED_ROWS.next_power_of_two();
+pub const KEYSCHED_TRACE_HEIGHT: usize = 256;
 
 /// Total public-value count exposed by the AIR:
 /// `ipad_state_packed` (`H_IN_LIMB_COUNT` = 32) + `opad_state_packed` (32)
@@ -183,6 +182,16 @@ impl<T> Borrow<HmacKeyschedPreprocessedCols<T>> for [T] {
 #[derive(Clone, Default)]
 pub struct HmacKeyschedAir {
     num_lookups: usize,
+    mode: crate::private_links::LinkMode,
+}
+
+impl HmacKeyschedAir {
+    pub fn new_private() -> Self {
+        Self {
+            mode: crate::private_links::LinkMode::PrivateBus,
+            ..Self::default()
+        }
+    }
 }
 
 impl<F: PrimeCharacteristicRing + Clone + Send + Sync> BaseAir<F> for HmacKeyschedAir {
@@ -200,6 +209,10 @@ impl<F: PrimeCharacteristicRing + Clone + Send + Sync> BaseAir<F> for HmacKeysch
         Some(3)
     }
 
+    fn preprocessed_width(&self) -> usize {
+        NUM_HMAC_KEYSCHED_PREPROCESSED_COLS
+    }
+
     fn preprocessed_trace(&self) -> Option<RowMajorMatrix<F>> {
         // 2-row table aligned with the main trace:
         //   row 0: [role=IPAD, is_real=1]
@@ -208,8 +221,7 @@ impl<F: PrimeCharacteristicRing + Clone + Send + Sync> BaseAir<F> for HmacKeysch
         // padding tail). Kept as a column so future extensions
         // (long-key §1.1, batched HMAC variants) can introduce padding
         // without changing the AIR's preprocessed schema.
-        let mut values =
-            vec![F::ZERO; KEYSCHED_TRACE_HEIGHT * NUM_HMAC_KEYSCHED_PREPROCESSED_COLS];
+        let mut values = vec![F::ZERO; KEYSCHED_TRACE_HEIGHT * NUM_HMAC_KEYSCHED_PREPROCESSED_COLS];
         values[0] = F::from_u32(ROLE_IPAD);
         values[1] = F::ONE;
         values[2] = F::from_u32(ROLE_OPAD);
@@ -225,7 +237,11 @@ impl<F: PrimeCharacteristicRing + Clone + Send + Sync> BaseAir<F> for HmacKeysch
     }
 
     fn num_public_values(&self) -> usize {
-        NUM_PUBLIC_VALUES
+        if self.mode == crate::private_links::LinkMode::PrivateBus {
+            0
+        } else {
+            NUM_PUBLIC_VALUES
+        }
     }
 }
 
@@ -254,16 +270,7 @@ where
         let key_bits_local = local.key_bits;
         let key_bits_next = next.key_bits;
 
-        let public_values_snapshot: [AB::PublicVar; NUM_PUBLIC_VALUES] = {
-            let public_values = builder.public_values();
-            debug_assert_eq!(public_values.len(), NUM_PUBLIC_VALUES);
-            let mut snapshot = [public_values[0]; NUM_PUBLIC_VALUES];
-            for index in 0..NUM_PUBLIC_VALUES {
-                snapshot[index] = public_values[index];
-            }
-            snapshot
-        };
-
+        let public_values_snapshot = builder.public_values().to_vec();
         // 1. Boolean range checks on primitive bit columns.
         for &bit in key_bits_local.iter() {
             builder.assert_bool(bit);
@@ -308,30 +315,31 @@ where
         let one_minus_role_expr: AB::Expr = AB::Expr::ONE - role_expr.clone();
         let is_real_expr: AB::Expr = is_real_var.into();
 
-        for word_index in 0..STATE_WORDS {
-            for limb_index in 0..U64_LIMBS {
-                let mut packed: AB::Expr = AB::Expr::ZERO;
-                for bit_offset in 0..BITS_PER_LIMB {
-                    let pow = AB::Expr::from_u32(1u32 << bit_offset);
-                    let bit: AB::Expr = h_out_bits_local[word_index]
-                        [limb_index * BITS_PER_LIMB + bit_offset]
-                        .into();
-                    packed = packed + pow * bit;
-                }
-                let pv_index = word_index * U64_LIMBS + limb_index;
-                let ipad_pv: AB::Expr =
-                    public_values_snapshot[IPAD_PV_OFFSET + pv_index].into();
-                let opad_pv: AB::Expr =
-                    public_values_snapshot[OPAD_PV_OFFSET + pv_index].into();
+        if self.mode == crate::private_links::LinkMode::PublicValues {
+            for word_index in 0..STATE_WORDS {
+                for limb_index in 0..U64_LIMBS {
+                    let mut packed: AB::Expr = AB::Expr::ZERO;
+                    for bit_offset in 0..BITS_PER_LIMB {
+                        let pow = AB::Expr::from_u32(1u32 << bit_offset);
+                        let bit: AB::Expr = h_out_bits_local[word_index]
+                            [limb_index * BITS_PER_LIMB + bit_offset]
+                            .into();
+                        packed = packed + pow * bit;
+                    }
+                    let pv_index = word_index * U64_LIMBS + limb_index;
+                    let ipad_pv: AB::Expr =
+                        public_values_snapshot[IPAD_PV_OFFSET + pv_index].into();
+                    let opad_pv: AB::Expr =
+                        public_values_snapshot[OPAD_PV_OFFSET + pv_index].into();
 
-                let ipad_diff = packed.clone() - ipad_pv;
-                let opad_diff = packed - opad_pv;
-                let combined =
-                    one_minus_role_expr.clone() * ipad_diff + role_expr.clone() * opad_diff;
-                builder.assert_zero(is_real_expr.clone() * combined);
+                    let ipad_diff = packed.clone() - ipad_pv;
+                    let opad_diff = packed - opad_pv;
+                    let combined =
+                        one_minus_role_expr.clone() * ipad_diff + role_expr.clone() * opad_diff;
+                    builder.assert_zero(is_real_expr.clone() * combined);
+                }
             }
         }
-
         // The `eval_state_packed_equals_h_out_bits` helper is reserved
         // for AIRs that need to bind a row's `h_in_packed` to an
         // upstream PV (e.g. `Pbkdf2HmacAir` reading `ipad_state_packed`
@@ -356,7 +364,11 @@ impl<F: Field> LookupAir<F> for HmacKeyschedAir {
         let symbolic_builder = SymbolicAirBuilder::<F>::new(AirLayout {
             main_width: NUM_HMAC_KEYSCHED_COLS,
             preprocessed_width: NUM_HMAC_KEYSCHED_PREPROCESSED_COLS,
-            num_public_values: NUM_PUBLIC_VALUES,
+            num_public_values: if self.mode == crate::private_links::LinkMode::PrivateBus {
+                0
+            } else {
+                NUM_PUBLIC_VALUES
+            },
             ..Default::default()
         });
         let main_window = symbolic_builder.main();
@@ -394,27 +406,20 @@ impl<F: Field> LookupAir<F> for HmacKeyschedAir {
         // cap with no headroom. Splitting trades one extra permutation
         // column for cleaner asymptotics.
         let role: SymbolicExpression<F> = preprocessed_local.role.into();
-        let one_minus_role: SymbolicExpression<F> =
-            SymbolicExpression::from(F::ONE) - role.clone();
+        let one_minus_role: SymbolicExpression<F> = SymbolicExpression::from(F::ONE) - role.clone();
         let is_real_row: SymbolicExpression<F> = preprocessed_local.is_real_row.into();
 
         let key_bits_slice = &main_local.key_bits[..];
 
-        let ipad_block_bits = inline_block_bits_for_ipad_or_opad::<SymbolicAirBuilder<F>>(
-            key_bits_slice,
-            IPAD_BYTE,
-        );
-        let opad_block_bits = inline_block_bits_for_ipad_or_opad::<SymbolicAirBuilder<F>>(
-            key_bits_slice,
-            OPAD_BYTE,
-        );
+        let ipad_block_bits =
+            inline_block_bits_for_ipad_or_opad::<SymbolicAirBuilder<F>>(key_bits_slice, IPAD_BYTE);
+        let opad_block_bits =
+            inline_block_bits_for_ipad_or_opad::<SymbolicAirBuilder<F>>(key_bits_slice, OPAD_BYTE);
         debug_assert_eq!(ipad_block_bits.len(), BLOCK_BIT_COUNT_WORD_FLAT);
         debug_assert_eq!(opad_block_bits.len(), BLOCK_BIT_COUNT_WORD_FLAT);
 
-        let ipad_tuple =
-            compression_tuple::<F>(&h_in_limbs, &ipad_block_bits, &h_out_bits);
-        let opad_tuple =
-            compression_tuple::<F>(&h_in_limbs, &opad_block_bits, &h_out_bits);
+        let ipad_tuple = compression_tuple::<F>(&h_in_limbs, &ipad_block_bits, &h_out_bits);
+        let opad_tuple = compression_tuple::<F>(&h_in_limbs, &opad_block_bits, &h_out_bits);
 
         let ipad_mult = is_real_row.clone() * one_minus_role;
         let opad_mult = is_real_row * role;
@@ -432,6 +437,31 @@ impl<F: Field> LookupAir<F> for HmacKeyschedAir {
             Kind::Global(SHA512_COMPRESSIONS_BUS_NAME.to_string()),
             &opad_inputs,
         ));
+        if self.mode == crate::private_links::LinkMode::PrivateBus {
+            let mut tuple = vec![preprocessed_local.role.into()];
+            for word in 0..STATE_WORDS {
+                for limb in 0..U64_LIMBS {
+                    let mut packed: SymbolicExpression<F> = F::ZERO.into();
+                    for bit in 0..16 {
+                        packed = packed
+                            + SymbolicExpression::from(F::from_u32(1 << bit))
+                                * SymbolicExpression::from(
+                                    main_local.h_out_bits[word][limb * 16 + bit],
+                                );
+                    }
+                    tuple.push(packed);
+                }
+            }
+            lookups.push(LookupAir::register_lookup(
+                self,
+                Kind::Global(crate::private_links::HMAC_KEY_STATES_BUS_NAME.into()),
+                &[(
+                    tuple,
+                    preprocessed_local.is_real_row.into(),
+                    Direction::Send,
+                )],
+            ));
+        }
         lookups
     }
 }
@@ -513,6 +543,13 @@ where
         opad_state_words,
     );
 
+    for row in 2..KEYSCHED_TRACE_HEIGHT {
+        fill_keysched_row::<F>(
+            &mut trace_values[row * NUM_HMAC_KEYSCHED_COLS..(row + 1) * NUM_HMAC_KEYSCHED_COLS],
+            &key_padded,
+            ipad_state_words,
+        );
+    }
     // Pack ipad_state / opad_state as 16-bit-limbs-low-first vectors
     // (the AIR's PV layout matches `Sha512Cols::h_in`'s low-first form).
     let mut ipad_state_packed = [F::ZERO; H_IN_LIMB_COUNT];
@@ -594,9 +631,7 @@ fn be_bytes_to_u64_state(bytes: &[u8; 64]) -> [u64; STATE_WORDS] {
 /// Public-value vector built from the keyschedule witness, in the
 /// `[ipad_state_packed (32) || opad_state_packed (32)]` order the AIR
 /// expects.
-pub fn public_values<F: PrimeCharacteristicRing + Clone>(
-    witness: &KeyschedWitness<F>,
-) -> Vec<F> {
+pub fn public_values<F: PrimeCharacteristicRing + Clone>(witness: &KeyschedWitness<F>) -> Vec<F> {
     let mut pv = Vec::with_capacity(NUM_PUBLIC_VALUES);
     pv.extend_from_slice(&witness.ipad_state_packed);
     pv.extend_from_slice(&witness.opad_state_packed);

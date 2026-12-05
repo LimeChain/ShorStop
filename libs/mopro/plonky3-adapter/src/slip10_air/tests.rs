@@ -6,11 +6,11 @@
 
 #![cfg(test)]
 
-use p3_air::{Air, AirBuilder, BaseAir};
+use p3_air::{Air, BaseAir};
 use p3_batch_stark::{prove_batch, verify_batch, ProverData, StarkInstance};
 use p3_field::{Field, PrimeCharacteristicRing, PrimeField32};
-use p3_lookup::lookup_traits::Lookup;
-use p3_lookup::LookupAir;
+use crate::lookup_compat::Lookup;
+use crate::lookup_compat::LookupAir;
 use p3_matrix::dense::RowMajorMatrix;
 
 use crate::hmac_air::slip10_hmac::{
@@ -52,6 +52,14 @@ impl<F: PrimeCharacteristicRing + Clone + Send + Sync> BaseAir<F> for BenchAir {
             Self::Slip10(inner) => <Slip10Air as BaseAir<F>>::max_constraint_degree(inner),
         }
     }
+    fn preprocessed_width(&self) -> usize {
+        match self {
+            Self::Sha512(inner) => <Sha512Air as BaseAir<F>>::preprocessed_width(inner),
+            Self::Slip10Hmac(inner) => <Slip10HmacAir as BaseAir<F>>::preprocessed_width(inner),
+            Self::Slip10(inner) => <Slip10Air as BaseAir<F>>::preprocessed_width(inner),
+        }
+    }
+
     fn preprocessed_trace(&self) -> Option<RowMajorMatrix<F>> {
         match self {
             Self::Sha512(inner) => <Sha512Air as BaseAir<F>>::preprocessed_trace(inner),
@@ -81,11 +89,12 @@ impl<F: PrimeCharacteristicRing + Clone + Send + Sync> BaseAir<F> for BenchAir {
     }
 }
 
-impl<AB: AirBuilder> Air<AB> for BenchAir
+impl<AB: p3_lookup::InteractionBuilder> Air<AB> for BenchAir
 where
-    AB::F: Clone + Send + Sync,
+    AB::F: Field + Clone + Send + Sync,
 {
     fn eval(&self, builder: &mut AB) {
+        crate::lookup_compat::eval_lookups(self, builder);
         match self {
             Self::Sha512(inner) => <Sha512Air as Air<AB>>::eval(inner, builder),
             Self::Slip10Hmac(inner) => <Slip10HmacAir as Air<AB>>::eval(inner, builder),
@@ -245,9 +254,9 @@ fn build_slip10_chain(
     (out, step_keys)
 }
 
-const fn ext_log_for(real_height: usize) -> usize {
+fn ext_log_for(real_height: usize) -> usize {
     let mut log = 0;
-    let mut x = real_height;
+    let mut x = crate::chain_layout::trace_height(real_height);
     while x > 1 {
         x >>= 1;
         log += 1;
@@ -322,7 +331,7 @@ fn slip10_air_emits_correct_priv_for_solana_path() {
 
     let config = make_config();
     let prover_data =
-        ProverData::from_airs_and_degrees(&config, &mut airs, &ext_log_heights);
+        ProverData::from_airs_and_degrees(&config, &mut airs, &ext_log_heights).expect("valid STARK proving inputs");
     let traces = [&sha_trace, &slip10_hmac_trace, &slip10_air_witness.trace];
 
     let path_index_to_be_byte_pv = |index: u32| -> [Val; NUM_PATH_INDEX_BE_BYTES] {
@@ -346,8 +355,8 @@ fn slip10_air_emits_correct_priv_for_solana_path() {
 
     let common = &prover_data.common;
     let instances =
-        StarkInstance::new_multiple(&airs, &traces, &public_values_per_instance, common);
-    let proof = prove_batch(&config, &instances, &prover_data);
+        StarkInstance::new_multiple(&airs, &traces, &public_values_per_instance);
+    let proof = prove_batch(&config, &instances, &prover_data).expect("valid STARK proving inputs");
 
     let public_values_for_verify = vec![
         Vec::<Val>::new(),

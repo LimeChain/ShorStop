@@ -26,3 +26,6 @@ mod pbkdf2_hmac_tests;
 
 #[cfg(test)]
 mod slip10_hmac_tests;
+
+#[cfg(test)]
+mod private_link_tests;
