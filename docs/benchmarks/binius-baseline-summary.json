@@ -1,0 +1,207 @@
+{
+  "schema_version": 1,
+  "status": "frozen_baseline_candidate_comparison_pending",
+  "baseline": {
+    "binius_revision": "115108d5a661d95c0b474b6ab02558bfe6c6bec7",
+    "source_commit": "6b0df7c212586a2a1c4ba4e4bd5aaf85a50d2587",
+    "rust_version": "1.95.0",
+    "target": "aarch64-apple-darwin",
+    "cpu_codegen": "native",
+    "rustflags": "-C target-cpu=native",
+    "profile": "release opt3 thinLTO codegen1",
+    "binary_sha256": "590cd3f63d51987cdc3e61c3cf519e03829c17e9fff08919e4af97520c4062f9",
+    "source_archive_sha256": "7173d6d6c397a98585eeb041555b1d4d957005dfe7ccab2a28a58f610ed51976",
+    "evidence": "../../benchmarks/binius-upgrade-2026-12-05/baseline-frozen.json"
+  },
+  "standalone_pbkdf2_sweep": {
+    "statement": "Reduced PBKDF2-HMAC-SHA512 proof with standalone derived-seed output intentionally public for independent comparison.",
+    "independent_oracle": "Python hashlib.pbkdf2_hmac SHA512",
+    "api_timing_scope": "Prove includes verifier setup, prover setup, witness, and transcript; verify includes verifier-only setup and transcript.",
+    "memory_fields": "Process peak RSS and physical footprint for the prove and fresh-process verify invocations.",
+    "successful_fresh_process_prove_verify": [
+      {
+        "iterations": 1,
+        "prove_api_seconds": 1.292494625,
+        "prove_verifier_setup_seconds": 0.584109,
+        "prove_prover_setup_seconds": 0.612833,
+        "verify_api_seconds": 0.576318667,
+        "verify_verifier_setup_seconds": 0.557356,
+        "proof_bytes": 635920,
+        "prove_peak_rss_bytes": 374046720,
+        "prove_peak_physical_footprint_bytes": 352830136,
+        "verify_peak_rss_bytes": 138657792,
+        "verify_peak_physical_footprint_bytes": 136774136,
+        "fresh_verify_accepted": true,
+        "independent_expected_checked": true
+      },
+      {
+        "iterations": 2,
+        "prove_api_seconds": 2.516250208,
+        "prove_verifier_setup_seconds": 1.186754,
+        "prove_prover_setup_seconds": 1.229337,
+        "verify_api_seconds": 1.207018667,
+        "verify_verifier_setup_seconds": 1.177677,
+        "proof_bytes": 635920,
+        "prove_peak_rss_bytes": 418611200,
+        "prove_peak_physical_footprint_bytes": 395166464,
+        "verify_peak_rss_bytes": 153370624,
+        "verify_peak_physical_footprint_bytes": 129696272,
+        "fresh_verify_accepted": true,
+        "independent_expected_checked": true
+      },
+      {
+        "iterations": 4,
+        "prove_api_seconds": 6.322693208,
+        "prove_verifier_setup_seconds": 3.071733,
+        "prove_prover_setup_seconds": 3.126629,
+        "verify_api_seconds": 3.093412958,
+        "verify_verifier_setup_seconds": 3.054286,
+        "proof_bytes": 667248,
+        "prove_peak_rss_bytes": 498728960,
+        "prove_peak_physical_footprint_bytes": 472367920,
+        "verify_peak_rss_bytes": 216088576,
+        "verify_peak_physical_footprint_bytes": 190644776,
+        "fresh_verify_accepted": true,
+        "independent_expected_checked": true
+      },
+      {
+        "iterations": 8,
+        "prove_api_seconds": 19.322491875,
+        "prove_verifier_setup_seconds": 9.560247,
+        "prove_prover_setup_seconds": 9.555746,
+        "verify_api_seconds": 9.567489791,
+        "verify_verifier_setup_seconds": 9.490464,
+        "proof_bytes": 740912,
+        "prove_peak_rss_bytes": 886325248,
+        "prove_peak_physical_footprint_bytes": 827360312,
+        "verify_peak_rss_bytes": 353370112,
+        "verify_peak_physical_footprint_bytes": 295191224,
+        "fresh_verify_accepted": true,
+        "independent_expected_checked": true
+      },
+      {
+        "iterations": 16,
+        "prove_api_seconds": 68.698219084,
+        "prove_verifier_setup_seconds": 34.019066,
+        "prove_prover_setup_seconds": 34.326712,
+        "verify_api_seconds": 33.545618666,
+        "verify_verifier_setup_seconds": 33.417192,
+        "proof_bytes": 816112,
+        "prove_peak_rss_bytes": 1607516160,
+        "prove_peak_physical_footprint_bytes": 1472595576,
+        "verify_peak_rss_bytes": 699023360,
+        "verify_peak_physical_footprint_bytes": 637502448,
+        "fresh_verify_accepted": true,
+        "independent_expected_checked": true
+      },
+      {
+        "iterations": 32,
+        "prove_api_seconds": 251.474846375,
+        "prove_verifier_setup_seconds": 125.956192,
+        "prove_prover_setup_seconds": 124.728742,
+        "verify_api_seconds": 124.894697792,
+        "verify_verifier_setup_seconds": 124.643305,
+        "proof_bytes": 899472,
+        "prove_peak_rss_bytes": 2753675264,
+        "prove_peak_physical_footprint_bytes": 2603747872,
+        "verify_peak_rss_bytes": 1328349184,
+        "verify_peak_physical_footprint_bytes": 1165542792,
+        "fresh_verify_accepted": true,
+        "independent_expected_checked": true
+      }
+    ],
+    "resource_failure": {
+      "iterations": 64,
+      "prove_status": "timeout",
+      "timeout_seconds": 600,
+      "verifier_setup_seconds_before_timeout": 490.683361,
+      "verify_status": "skipped_after_resource_failure",
+      "higher_iterations": "skipped_after_resource_failure"
+    },
+    "proof_artifacts": [
+      {
+        "iterations": 1,
+        "path": "../../benchmarks/binius-upgrade-2026-12-05/baseline-pbkdf2/proofs/pbkdf2-sweep-1-single.bin",
+        "bytes": 635920,
+        "sha256": "902d407606b512b5b4a9975db0560f4842e8512c0c4a8dad2e9fd1a4e1d34639"
+      },
+      {
+        "iterations": 2,
+        "path": "../../benchmarks/binius-upgrade-2026-12-05/baseline-pbkdf2/proofs/pbkdf2-sweep-2-single.bin",
+        "bytes": 635920,
+        "sha256": "274ad0b157d7abe9e668ae3864928a66e3ac32ef99355aac93b24737a4598d6d"
+      },
+      {
+        "iterations": 4,
+        "path": "../../benchmarks/binius-upgrade-2026-12-05/baseline-pbkdf2/proofs/pbkdf2-sweep-4-single.bin",
+        "bytes": 667248,
+        "sha256": "256f7a96152fd64d070e2e79a26fc25e498394d16164ff70633cd3f1a8953555"
+      },
+      {
+        "iterations": 8,
+        "path": "../../benchmarks/binius-upgrade-2026-12-05/baseline-pbkdf2/proofs/pbkdf2-sweep-8-single.bin",
+        "bytes": 740912,
+        "sha256": "e977c1408d61dd8052b0e4d263efdacfb332d2a088f21e610b8e4af28e6a5b3b"
+      },
+      {
+        "iterations": 16,
+        "path": "../../benchmarks/binius-upgrade-2026-12-05/baseline-pbkdf2/proofs/pbkdf2-sweep-16-single.bin",
+        "bytes": 816112,
+        "sha256": "8fc3f64a9fe90d57ddb573b3da3ce138a3ff9d549914c19eef8a5226522d65fc"
+      },
+      {
+        "iterations": 32,
+        "path": "../../benchmarks/binius-upgrade-2026-12-05/baseline-pbkdf2/proofs/pbkdf2-sweep-32-single.bin",
+        "bytes": 899472,
+        "sha256": "5c119f4a8e9ef96fb83d5aaeeaed7bd43d7d41248da2229076ddd14048722b25"
+      }
+    ],
+    "evidence": "../../benchmarks/binius-upgrade-2026-12-05/baseline-pbkdf2/results.json"
+  },
+  "ethereum_full_workload": {
+    "iterations": 2048,
+    "path": "m/44'/60'/0'/0/0",
+    "fixture": "Public synthetic Ethereum mnemonic fixture.",
+    "attempt_status": "memory_limit_during_circuit_build",
+    "circuit_build_seconds": 8.65,
+    "configured_physical_footprint_limit_bytes": 10737418240,
+    "observed_process_group_rss_bytes": 5339365376,
+    "observed_process_group_physical_footprint_bytes": 10761167272,
+    "proof_generated": false,
+    "verification_run": false,
+    "evidence": "../../benchmarks/binius-upgrade-2026-12-05/baseline-ethereum-full/results.json"
+  },
+  "earlier_reduced_ethereum_attempts": {
+    "iterations": 1,
+    "portable_status": "600_second_setup_timeout",
+    "native_cpu_status": "600_second_setup_timeout",
+    "compiled_constraint_checks": "passed",
+    "host_reference_checks": "passed",
+    "completed_zk_proof": false,
+    "evidence": [
+      "../../benchmarks/binius-upgrade-2026-12-05/ethereum-proof-tests-baseline/results.json",
+      "../../benchmarks/binius-upgrade-2026-12-05/ethereum-proof-tests-baseline-native/results.json"
+    ]
+  },
+  "candidate": {
+    "binius_revision": "487127b4af96f5d0c0bf2c960fcd0c706ef13b11",
+    "required_rust_version": "1.98.1",
+    "compiles_with_required_rust_version": true,
+    "focused_checks_passed": 20,
+    "focused_check_coverage": [
+      "Three Ethereum compiled-constraint checks.",
+      "Small ZK roundtrips for SHA-512, Keccak, and one-iteration PBKDF2."
+    ],
+    "full_ethereum_proof_completed": false,
+    "focused_check_evidence": "../../benchmarks/binius-upgrade-2026-12-05/candidate-focused-198/results.json",
+    "matched_prove_verify_results": "pending",
+    "baseline_rebuild_with_rust_1_98_1": "pending",
+    "comparison_rule": "Compare final baseline and candidate measurements with Rust 1.98.1 on the same recorded workload and environment."
+  },
+  "comparison_limits": [
+    "The standalone PBKDF2 workload publishes its seed output intentionally and is distinct from the composed private Ethereum proof.",
+    "Reduced iteration results do not establish completion at the standard 2048-iteration workload.",
+    "The recorded Plonky3 and Binius benchmarks measure different statements and support no cross-engine performance claim.",
+    "The existing Plonky3 lookup-total privacy limitation is deferred at the user's request and is not assessed here."
+  ]
+}

@@ -1,0 +1,25 @@
+--- a/libs/mopro/binius-adapter/src/keccak.rs
++++ b/libs/mopro/binius-adapter/src/keccak.rs
+@@ -133,4 +133,22 @@
+         let expected = reference(&msg);
+         assert!(verify_keccak(&proof, 64, &expected).unwrap());
+     }
++
++    #[test]
++    #[ignore = "actual Keccak ZK proofs; run serially with an explicit resource bound"]
++    fn keccak_zk_roundtrip_empty_partial_words_and_max_len() {
++        for len in [0, 1, 7, 9, MAX_LEN_BYTES] {
++            let message: Vec<u8> = (0..len)
++                .map(|index| (index as u8).wrapping_mul(37).wrapping_add(11))
++                .collect();
++            let expected = reference(&message);
++            let proof = prove_keccak(&message)
++                .unwrap_or_else(|error| panic!("Keccak proof failed for length {len}: {error}"));
++            assert!(
++                verify_keccak(&proof, len as u64, &expected)
++                    .unwrap_or_else(|error| panic!("Keccak verification failed for length {len}: {error}")),
++                "Keccak verification rejected length {len}"
++            );
++        }
++    }
+ }

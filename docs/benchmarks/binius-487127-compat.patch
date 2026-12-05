@@ -1,0 +1,1811 @@
+--- a/libs/mopro/Cargo.lock
++++ b/libs/mopro/Cargo.lock
+@@ -117,7 +117,7 @@
+ dependencies = [
+  "proc-macro2",
+  "quote",
+- "syn 2.0.117",
++ "syn",
+ ]
+ 
+ [[package]]
+@@ -172,84 +172,110 @@
+  "hex-literal 0.4.1",
+  "hmac",
+  "k256",
+- "num-bigint 0.4.6",
++ "num-bigint 0.5.1",
+  "pbkdf2",
+- "rand 0.9.4",
++ "rand",
+  "sha2 0.10.9",
+  "sha3 0.10.9",
+  "thiserror 2.0.18",
+ ]
+ 
+ [[package]]
++name = "binius-alloc"
++version = "0.1.0"
++source = "git+https://github.com/IrreducibleOSS/binius64.git?rev=487127b4af96f5d0c0bf2c960fcd0c706ef13b11#487127b4af96f5d0c0bf2c960fcd0c706ef13b11"
++dependencies = [
++ "rayon",
++]
++
++[[package]]
+ name = "binius-circuits"
+ version = "0.1.0"
+-source = "git+https://github.com/IrreducibleOSS/binius64.git?rev=115108d5a661d95c0b474b6ab02558bfe6c6bec7#115108d5a661d95c0b474b6ab02558bfe6c6bec7"
++source = "git+https://github.com/IrreducibleOSS/binius64.git?rev=487127b4af96f5d0c0bf2c960fcd0c706ef13b11#487127b4af96f5d0c0bf2c960fcd0c706ef13b11"
+ dependencies = [
+  "binius-core",
+  "binius-frontend",
++ "blake3",
+  "hex-literal 1.1.0",
+- "num-bigint 0.4.6",
++ "num-bigint 0.5.1",
+  "num-integer",
+- "rand 0.9.4",
+- "sha2 0.11.0",
+- "sha3 0.11.0",
++ "rand",
++ "sha3 0.12.0",
+ ]
+ 
+ [[package]]
+ name = "binius-core"
+ version = "0.1.0"
+-source = "git+https://github.com/IrreducibleOSS/binius64.git?rev=115108d5a661d95c0b474b6ab02558bfe6c6bec7#115108d5a661d95c0b474b6ab02558bfe6c6bec7"
+-dependencies = [
++source = "git+https://github.com/IrreducibleOSS/binius64.git?rev=487127b4af96f5d0c0bf2c960fcd0c706ef13b11#487127b4af96f5d0c0bf2c960fcd0c706ef13b11"
++dependencies = [
++ "binius-field",
+  "binius-utils",
+  "bytemuck",
+  "bytes",
+  "thiserror 2.0.18",
++ "tracing",
+ ]
+ 
+ [[package]]
+ name = "binius-field"
+ version = "0.1.0"
+-source = "git+https://github.com/IrreducibleOSS/binius64.git?rev=115108d5a661d95c0b474b6ab02558bfe6c6bec7#115108d5a661d95c0b474b6ab02558bfe6c6bec7"
++source = "git+https://github.com/IrreducibleOSS/binius64.git?rev=487127b4af96f5d0c0bf2c960fcd0c706ef13b11#487127b4af96f5d0c0bf2c960fcd0c706ef13b11"
+ dependencies = [
+  "binius-utils",
+  "bytemuck",
+  "cfg-if",
+  "derive_more",
+- "rand 0.9.4",
++ "rand",
+  "seq-macro",
+- "thiserror 2.0.18",
+ ]
+ 
+ [[package]]
+ name = "binius-frontend"
+ version = "0.1.0"
+-source = "git+https://github.com/IrreducibleOSS/binius64.git?rev=115108d5a661d95c0b474b6ab02558bfe6c6bec7#115108d5a661d95c0b474b6ab02558bfe6c6bec7"
+-dependencies = [
++source = "git+https://github.com/IrreducibleOSS/binius64.git?rev=487127b4af96f5d0c0bf2c960fcd0c706ef13b11#487127b4af96f5d0c0bf2c960fcd0c706ef13b11"
++dependencies = [
++ "binius-alloc",
+  "binius-core",
++ "binius-field",
++ "binius-utils",
+  "cranelift-entity",
+- "hex-literal 1.1.0",
+- "num-bigint 0.4.6",
++ "itertools",
+  "petgraph",
+- "rand 0.9.4",
+  "rustc-hash",
+  "serde",
+  "serde_json",
+  "smallvec",
++ "thiserror 2.0.18",
+ ]
+ 
+ [[package]]
+ name = "binius-hash"
+ version = "0.1.0"
+-source = "git+https://github.com/IrreducibleOSS/binius64.git?rev=115108d5a661d95c0b474b6ab02558bfe6c6bec7#115108d5a661d95c0b474b6ab02558bfe6c6bec7"
+-dependencies = [
+- "binius-field",
+- "binius-math",
+- "binius-transcript",
++source = "git+https://github.com/IrreducibleOSS/binius64.git?rev=487127b4af96f5d0c0bf2c960fcd0c706ef13b11#487127b4af96f5d0c0bf2c960fcd0c706ef13b11"
++dependencies = [
+  "binius-utils",
++ "blake3",
+  "bytemuck",
+  "bytes",
+  "digest 0.11.2",
+- "itertools 0.14.0",
++ "sha2 0.11.0",
++]
++
++[[package]]
++name = "binius-hash-prover"
++version = "0.1.0"
++source = "git+https://github.com/IrreducibleOSS/binius64.git?rev=487127b4af96f5d0c0bf2c960fcd0c706ef13b11#487127b4af96f5d0c0bf2c960fcd0c706ef13b11"
++dependencies = [
++ "binius-alloc",
++ "binius-field",
++ "binius-hash",
++ "binius-utils",
++ "blake3",
++ "bytemuck",
++ "bytes",
++ "digest 0.11.2",
++ "itertools",
++ "rand",
+  "sha2 0.11.0",
+  "thiserror 2.0.18",
+  "tracing",
+@@ -258,115 +284,118 @@
+ [[package]]
+ name = "binius-iop"
+ version = "0.1.0"
+-source = "git+https://github.com/IrreducibleOSS/binius64.git?rev=115108d5a661d95c0b474b6ab02558bfe6c6bec7#115108d5a661d95c0b474b6ab02558bfe6c6bec7"
+-dependencies = [
++source = "git+https://github.com/IrreducibleOSS/binius64.git?rev=487127b4af96f5d0c0bf2c960fcd0c706ef13b11#487127b4af96f5d0c0bf2c960fcd0c706ef13b11"
++dependencies = [
++ "binius-core",
+  "binius-field",
+  "binius-hash",
+  "binius-ip",
+  "binius-math",
+  "binius-transcript",
+  "binius-utils",
+- "bytes",
+  "digest 0.11.2",
+  "getset",
+- "itertools 0.14.0",
++ "itertools",
+  "thiserror 2.0.18",
+- "tracing",
+ ]
+ 
+ [[package]]
+ name = "binius-iop-prover"
+ version = "0.1.0"
+-source = "git+https://github.com/IrreducibleOSS/binius64.git?rev=115108d5a661d95c0b474b6ab02558bfe6c6bec7#115108d5a661d95c0b474b6ab02558bfe6c6bec7"
+-dependencies = [
++source = "git+https://github.com/IrreducibleOSS/binius64.git?rev=487127b4af96f5d0c0bf2c960fcd0c706ef13b11#487127b4af96f5d0c0bf2c960fcd0c706ef13b11"
++dependencies = [
++ "binius-alloc",
++ "binius-core",
+  "binius-field",
+  "binius-hash",
++ "binius-hash-prover",
+  "binius-iop",
+  "binius-ip",
+  "binius-ip-prover",
+  "binius-math",
+  "binius-transcript",
+  "binius-utils",
+- "bytes",
+- "derive_more",
+  "digest 0.11.2",
+  "getset",
+- "itertools 0.14.0",
+- "rand 0.9.4",
+- "thiserror 2.0.18",
++ "itertools",
++ "rand",
+  "tracing",
+ ]
+ 
+ [[package]]
+ name = "binius-ip"
+ version = "0.1.0"
+-source = "git+https://github.com/IrreducibleOSS/binius64.git?rev=115108d5a661d95c0b474b6ab02558bfe6c6bec7#115108d5a661d95c0b474b6ab02558bfe6c6bec7"
++source = "git+https://github.com/IrreducibleOSS/binius64.git?rev=487127b4af96f5d0c0bf2c960fcd0c706ef13b11#487127b4af96f5d0c0bf2c960fcd0c706ef13b11"
+ dependencies = [
+  "array-util",
++ "binius-core",
+  "binius-field",
+  "binius-math",
+  "binius-transcript",
++ "itertools",
+  "thiserror 2.0.18",
+ ]
+ 
+ [[package]]
+ name = "binius-ip-prover"
+ version = "0.1.0"
+-source = "git+https://github.com/IrreducibleOSS/binius64.git?rev=115108d5a661d95c0b474b6ab02558bfe6c6bec7#115108d5a661d95c0b474b6ab02558bfe6c6bec7"
+-dependencies = [
++source = "git+https://github.com/IrreducibleOSS/binius64.git?rev=487127b4af96f5d0c0bf2c960fcd0c706ef13b11#487127b4af96f5d0c0bf2c960fcd0c706ef13b11"
++dependencies = [
++ "auto_impl",
++ "binius-alloc",
++ "binius-core",
+  "binius-field",
+  "binius-ip",
+  "binius-math",
+  "binius-transcript",
+  "binius-utils",
+  "either",
+- "itertools 0.14.0",
+- "thiserror 2.0.18",
++ "itertools",
+  "tracing",
+ ]
+ 
+ [[package]]
+ name = "binius-math"
+ version = "0.1.0"
+-source = "git+https://github.com/IrreducibleOSS/binius64.git?rev=115108d5a661d95c0b474b6ab02558bfe6c6bec7#115108d5a661d95c0b474b6ab02558bfe6c6bec7"
+-dependencies = [
++source = "git+https://github.com/IrreducibleOSS/binius64.git?rev=487127b4af96f5d0c0bf2c960fcd0c706ef13b11#487127b4af96f5d0c0bf2c960fcd0c706ef13b11"
++dependencies = [
++ "binius-alloc",
+  "binius-field",
+  "binius-utils",
+  "bytemuck",
+  "getset",
+- "itertools 0.14.0",
+- "rand 0.9.4",
+- "thiserror 2.0.18",
++ "itertools",
++ "rand",
+  "tracing",
+- "uninit",
+ ]
+ 
+ [[package]]
+ name = "binius-prover"
+ version = "0.1.0"
+-source = "git+https://github.com/IrreducibleOSS/binius64.git?rev=115108d5a661d95c0b474b6ab02558bfe6c6bec7#115108d5a661d95c0b474b6ab02558bfe6c6bec7"
+-dependencies = [
++source = "git+https://github.com/IrreducibleOSS/binius64.git?rev=487127b4af96f5d0c0bf2c960fcd0c706ef13b11#487127b4af96f5d0c0bf2c960fcd0c706ef13b11"
++dependencies = [
++ "binius-alloc",
+  "binius-core",
+  "binius-field",
+  "binius-hash",
++ "binius-hash-prover",
+  "binius-iop",
+  "binius-iop-prover",
++ "binius-ip",
+  "binius-ip-prover",
+  "binius-math",
+  "binius-spartan-frontend",
+  "binius-spartan-prover",
+- "binius-spartan-verifier",
+  "binius-transcript",
+  "binius-utils",
+  "binius-verifier",
+  "bytemuck",
+  "bytes",
+- "derive_more",
+  "digest 0.11.2",
+  "either",
+  "getset",
+- "itertools 0.14.0",
+- "rand 0.9.4",
++ "itertools",
++ "rand",
+  "thiserror 2.0.18",
+  "tracing",
+ ]
+@@ -374,23 +403,24 @@
+ [[package]]
+ name = "binius-spartan-frontend"
+ version = "0.1.0"
+-source = "git+https://github.com/IrreducibleOSS/binius64.git?rev=115108d5a661d95c0b474b6ab02558bfe6c6bec7#115108d5a661d95c0b474b6ab02558bfe6c6bec7"
++source = "git+https://github.com/IrreducibleOSS/binius64.git?rev=487127b4af96f5d0c0bf2c960fcd0c706ef13b11#487127b4af96f5d0c0bf2c960fcd0c706ef13b11"
+ dependencies = [
+  "binius-field",
+  "binius-utils",
+  "bytemuck",
+- "getset",
+- "itertools 0.14.0",
+  "smallvec",
+ ]
+ 
+ [[package]]
+ name = "binius-spartan-prover"
+ version = "0.1.0"
+-source = "git+https://github.com/IrreducibleOSS/binius64.git?rev=115108d5a661d95c0b474b6ab02558bfe6c6bec7#115108d5a661d95c0b474b6ab02558bfe6c6bec7"
+-dependencies = [
++source = "git+https://github.com/IrreducibleOSS/binius64.git?rev=487127b4af96f5d0c0bf2c960fcd0c706ef13b11#487127b4af96f5d0c0bf2c960fcd0c706ef13b11"
++dependencies = [
++ "binius-alloc",
++ "binius-core",
+  "binius-field",
+  "binius-hash",
++ "binius-hash-prover",
+  "binius-iop",
+  "binius-iop-prover",
+  "binius-ip",
+@@ -401,8 +431,8 @@
+  "binius-transcript",
+  "binius-utils",
+  "digest 0.11.2",
+- "itertools 0.14.0",
+- "rand 0.9.4",
++ "itertools",
++ "rand",
+  "thiserror 2.0.18",
+  "tracing",
+ ]
+@@ -410,9 +440,9 @@
+ [[package]]
+ name = "binius-spartan-verifier"
+ version = "0.1.0"
+-source = "git+https://github.com/IrreducibleOSS/binius64.git?rev=115108d5a661d95c0b474b6ab02558bfe6c6bec7#115108d5a661d95c0b474b6ab02558bfe6c6bec7"
+-dependencies = [
+- "array-util",
++source = "git+https://github.com/IrreducibleOSS/binius64.git?rev=487127b4af96f5d0c0bf2c960fcd0c706ef13b11#487127b4af96f5d0c0bf2c960fcd0c706ef13b11"
++dependencies = [
++ "binius-core",
+  "binius-field",
+  "binius-hash",
+  "binius-iop",
+@@ -423,13 +453,12 @@
+  "binius-utils",
+  "digest 0.11.2",
+  "thiserror 2.0.18",
+- "tracing",
+ ]
+ 
+ [[package]]
+ name = "binius-transcript"
+ version = "0.1.0"
+-source = "git+https://github.com/IrreducibleOSS/binius64.git?rev=115108d5a661d95c0b474b6ab02558bfe6c6bec7#115108d5a661d95c0b474b6ab02558bfe6c6bec7"
++source = "git+https://github.com/IrreducibleOSS/binius64.git?rev=487127b4af96f5d0c0bf2c960fcd0c706ef13b11#487127b4af96f5d0c0bf2c960fcd0c706ef13b11"
+ dependencies = [
+  "auto_impl",
+  "binius-field",
+@@ -443,24 +472,20 @@
+ [[package]]
+ name = "binius-utils"
+ version = "0.1.0"
+-source = "git+https://github.com/IrreducibleOSS/binius64.git?rev=115108d5a661d95c0b474b6ab02558bfe6c6bec7#115108d5a661d95c0b474b6ab02558bfe6c6bec7"
++source = "git+https://github.com/IrreducibleOSS/binius64.git?rev=487127b4af96f5d0c0bf2c960fcd0c706ef13b11#487127b4af96f5d0c0bf2c960fcd0c706ef13b11"
+ dependencies = [
+  "array-util",
+- "bytemuck",
+  "bytes",
+- "cfg-if",
+  "hybrid-array",
+- "itertools 0.14.0",
+- "rand 0.9.4",
++ "rand",
+  "rayon",
+  "thiserror 2.0.18",
+- "trait-set",
+ ]
+ 
+ [[package]]
+ name = "binius-verifier"
+ version = "0.1.0"
+-source = "git+https://github.com/IrreducibleOSS/binius64.git?rev=115108d5a661d95c0b474b6ab02558bfe6c6bec7#115108d5a661d95c0b474b6ab02558bfe6c6bec7"
++source = "git+https://github.com/IrreducibleOSS/binius64.git?rev=487127b4af96f5d0c0bf2c960fcd0c706ef13b11#487127b4af96f5d0c0bf2c960fcd0c706ef13b11"
+ dependencies = [
+  "binius-core",
+  "binius-field",
+@@ -472,11 +497,10 @@
+  "binius-spartan-verifier",
+  "binius-transcript",
+  "binius-utils",
+- "bytemuck",
+  "bytes",
+  "digest 0.11.2",
+  "getset",
+- "itertools 0.14.0",
++ "itertools",
+  "thiserror 2.0.18",
+  "tracing",
+ ]
+@@ -488,6 +512,20 @@
+ checksum = "c4512299f36f043ab09a583e57bceb5a5aab7a73db1805848e8fef3c9e8c78b3"
+ 
+ [[package]]
++name = "blake3"
++version = "1.8.9"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "68fe79e887dd9b3d00ffb29973ff39df3d99b81e6fefbde49636989bd56264d6"
++dependencies = [
++ "arrayvec",
++ "cc",
++ "cfg-if",
++ "constant_time_eq",
++ "cpufeatures 0.3.0",
++ "digest 0.11.2",
++]
++
++[[package]]
+ name = "block-buffer"
+ version = "0.10.4"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+@@ -534,7 +572,7 @@
+ dependencies = [
+  "proc-macro2",
+  "quote",
+- "syn 2.0.117",
++ "syn",
+ ]
+ 
+ [[package]]
+@@ -607,6 +645,12 @@
+  "cpufeatures 0.3.0",
+  "rand_core 0.10.1",
+ ]
++
++[[package]]
++name = "cmov"
++version = "0.5.4"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "0c9ea0ac24bc397ab3c98583a3c9ba74fa56b09a4449bbe172b9b1ddb016027a"
+ 
+ [[package]]
+ name = "cobs"
+@@ -667,10 +711,13 @@
+ checksum = "a6ef517f0926dd24a1582492c791b6a4818a4d94e789a334894aa15b0d12f55c"
+ 
+ [[package]]
+-name = "convert_case"
+-version = "0.4.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "6245d59a3e82a7fc217c5828a6692dbc6dfb63a0c8c90495621f7b9d79704a0e"
++name = "constant_time_eq"
++version = "0.6.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "144e7f1de087984240b7816d47f698b414979faa6f40839c5b86d6bd47db57b7"
++dependencies = [
++ "rustversion",
++]
+ 
+ [[package]]
+ name = "cpufeatures"
+@@ -692,17 +739,21 @@
+ 
+ [[package]]
+ name = "cranelift-bitset"
+-version = "0.121.2"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "ebb6f5d0df5bd0d02c63ec48e8f2e38a176b123f59e084f22caf89a0d0593e7e"
++version = "0.137.4"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "978c27ac4fc70edb3125e93822eeda4ddda09762004f3241d39d919bb4bde1ce"
++dependencies = [
++ "wasmtime-internal-core",
++]
+ 
+ [[package]]
+ name = "cranelift-entity"
+-version = "0.121.2"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "ee832f8329fa87c5df6c1d64a8506a58031e6f8a190d9b21b1900272a4dbb47d"
++version = "0.137.4"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "0198d1cbae8035d2c6b819bfcd76d8b70b48f9c576d8635ab68bbce47cf8015d"
+ dependencies = [
+  "cranelift-bitset",
++ "wasmtime-internal-core",
+ ]
+ 
+ [[package]]
+@@ -780,6 +831,15 @@
+ checksum = "77727bb15fa921304124b128af125e7e3b968275d1b108b379190264f4423710"
+ dependencies = [
+  "hybrid-array",
++]
++
++[[package]]
++name = "ctutils"
++version = "0.4.8"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "261af4dc7a06ea8a527a8717d8cbba3417530d6ea14e1edb3de6b67806be474f"
++dependencies = [
++ "cmov",
+ ]
+ 
+ [[package]]
+@@ -805,7 +865,7 @@
+ dependencies = [
+  "proc-macro2",
+  "quote",
+- "syn 2.0.117",
++ "syn",
+ ]
+ 
+ [[package]]
+@@ -838,7 +898,7 @@
+ dependencies = [
+  "proc-macro2",
+  "quote",
+- "syn 2.0.117",
++ "syn",
+ ]
+ 
+ [[package]]
+@@ -853,15 +913,23 @@
+ 
+ [[package]]
+ name = "derive_more"
+-version = "0.99.20"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "6edb4b64a43d977b8e99788fe3a04d483834fba1215a7e02caa415b626497f7f"
+-dependencies = [
+- "convert_case",
++version = "2.1.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "d751e9e49156b02b44f9c1815bcb94b984cdcc4396ecc32521c739452808b134"
++dependencies = [
++ "derive_more-impl",
++]
++
++[[package]]
++name = "derive_more-impl"
++version = "2.1.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "799a97264921d8623a957f6c3b9011f3b5492f557bbb7a5a19b7fa6d06ba8dcb"
++dependencies = [
+  "proc-macro2",
+  "quote",
+  "rustc_version",
+- "syn 2.0.117",
++ "syn",
+ ]
+ 
+ [[package]]
+@@ -884,6 +952,7 @@
+  "block-buffer 0.12.0",
+  "const-oid 0.10.2",
+  "crypto-common 0.2.1",
++ "ctutils",
+ ]
+ 
+ [[package]]
+@@ -1014,7 +1083,7 @@
+  "md-5",
+  "proc-macro2",
+  "quote",
+- "syn 2.0.117",
++ "syn",
+ ]
+ 
+ [[package]]
+@@ -1100,7 +1169,7 @@
+ dependencies = [
+  "proc-macro2",
+  "quote",
+- "syn 2.0.117",
++ "syn",
+ ]
+ 
+ [[package]]
+@@ -1158,25 +1227,13 @@
+ 
+ [[package]]
+ name = "getrandom"
+-version = "0.3.4"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "899def5c37c4fd7b2664648c28120ecec138e4d395b459e5ca34f9cce2dd77fd"
++version = "0.4.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "0de51e6874e94e7bf76d726fc5d13ba782deca734ff60d5bb2fb2607c7406555"
+ dependencies = [
+  "cfg-if",
+  "libc",
+- "r-efi 5.3.0",
+- "wasip2",
+-]
+-
+-[[package]]
+-name = "getrandom"
+-version = "0.4.2"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "0de51e6874e94e7bf76d726fc5d13ba782deca734ff60d5bb2fb2607c7406555"
+-dependencies = [
+- "cfg-if",
+- "libc",
+- "r-efi 6.0.0",
++ "r-efi",
+  "rand_core 0.10.1",
+  "wasip2",
+  "wasip3",
+@@ -1191,7 +1248,7 @@
+  "proc-macro-error2",
+  "proc-macro2",
+  "quote",
+- "syn 2.0.117",
++ "syn",
+ ]
+ 
+ [[package]]
+@@ -1347,15 +1404,6 @@
+  "hashbrown 0.17.2",
+  "serde",
+  "serde_core",
+-]
+-
+-[[package]]
+-name = "itertools"
+-version = "0.14.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "2b192c782037fadd9cfa75548310488aabdbf3d2da73885b31bd0abd03351285"
+-dependencies = [
+- "either",
+ ]
+ 
+ [[package]]
+@@ -1654,7 +1702,7 @@
+  "p3-poseidon1",
+  "p3-poseidon2",
+  "p3-symmetric",
+- "rand 0.10.1",
++ "rand",
+ ]
+ 
+ [[package]]
+@@ -1699,7 +1747,7 @@
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "7e53fe56a74c49a5511a68d0953527b8efc7e68d729bf773be5d1f34998b81e7"
+ dependencies = [
+- "itertools 0.15.0",
++ "itertools",
+  "p3-dft",
+  "p3-field",
+  "p3-matrix",
+@@ -1714,7 +1762,7 @@
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "03c2282e0a50da4b65c508fdcf4b12ce9db65aa0efa9b521a361b8565815d2b8"
+ dependencies = [
+- "itertools 0.15.0",
++ "itertools",
+  "p3-field",
+  "p3-matrix",
+  "p3-maybe-rayon",
+@@ -1729,12 +1777,12 @@
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "b7cc6ecaf9cd198bb7d3b07eedf0c1524ca8fff07cffe8928785e302f45156cf"
+ dependencies = [
+- "itertools 0.15.0",
++ "itertools",
+  "num-bigint 0.5.1",
+  "p3-maybe-rayon",
+  "p3-util",
+  "paste",
+- "rand 0.10.1",
++ "rand",
+  "serde",
+  "tracing",
+ ]
+@@ -1745,7 +1793,7 @@
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "9571ee760e131fc7f63115ded567d3b3d0f6d587c35b16818e266c9d6bd3bc9d"
+ dependencies = [
+- "itertools 0.15.0",
++ "itertools",
+  "p3-challenger",
+  "p3-commit",
+  "p3-dft",
+@@ -1754,7 +1802,7 @@
+  "p3-maybe-rayon",
+  "p3-security",
+  "p3-util",
+- "rand 0.10.1",
++ "rand",
+  "serde",
+  "spin 0.12.3",
+  "thiserror 2.0.18",
+@@ -1783,7 +1831,7 @@
+  "p3-matrix",
+  "p3-maybe-rayon",
+  "p3-util",
+- "rand 0.10.1",
++ "rand",
+  "tracing",
+ ]
+ 
+@@ -1794,7 +1842,7 @@
+ checksum = "171ef0dbef4d758389569ab7a226236b8a4c529a0b19719ae15da878f7c06716"
+ dependencies = [
+  "hashbrown 0.17.2",
+- "itertools 0.15.0",
++ "itertools",
+  "num-bigint 0.5.1",
+  "p3-air",
+  "p3-field",
+@@ -1811,11 +1859,11 @@
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "35016a778f1da67e06a56b26320cdb72fd000045576a92bbf942289cb8be12bb"
+ dependencies = [
+- "itertools 0.15.0",
++ "itertools",
+  "p3-field",
+  "p3-maybe-rayon",
+  "p3-util",
+- "rand 0.10.1",
++ "rand",
+  "serde",
+  "tracing",
+ ]
+@@ -1836,7 +1884,7 @@
+  "p3-field",
+  "p3-symmetric",
+  "p3-util",
+- "rand 0.10.1",
++ "rand",
+ ]
+ 
+ [[package]]
+@@ -1845,14 +1893,14 @@
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "004eca9836b55d68f6a9e37a4544100495249dba6ed721763c9fce61534f12cd"
+ dependencies = [
+- "itertools 0.15.0",
++ "itertools",
+  "p3-commit",
+  "p3-field",
+  "p3-matrix",
+  "p3-maybe-rayon",
+  "p3-symmetric",
+  "p3-util",
+- "rand 0.10.1",
++ "rand",
+  "serde",
+  "spin 0.12.3",
+  "thiserror 2.0.18",
+@@ -1865,7 +1913,7 @@
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "636c04267f40c93213d19ead4c828f3ac3e8a452a0f6fb0a352db605e8d838b1"
+ dependencies = [
+- "itertools 0.15.0",
++ "itertools",
+  "num-bigint 0.5.1",
+  "p3-dft",
+  "p3-field",
+@@ -1876,7 +1924,7 @@
+  "p3-poseidon2",
+  "p3-symmetric",
+  "p3-util",
+- "rand 0.10.1",
++ "rand",
+  "serde",
+  "spin 0.12.3",
+  "tracing",
+@@ -1891,7 +1939,7 @@
+  "p3-field",
+  "p3-mds",
+  "p3-symmetric",
+- "rand 0.10.1",
++ "rand",
+ ]
+ 
+ [[package]]
+@@ -1904,7 +1952,7 @@
+  "p3-mds",
+  "p3-symmetric",
+  "p3-util",
+- "rand 0.10.1",
++ "rand",
+  "thiserror 2.0.18",
+ ]
+ 
+@@ -1928,7 +1976,7 @@
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "cb7b7cc37b4f9592c57bfceabc737de757267b23ae956b2e648d24461f93fb42"
+ dependencies = [
+- "itertools 0.15.0",
++ "itertools",
+  "p3-field",
+  "p3-util",
+  "serde",
+@@ -1941,7 +1989,7 @@
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "d0992185743e8e406eeb1dd8ca4704d1f5246ccf2790f9b521c5455585bfa479"
+ dependencies = [
+- "itertools 0.15.0",
++ "itertools",
+  "p3-air",
+  "p3-challenger",
+  "p3-commit",
+@@ -2041,8 +2089,8 @@
+  "p3-symmetric",
+  "p3-uni-stark",
+  "postcard",
+- "rand 0.10.1",
+- "rand_chacha 0.10.0",
++ "rand",
++ "rand_chacha",
+  "serde",
+  "sha2 0.11.0",
+  "thiserror 2.0.18",
+@@ -2083,7 +2131,7 @@
+ checksum = "479ca8adacdd7ce8f1fb39ce9ecccbfe93a3f1344b3d0d97f20bc0196208f62b"
+ dependencies = [
+  "proc-macro2",
+- "syn 2.0.117",
++ "syn",
+ ]
+ 
+ [[package]]
+@@ -2105,7 +2153,7 @@
+  "proc-macro-error-attr2",
+  "proc-macro2",
+  "quote",
+- "syn 2.0.117",
++ "syn",
+ ]
+ 
+ [[package]]
+@@ -2128,25 +2176,9 @@
+ 
+ [[package]]
+ name = "r-efi"
+-version = "5.3.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "69cdb34c158ceb288df11e18b4bd39de994f6657d83847bdffdbd7f346754b0f"
+-
+-[[package]]
+-name = "r-efi"
+ version = "6.0.0"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "f8dcc9c7d52a811697d2151c701e0d08956f92b0e24136cf4cf27b57a6a0d9bf"
+-
+-[[package]]
+-name = "rand"
+-version = "0.9.4"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "44c5af06bb1b7d3216d91932aed5265164bf384dc89cd6ba05cf59a35f5f76ea"
+-dependencies = [
+- "rand_chacha 0.9.0",
+- "rand_core 0.9.5",
+-]
+ 
+ [[package]]
+ name = "rand"
+@@ -2161,16 +2193,6 @@
+ 
+ [[package]]
+ name = "rand_chacha"
+-version = "0.9.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "d3022b5f1df60f26e1ffddd6c66e8aa15de382ae63b3a0c1bfc0e4d3e3f325cb"
+-dependencies = [
+- "ppv-lite86",
+- "rand_core 0.9.5",
+-]
+-
+-[[package]]
+-name = "rand_chacha"
+ version = "0.10.0"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "3e6af7f3e25ded52c41df4e0b1af2d047e45896c2f3281792ed68a1c243daedb"
+@@ -2184,15 +2206,6 @@
+ version = "0.6.4"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "ec0be4795e2f6a28069bec0b5ff3e2ac9bafc99e6a9a7dc3547996c5c816922c"
+-
+-[[package]]
+-name = "rand_core"
+-version = "0.9.5"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "76afc826de14238e6e8c374ddcc1fa19e374fd8dd986b0d2af0d02377261d83c"
+-dependencies = [
+- "getrandom 0.3.4",
+-]
+ 
+ [[package]]
+ name = "rand_core"
+@@ -2285,7 +2298,7 @@
+  "rinja_parser",
+  "rustc-hash",
+  "serde",
+- "syn 2.0.117",
++ "syn",
+ ]
+ 
+ [[package]]
+@@ -2349,7 +2362,7 @@
+ dependencies = [
+  "proc-macro2",
+  "quote",
+- "syn 2.0.117",
++ "syn",
+ ]
+ 
+ [[package]]
+@@ -2419,7 +2432,7 @@
+ dependencies = [
+  "proc-macro2",
+  "quote",
+- "syn 2.0.117",
++ "syn",
+ ]
+ 
+ [[package]]
+@@ -2478,12 +2491,13 @@
+ 
+ [[package]]
+ name = "sha3"
+-version = "0.11.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "be176f1a57ce4e3d31c1a166222d9768de5954f811601fb7ca06fc8203905ce1"
++version = "0.12.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "bc9bad02c26382724b2d2692c6f179285e4b54eeecd7968f52a50059c3c11759"
+ dependencies = [
+  "digest 0.11.2",
+  "keccak 0.2.0",
++ "sponge-cursor",
+ ]
+ 
+ [[package]]
+@@ -2544,6 +2558,12 @@
+ ]
+ 
+ [[package]]
++name = "sponge-cursor"
++version = "0.1.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "3a0219bd7d979d58245a4f41f695e1ac9f8befdffadd7f61f1bae9e39abc6620"
++
++[[package]]
+ name = "stable_deref_trait"
+ version = "1.2.1"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+@@ -2563,9 +2583,9 @@
+ 
+ [[package]]
+ name = "syn"
+-version = "1.0.109"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "72b64191b275b66ffe2469e8af2c1cfe3bafa67b529ead792a6d0160888b4237"
++version = "2.0.117"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "e665b8803e7b1d2a727f4023456bbbbe74da67099c585258af0ad9c5013b9b99"
+ dependencies = [
+  "proc-macro2",
+  "quote",
+@@ -2573,63 +2593,52 @@
+ ]
+ 
+ [[package]]
+-name = "syn"
+-version = "2.0.117"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "e665b8803e7b1d2a727f4023456bbbbe74da67099c585258af0ad9c5013b9b99"
++name = "textwrap"
++version = "0.16.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "c13547615a44dc9c452a8a534638acdf07120d4b6847c8178705da06306a3057"
++dependencies = [
++ "smawk",
++]
++
++[[package]]
++name = "thiserror"
++version = "1.0.69"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "b6aaf5339b578ea85b50e080feb250a3e8ae8cfcdff9a461c9ec2904bc923f52"
++dependencies = [
++ "thiserror-impl 1.0.69",
++]
++
++[[package]]
++name = "thiserror"
++version = "2.0.18"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "4288b5bcbc7920c07a1149a35cf9590a2aa808e0bc1eafaade0b80947865fbc4"
++dependencies = [
++ "thiserror-impl 2.0.18",
++]
++
++[[package]]
++name = "thiserror-impl"
++version = "1.0.69"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "4fee6c4efc90059e10f81e6d42c60a18f76588c3d74cb83a0b242a2b6c7504c1"
+ dependencies = [
+  "proc-macro2",
+  "quote",
+- "unicode-ident",
+-]
+-
+-[[package]]
+-name = "textwrap"
+-version = "0.16.2"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "c13547615a44dc9c452a8a534638acdf07120d4b6847c8178705da06306a3057"
+-dependencies = [
+- "smawk",
+-]
+-
+-[[package]]
+-name = "thiserror"
+-version = "1.0.69"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "b6aaf5339b578ea85b50e080feb250a3e8ae8cfcdff9a461c9ec2904bc923f52"
+-dependencies = [
+- "thiserror-impl 1.0.69",
+-]
+-
+-[[package]]
+-name = "thiserror"
++ "syn",
++]
++
++[[package]]
++name = "thiserror-impl"
+ version = "2.0.18"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "4288b5bcbc7920c07a1149a35cf9590a2aa808e0bc1eafaade0b80947865fbc4"
+-dependencies = [
+- "thiserror-impl 2.0.18",
+-]
+-
+-[[package]]
+-name = "thiserror-impl"
+-version = "1.0.69"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "4fee6c4efc90059e10f81e6d42c60a18f76588c3d74cb83a0b242a2b6c7504c1"
++checksum = "ebc4ee7f67670e9b64d05fa4253e753e016c6c95ff35b89b7941d6b856dec1d5"
+ dependencies = [
+  "proc-macro2",
+  "quote",
+- "syn 2.0.117",
+-]
+-
+-[[package]]
+-name = "thiserror-impl"
+-version = "2.0.18"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "ebc4ee7f67670e9b64d05fa4253e753e016c6c95ff35b89b7941d6b856dec1d5"
+-dependencies = [
+- "proc-macro2",
+- "quote",
+- "syn 2.0.117",
++ "syn",
+ ]
+ 
+ [[package]]
+@@ -2737,7 +2746,7 @@
+ dependencies = [
+  "proc-macro2",
+  "quote",
+- "syn 2.0.117",
++ "syn",
+ ]
+ 
+ [[package]]
+@@ -2769,17 +2778,6 @@
+  "sharded-slab",
+  "thread_local",
+  "tracing-core",
+-]
+-
+-[[package]]
+-name = "trait-set"
+-version = "0.3.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "b79e2e9c9ab44c6d7c20d5976961b47e8f49ac199154daa514b77cd1ab536625"
+-dependencies = [
+- "proc-macro2",
+- "quote",
+- "syn 1.0.109",
+ ]
+ 
+ [[package]]
+@@ -2867,7 +2865,7 @@
+  "indexmap",
+  "proc-macro2",
+  "quote",
+- "syn 2.0.117",
++ "syn",
+ ]
+ 
+ [[package]]
+@@ -2882,7 +2880,7 @@
+  "proc-macro2",
+  "quote",
+  "serde",
+- "syn 2.0.117",
++ "syn",
+  "toml 0.5.11",
+  "uniffi_meta",
+ ]
+@@ -2924,12 +2922,6 @@
+ ]
+ 
+ [[package]]
+-name = "uninit"
+-version = "0.6.2"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "359fdaaabedff944f100847f2e0ea88918d8012fe64baf5b54c191ad010168c9"
+-
+-[[package]]
+ name = "uuid"
+ version = "1.23.1"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+@@ -3030,7 +3022,7 @@
+  "bumpalo",
+  "proc-macro2",
+  "quote",
+- "syn 2.0.117",
++ "syn",
+  "wasm-bindgen-shared",
+ ]
+ 
+@@ -3101,6 +3093,16 @@
+ ]
+ 
+ [[package]]
++name = "wasmtime-internal-core"
++version = "50.0.4"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "50c48d3a7d53cd72b149ef54031783c7b66cbdf9fc4bc3b264e63992fb4051d9"
++dependencies = [
++ "hashbrown 0.17.2",
++ "libm",
++]
++
++[[package]]
+ name = "web-sys"
+ version = "0.3.97"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+@@ -3170,7 +3172,7 @@
+  "heck",
+  "indexmap",
+  "prettyplease",
+- "syn 2.0.117",
++ "syn",
+  "wasm-metadata",
+  "wit-bindgen-core",
+  "wit-component",
+@@ -3186,7 +3188,7 @@
+  "prettyplease",
+  "proc-macro2",
+  "quote",
+- "syn 2.0.117",
++ "syn",
+  "wit-bindgen-core",
+  "wit-bindgen-rust",
+ ]
+@@ -3245,7 +3247,7 @@
+ dependencies = [
+  "proc-macro2",
+  "quote",
+- "syn 2.0.117",
++ "syn",
+ ]
+ 
+ [[package]]
+--- a/libs/mopro/rust-toolchain.toml
++++ b/libs/mopro/rust-toolchain.toml
+@@ -1,5 +1,5 @@
+ [toolchain]
+-channel = "1.95.0"
++channel = "1.98.1"
+ components = ["rustfmt", "clippy"]
+ targets = [
+     "aarch64-apple-ios",
+--- a/libs/mopro/binius-adapter/Cargo.toml
++++ b/libs/mopro/binius-adapter/Cargo.toml
+@@ -16,51 +16,51 @@
+ 
+ # CircuitBuilder DSL: add_inout / add_witness / add_constant_64 / assert_eq.
+ # This is the API a circuit author writes against.
+-binius-frontend  = { git = "https://github.com/IrreducibleOSS/binius64.git", rev = "115108d5a661d95c0b474b6ab02558bfe6c6bec7" }
++binius-frontend  = { git = "https://github.com/IrreducibleOSS/binius64.git", rev = "487127b4af96f5d0c0bf2c960fcd0c706ef13b11" }
+ 
+ # Compiled circuit types: ConstraintSystem (output of builder.build()), Word
+ # (a u64 wire), ValueVec (a witness vector), KeyCollection.
+-binius-core      = { git = "https://github.com/IrreducibleOSS/binius64.git", rev = "115108d5a661d95c0b474b6ab02558bfe6c6bec7" }
++binius-core      = { git = "https://github.com/IrreducibleOSS/binius64.git", rev = "487127b4af96f5d0c0bf2c960fcd0c706ef13b11" }
+ 
+ # Prover::setup / Prover::prove. Generates the proof transcript.
+-binius-prover    = { git = "https://github.com/IrreducibleOSS/binius64.git", rev = "115108d5a661d95c0b474b6ab02558bfe6c6bec7" }
++binius-prover    = { git = "https://github.com/IrreducibleOSS/binius64.git", rev = "487127b4af96f5d0c0bf2c960fcd0c706ef13b11" }
+ 
+ # Verifier::setup / Verifier::verify. Used in two places:
+ #   1. As an ingredient of `Prover::setup` (the prover and verifier share
+ #      parameters, so the Prover constructor takes a Verifier).
+ #   2. To back our `verify_*` functions — the off-chain reference verifier
+ #      we use for the prove+verify benchmark loop on device.
+-binius-verifier  = { git = "https://github.com/IrreducibleOSS/binius64.git", rev = "115108d5a661d95c0b474b6ab02558bfe6c6bec7" }
++binius-verifier  = { git = "https://github.com/IrreducibleOSS/binius64.git", rev = "487127b4af96f5d0c0bf2c960fcd0c706ef13b11" }
+ 
+ # ProverTranscript / VerifierTranscript. Binius's prove/verify is
+ # transcript-driven (Fiat-Shamir): the prover writes commitments and
+ # challenges into the transcript, finalizes it, and those bytes ARE the proof.
+-binius-transcript = { git = "https://github.com/IrreducibleOSS/binius64.git", rev = "115108d5a661d95c0b474b6ab02558bfe6c6bec7" }
++binius-transcript = { git = "https://github.com/IrreducibleOSS/binius64.git", rev = "487127b4af96f5d0c0bf2c960fcd0c706ef13b11" }
+ 
+ # Hash function compressions used inside the Merkle commitments. We pick
+ # StdCompression (SHA-256) for the smoke test — hardware-accelerated on
+ # every modern CPU. Vision4 is the ZK-friendly alternative for recursion.
+-binius-hash      = { git = "https://github.com/IrreducibleOSS/binius64.git", rev = "115108d5a661d95c0b474b6ab02558bfe6c6bec7" }
++binius-hash      = { git = "https://github.com/IrreducibleOSS/binius64.git", rev = "487127b4af96f5d0c0bf2c960fcd0c706ef13b11" }
+ 
+ # The binary tower field BinaryField128bGhash (B128) and tower arithmetic.
+ # Pulled explicitly so cargo resolves it without depending on a feature
+ # flag of a transitive dep. Mostly defensive — it would resolve anyway.
+-binius-field     = { git = "https://github.com/IrreducibleOSS/binius64.git", rev = "115108d5a661d95c0b474b6ab02558bfe6c6bec7" }
++binius-field     = { git = "https://github.com/IrreducibleOSS/binius64.git", rev = "487127b4af96f5d0c0bf2c960fcd0c706ef13b11" }
+ 
+ # Pre-built ZK gadgets: SHA-256, SHA-512, HMAC-SHA512, Keccak, secp256k1,
+ # ECDSA, etc. We build the BIP-39 → address circuit by composing these.
+-binius-circuits  = { git = "https://github.com/IrreducibleOSS/binius64.git", rev = "115108d5a661d95c0b474b6ab02558bfe6c6bec7" }
++binius-circuits  = { git = "https://github.com/IrreducibleOSS/binius64.git", rev = "487127b4af96f5d0c0bf2c960fcd0c706ef13b11" }
+ 
+ anyhow = "1.0"
+ thiserror = "2.0"
+ 
+ # Entropy source for the ZK prover's blinding RNG. ZKProver::prove takes
+ # `impl CryptoRng`; we pass `rand::rng()` (ThreadRng), which is a per-thread
+-# CSPRNG seeded from OS entropy and impls CryptoRng directly in rand 0.9
++# CSPRNG seeded from OS entropy and impls CryptoRng directly in rand 0.10
+ # (OsRng does not, due to a missing DerefMut impl). Required for the ZK
+ # property — a deterministic RNG would still be sound but trivially
+ # distinguishable, breaking the simulator argument.
+-rand = "0.9"
++rand = "0.10"
+ 
+ # Out-of-circuit reference SHA-512 used at prove time to compute the
+ # expected digest the circuit will assert against. In a production setup
+@@ -71,7 +71,7 @@
+ pbkdf2 = "0.12"
+ 
+ # Used by bip32.rs reference implementation for 256-bit modular arithmetic.
+-num-bigint = "0.4"
++num-bigint = "0.5.1"
+ # Used by bip32.rs + eth_address.rs for compile-time curve constants.
+ hex-literal = "0.4"
+ # secp256k1 arithmetic for the eth_address reference implementation.
+--- a/libs/mopro/binius-adapter/src/mnemonic_to_address.rs
++++ b/libs/mopro/binius-adapter/src/mnemonic_to_address.rs
+@@ -39,10 +39,8 @@
+     circuit: binius_frontend::Circuit,
+     password_wires: [Wire; PASSWORD_WIRE_COUNT],
+     eth_address_wires: [Wire; ETH_ADDRESS_WIRE_COUNT],
+-    // Owns the Keccak gadget — its `padded_message` and `digest` are free
+-    // witnesses that must be filled at prove time. See the gotcha section
+-    // in MoproSetup.md for why this is not auto-populated.
+-    keccak: binius_circuits::keccak::Keccak256,
++    // Holds the claimed digest wires; native Keccak derives message padding.
++    keccak: crate::hash_compat::Keccak256,
+ }
+ 
+ fn build() -> (ConstraintSystem, BuiltCircuit) {
+@@ -114,7 +112,7 @@
+ 
+     // Reference computation outside the circuit. We need:
+     //   - the public ETH address (binds to the inout wires)
+-    //   - the uncompressed pubkey bytes (Keccak `padded_message` hint)
++    //   - the uncompressed pubkey bytes used to compute that digest
+     //   - the Keccak digest (Keccak `digest` hint)
+     let seed = reference_pbkdf2(password, BIP39_ITERATIONS as u32);
+     let privkey = reference_child_privkey(&seed, COIN_TYPE_ETHEREUM);
+@@ -135,7 +133,8 @@
+     for (wire, val) in built.eth_address_wires.iter().zip(address_inouts) {
+         filler[*wire] = Word(val);
+     }
+-    built.keccak.populate_message(&mut filler, &pubkey);
++    // The message and padding are derived by the current native Keccak gadget.
++    // Only its claimed digest is a free witness; derived wires may use pooled scratch.
+     built.keccak.populate_digest(&mut filler, keccak_hash);
+ 
+     built
+@@ -147,7 +146,7 @@
+     let challenger = StdChallenger::default();
+     let mut transcript = ProverTranscript::new(challenger);
+     prover
+-        .prove(witness, rand::rng(), &mut transcript)
++        .prove(&witness, rand::rng(), &mut transcript)
+         .map_err(|e| BiniusError::Prove(format!("{e:?}")))?;
+     Ok(transcript.finalize())
+ }
+--- /dev/null
++++ b/libs/mopro/binius-adapter/src/hash_compat.rs
+@@ -0,0 +1,102 @@
++//! Compatibility handles for the upstream variable-length hash functions.
++//!
++//! Keep the adapter's existing input and digest wires and witness-filling
++//! conventions while the native gadgets derive their own padding wires.
++
++use binius_circuits::{bytes::swap_bytes, fixed_byte_vec::ByteVec};
++use binius_core::Word;
++use binius_frontend::{CircuitBuilder, Wire, WitnessFiller};
++
++fn populate_words(w: &mut WitnessFiller<'_>, wires: &[Wire], bytes: &[u8], big_endian: bool) {
++    assert!(bytes.len() <= wires.len() * 8);
++    for (wire, chunk) in wires
++        .iter()
++        .zip(bytes.chunks(8).chain(std::iter::repeat(&[][..])))
++    {
++        let mut word = [0; 8];
++        word[..chunk.len()].copy_from_slice(chunk);
++        w[*wire] = Word(if big_endian {
++            u64::from_be_bytes(word)
++        } else {
++            u64::from_le_bytes(word)
++        });
++    }
++}
++
++pub(crate) struct Sha512 {
++    len_bytes: Wire,
++    digest: [Wire; 8],
++    message: Vec<Wire>,
++}
++
++impl Sha512 {
++    pub(crate) fn new(
++        b: &CircuitBuilder,
++        len_bytes: Wire,
++        digest: [Wire; 8],
++        message: Vec<Wire>,
++    ) -> Self {
++        // Existing SHA inputs are big-endian words; ByteVec packs little-endian.
++        let bytes = ByteVec::new(
++            message.iter().map(|&wire| swap_bytes(b, wire)).collect(),
++            len_bytes,
++        );
++        let computed = binius_circuits::sha512::sha512_varlen(b, &bytes);
++        b.assert_eq_v("sha512_digest", digest, computed);
++        Self {
++            len_bytes,
++            digest,
++            message,
++        }
++    }
++
++    pub(crate) fn populate_len_bytes(&self, w: &mut WitnessFiller<'_>, len: usize) {
++        assert!(len <= self.message.len() * 8);
++        w[self.len_bytes] = Word(len as u64);
++    }
++
++    pub(crate) fn populate_message(&self, w: &mut WitnessFiller<'_>, message: &[u8]) {
++        populate_words(w, &self.message, message, true);
++    }
++
++    pub(crate) fn populate_digest(&self, w: &mut WitnessFiller<'_>, digest: [u8; 64]) {
++        populate_words(w, &self.digest, &digest, true);
++    }
++}
++
++pub(crate) struct Keccak256 {
++    len_bytes: Wire,
++    pub(crate) digest: [Wire; 4],
++    message: Vec<Wire>,
++}
++
++impl Keccak256 {
++    pub(crate) fn new(
++        b: &CircuitBuilder,
++        len_bytes: Wire,
++        digest: [Wire; 4],
++        message: Vec<Wire>,
++    ) -> Self {
++        let bytes = ByteVec::new(message.clone(), len_bytes);
++        let computed = binius_circuits::keccak::keccak256_varlen(b, &bytes);
++        b.assert_eq_v("keccak256_digest", digest, computed);
++        Self {
++            len_bytes,
++            digest,
++            message,
++        }
++    }
++
++    pub(crate) fn populate_len_bytes(&self, w: &mut WitnessFiller<'_>, len: usize) {
++        assert!(len <= self.message.len() * 8);
++        w[self.len_bytes] = Word(len as u64);
++    }
++
++    pub(crate) fn populate_message(&self, w: &mut WitnessFiller<'_>, message: &[u8]) {
++        populate_words(w, &self.message, message, false);
++    }
++
++    pub(crate) fn populate_digest(&self, w: &mut WitnessFiller<'_>, digest: [u8; 32]) {
++        populate_words(w, &self.digest, &digest, false);
++    }
++}
+--- a/libs/mopro/binius-adapter/src/check_42.rs
++++ b/libs/mopro/binius-adapter/src/check_42.rs
+@@ -59,7 +59,7 @@
+     let challenger = StdChallenger::default();
+     let mut transcript = ProverTranscript::new(challenger);
+     prover
+-        .prove(witness, rand::rng(), &mut transcript)
++        .prove(&witness, rand::rng(), &mut transcript)
+         .map_err(|e| BiniusError::Prove(format!("{e:?}")))?;
+     Ok(transcript.finalize())
+ }
+@@ -107,7 +107,7 @@
+         filler[built.witness_wire] = Word(42);
+         built.circuit.populate_wire_witness(&mut filler).unwrap();
+         let witness = filler.into_value_vec();
+-        let from_witness: Vec<Word> = witness.public().to_vec();
++        let from_witness: Vec<Word> = witness.inout().to_vec();
+ 
+         let reconstructed = build_public_section(&cs, &[42]);
+         assert_eq!(from_witness, reconstructed);
+--- a/libs/mopro/binius-adapter/src/lib.rs
++++ b/libs/mopro/binius-adapter/src/lib.rs
+@@ -38,3 +38,5 @@
+ };
+ pub use pbkdf2::{prove_pbkdf2, reference_pbkdf2, verify_pbkdf2};
+ pub use sha512::{prove_sha512, verify_sha512};
++
++mod hash_compat;
+--- a/libs/mopro/binius-adapter/src/sha512.rs
++++ b/libs/mopro/binius-adapter/src/sha512.rs
+@@ -15,7 +15,7 @@
+ //! ~190 bytes, so we'll bump this to 256 when we get to PBKDF2 — for the
+ //! Layer 1 smoke test 128 is plenty).
+ 
+-use binius_circuits::sha512::Sha512;
++use crate::hash_compat::Sha512;
+ use binius_core::Word;
+ use binius_core::constraint_system::ConstraintSystem;
+ use binius_frontend::CircuitBuilder;
+@@ -90,7 +90,7 @@
+     let challenger = StdChallenger::default();
+     let mut transcript = ProverTranscript::new(challenger);
+     prover
+-        .prove(witness, rand::rng(), &mut transcript)
++        .prove(&witness, rand::rng(), &mut transcript)
+         .map_err(|e| BiniusError::Prove(format!("{e:?}")))?;
+     Ok(transcript.finalize())
+ }
+@@ -206,7 +206,7 @@
+         built.gadget.populate_digest(&mut filler, digest);
+         built.circuit.populate_wire_witness(&mut filler).unwrap();
+         let witness = filler.into_value_vec();
+-        let from_witness: Vec<Word> = witness.public().to_vec();
++        let from_witness: Vec<Word> = witness.inout().to_vec();
+ 
+         let mut inouts = vec![msg.len() as u64];
+         for chunk in digest.chunks(8) {
+--- a/libs/mopro/binius-adapter/src/keccak.rs
++++ b/libs/mopro/binius-adapter/src/keccak.rs
+@@ -8,8 +8,7 @@
+ //! Witness:  `message` (≤ MAX_LEN_BYTES, zero-padded)
+ //! Public:   `len_bytes`, `digest` (32 B as 4 LE u64 wires)
+ 
+-use binius_circuits::keccak::Keccak256;
+-use binius_core::Word;
++use crate::hash_compat::Keccak256;
+ use binius_core::constraint_system::ConstraintSystem;
+ use binius_frontend::CircuitBuilder;
+ use binius_verifier::config::StdChallenger;
+@@ -76,7 +75,7 @@
+     let challenger = StdChallenger::default();
+     let mut transcript = ProverTranscript::new(challenger);
+     prover
+-        .prove(witness, rand::rng(), &mut transcript)
++        .prove(&witness, rand::rng(), &mut transcript)
+         .map_err(|e| BiniusError::Prove(format!("{e:?}")))?;
+     Ok(transcript.finalize())
+ }
+--- a/libs/mopro/binius-adapter/src/eth_address.rs
++++ b/libs/mopro/binius-adapter/src/eth_address.rs
+@@ -26,7 +26,7 @@
+ // bytecode interpreter inside `populate_wire_witness`, which reads input values
+ // at evaluation time — works correctly with `add_witness()` scalars.
+ use binius_circuits::ecdsa::scalar_mul::scalar_mul;
+-use binius_circuits::keccak::Keccak256;
++use crate::hash_compat::Keccak256;
+ use binius_circuits::secp256k1::{N_LIMBS, Secp256k1, Secp256k1Affine};
+ use binius_core::Word;
+ use binius_core::constraint_system::ConstraintSystem;
+@@ -96,17 +96,13 @@
+     circuit: binius_frontend::Circuit,
+     privkey_bignum: BigUint,
+     eth_address_wires: [Wire; ETH_ADDRESS_WIRE_COUNT],
+-    // Keccak256 owns free-witness wires for both the digest hint AND the
+-    // internal `padded_message` block. Both must be filled at prove time:
+-    // `populate_wire_witness` only evaluates gate outputs, not free witnesses,
+-    // so the gadget's own populate_* helpers are the only way to set them.
++    // The digest is a free witness; native Keccak derives message padding.
+     keccak: Keccak256,
+ }
+ 
+ /// Output of [`eth_address_subcircuit`]. The address wires are gate outputs
+ /// (3 LE u64 wires holding the 20-byte address); the keccak gadget is
+-/// returned because its `padded_message` and `digest` are free witnesses
+-/// that the prover must populate via `populate_message` / `populate_digest`.
++/// returned because its digest wires are free witnesses populated by the prover.
+ pub(crate) struct EthAddressSubcircuit {
+     pub address_wires: [Wire; ETH_ADDRESS_WIRE_COUNT],
+     pub keccak: Keccak256,
+@@ -244,14 +240,7 @@
+     ];
+     let address_inouts = address_to_inouts(&address);
+ 
+-    // Compute the Keccak hash out-of-circuit.
+-    // The Keccak gadget owns two sets of free-witness wires that
+-    // `populate_wire_witness` will NOT auto-fill: the 4 digest words AND
+-    // the internal `padded_message` block (rate=136 B, populated from the
+-    // raw message bytes plus 0x01/0x80 padding). Both must be supplied via
+-    // the gadget's helpers; the digest is verified inside the circuit, and
+-    // the padded_message is constrained equal to `swap_bytes(pubkey_xy)` on
+-    // non-boundary words plus the correct padding bytes elsewhere.
++    // Compute the claimed digest; native Keccak derives the message and padding.
+     let pubkey = pubkey_bytes(privkey_be);
+     let keccak_hash: [u8; 32] = {
+         use sha3::Digest;
+@@ -270,10 +259,8 @@
+     for (wire, &val) in built.eth_address_wires.iter().zip(address_inouts.iter()) {
+         filler[*wire] = Word(val);
+     }
+-    // populate_message also writes to the message wires, but those are gate
+-    // outputs from `swap_bytes(scalar_mul output)` — `populate_wire_witness`
+-    // overwrites them in topological order, so the pre-write is harmless.
+-    built.keccak.populate_message(&mut filler, &pubkey);
++    // The message and padding are derived by the current native Keccak gadget.
++    // Only its claimed digest is a free witness; derived wires may use pooled scratch.
+     built.keccak.populate_digest(&mut filler, keccak_hash);
+ 
+     built
+@@ -285,7 +272,7 @@
+     let challenger = StdChallenger::default();
+     let mut transcript = ProverTranscript::new(challenger);
+     prover
+-        .prove(witness, rand::rng(), &mut transcript)
++        .prove(&witness, rand::rng(), &mut transcript)
+         .map_err(|e| BiniusError::Prove(format!("{e:?}")))?;
+     Ok(transcript.finalize())
+ }
+--- a/libs/mopro/binius-adapter/src/ethereum.rs
++++ b/libs/mopro/binius-adapter/src/ethereum.rs
+@@ -22,7 +22,7 @@
+ 
+ pub const BIP39_ITERATIONS: usize = 2048;
+ /// Source revision used to compile this statement, independent of artifact metadata.
+-pub const BINIUS_REVISION: &str = "115108d5a661d95c0b474b6ab02558bfe6c6bec7";
++pub const BINIUS_REVISION: &str = "487127b4af96f5d0c0bf2c960fcd0c706ef13b11";
+ const MAGIC: &[u8; 8] = b"SHORETH\0";
+ const VERSION: u8 = 1;
+ // magic, version, revision ASCII, c, three indices, address, destination, blockhash, proof length.
+@@ -134,7 +134,7 @@
+     circuit: binius_frontend::Circuit,
+     password: [Wire; 16],
+     public: [Wire; 11],
+-    keccak: binius_circuits::keccak::Keccak256,
++    keccak: crate::hash_compat::Keccak256,
+ }
+ fn build(meta: &Metadata) -> (ConstraintSystem, Built) {
+     let mut b = CircuitBuilder::new();
+@@ -184,7 +184,8 @@
+     }
+     let pubkey = pubkey_bytes(key);
+     use sha3::Digest;
+-    built.keccak.populate_message(&mut filler, &pubkey);
++    // The message and padding are derived by the current native Keccak gadget.
++    // Only its claimed digest is a free witness; derived wires may use pooled scratch.
+     built
+         .keccak
+         .populate_digest(&mut filler, sha3::Keccak256::digest(pubkey).into());
+@@ -277,7 +278,7 @@
+     let stage_started = stage_start("prover");
+     let mut transcript = ProverTranscript::new(StdChallenger::default());
+     prover
+-        .prove(witness, rand::rng(), &mut transcript)
++        .prove(&witness, rand::rng(), &mut transcript)
+         .map_err(|e| BiniusError::Prove(format!("{e:?}")))?;
+     #[cfg(test)]
+     stage_complete("prover", stage_started);
+@@ -444,7 +445,7 @@
+         let witness = populated.unwrap();
+         // Satisfiability only: this deliberately does not run ZK setup or produce a proof.
+         assert!(
+-            binius_core::verify::verify_constraints(&cs, &witness).is_ok(),
++            cs.verify(&witness).is_ok(),
+             "independent fixture constraints failed"
+         );
+     }
+--- a/libs/mopro/binius-adapter/src/hmac.rs
++++ b/libs/mopro/binius-adapter/src/hmac.rs
+@@ -111,7 +111,7 @@
+     let challenger = StdChallenger::default();
+     let mut transcript = ProverTranscript::new(challenger);
+     prover
+-        .prove(witness, rand::rng(), &mut transcript)
++        .prove(&witness, rand::rng(), &mut transcript)
+         .map_err(|error| BiniusError::Prove(format!("{error:?}")))?;
+     Ok(transcript.finalize())
+ }
+@@ -234,7 +234,7 @@
+         }
+         built.circuit.populate_wire_witness(&mut filler).unwrap();
+         let witness = filler.into_value_vec();
+-        let from_witness: Vec<Word> = witness.public().to_vec();
++        let from_witness: Vec<Word> = witness.inout().to_vec();
+ 
+         let reconstructed = build_public_section(&constraint_system, &mac_words);
+         assert_eq!(from_witness, reconstructed);
+--- a/libs/mopro/binius-adapter/src/pbkdf2.rs
++++ b/libs/mopro/binius-adapter/src/pbkdf2.rs
+@@ -20,7 +20,7 @@
+ //!
+ //! BIP-39 salt is the literal ASCII string "mnemonic" (no passphrase).
+ 
+-use binius_circuits::sha512::{Compress, State};
++use binius_circuits::sha512::{State, compress};
+ use binius_core::Word;
+ use binius_core::constraint_system::ConstraintSystem;
+ use binius_frontend::{CircuitBuilder, Wire};
+@@ -128,23 +128,23 @@
+ 
+     // ── Precompute block-1 SHA-512 states (the constant halves of HMAC) ──
+     // inner_pre_state = compress(IV, key⊕ipad): same for all iterations.
+-    let inner_b1 = Compress::new(builder, State::iv(builder), key_xor_ipad);
+-    let inner_pre_state = inner_b1.state_out.clone();
++    let inner_b1 = compress(builder, State::iv(builder), key_xor_ipad);
++    let inner_pre_state = inner_b1.clone();
+ 
+     // outer_pre_state = compress(IV, key⊕opad): same for all iterations.
+-    let outer_b1 = Compress::new(builder, State::iv(builder), key_xor_opad);
+-    let outer_pre_state = outer_b1.state_out.clone();
++    let outer_b1 = compress(builder, State::iv(builder), key_xor_opad);
++    let outer_pre_state = outer_b1.clone();
+ 
+     // ── U_1 = HMAC(password, "mnemonic" || INT(1)) ───────────────────────
+     // Block 2 of U_1's inner hash is fully constant (the message is fixed).
+     let u1_inner_b2: [Wire; 16] =
+         std::array::from_fn(|i| builder.add_constant(Word(U1_INNER_BLOCK2[i])));
+-    let u1_inner = Compress::new(builder, inner_pre_state.clone(), u1_inner_b2);
+-    let u1_inner_hash = u1_inner.state_out.0;
++    let u1_inner = compress(builder, inner_pre_state.clone(), u1_inner_b2);
++    let u1_inner_hash = u1_inner.0;
+ 
+     let u1_outer_b2 = block2_with_64_byte_prefix(builder, u1_inner_hash);
+-    let u1_outer = Compress::new(builder, outer_pre_state.clone(), u1_outer_b2);
+-    let u1 = u1_outer.state_out.0;
++    let u1_outer = compress(builder, outer_pre_state.clone(), u1_outer_b2);
++    let u1 = u1_outer.0;
+ 
+     // ── T_1 = U_1 ⊕ U_2 ⊕ … ⊕ U_c ──────────────────────────────────────
+     let mut accumulator = u1;
+@@ -154,13 +154,13 @@
+         let b = builder.subcircuit(format!("iter[{j}]"));
+         // U_j inner: block 2 = U_{j-1} (64 bytes) + constant padding.
+         let inner_b2 = block2_with_64_byte_prefix(&b, u_prev);
+-        let uj_inner = Compress::new(&b, inner_pre_state.clone(), inner_b2);
+-        let uj_inner_hash = uj_inner.state_out.0;
++        let uj_inner = compress(&b, inner_pre_state.clone(), inner_b2);
++        let uj_inner_hash = uj_inner.0;
+ 
+         // U_j outer: block 2 = inner_hash (64 bytes) + constant padding.
+         let outer_b2 = block2_with_64_byte_prefix(&b, uj_inner_hash);
+-        let uj_outer = Compress::new(&b, outer_pre_state.clone(), outer_b2);
+-        let u_j = uj_outer.state_out.0;
++        let uj_outer = compress(&b, outer_pre_state.clone(), outer_b2);
++        let u_j = uj_outer.0;
+ 
+         accumulator = std::array::from_fn(|i| b.bxor(accumulator[i], u_j[i]));
+         u_prev = u_j;
+@@ -225,7 +225,7 @@
+     let challenger = StdChallenger::default();
+     let mut transcript = ProverTranscript::new(challenger);
+     prover
+-        .prove(witness, rand::rng(), &mut transcript)
++        .prove(&witness, rand::rng(), &mut transcript)
+         .map_err(|e| BiniusError::Prove(format!("{e:?}")))?;
+     Ok(transcript.finalize())
+ }
+--- a/libs/mopro/binius-adapter/src/common.rs
++++ b/libs/mopro/binius-adapter/src/common.rs
+@@ -7,17 +7,17 @@
+ 
+ use binius_core::Word;
+ use binius_core::constraint_system::ConstraintSystem;
+-use binius_hash::{ParallelCompressionAdaptor, StdCompression, StdDigest};
++use binius_hash::Sha256HashSuite;
+ use binius_prover::{OptimalPackedB128, zk_config::ZKProver};
+ use binius_verifier::zk_config::ZKVerifier;
+ 
+ /// SHA-256 + B128 ZK verifier. Spartan-wrapped Binius64 — produces proofs
+ /// whose transcript is simulatable from public inputs alone, so the witness
+ /// (mnemonic / seed / privkey) leaks no information.
+-pub type StdVerifier = ZKVerifier<StdDigest, StdCompression>;
++pub type StdVerifier = ZKVerifier<Sha256HashSuite>;
+ /// SHA-256 + B128 ZK prover, paired with `StdVerifier`.
+ pub type StdProver =
+-    ZKProver<OptimalPackedB128, ParallelCompressionAdaptor<StdCompression>, StdDigest>;
++    ZKProver<OptimalPackedB128, Sha256HashSuite>;
+ 
+ /// Inverse rate of FRI used across all adapters. `log_inv_rate = 1` is the
+ /// fastest option that still meets reasonable soundness for the PoC; bump
+@@ -51,25 +51,20 @@
+ }
+ 
+ /// Build a `(verifier, prover)` pair for a given constraint system. Both
+-/// share the SHA-256 compression. The verifier is consumed by the prover's
+-/// constructor (the prover's API takes a verifier instance because they
+-/// share key material) — but we clone the verifier first so the caller can
+-/// use both.
++/// use the SHA-256 hash suite. The prover borrows the verifier during setup
++/// and retains its own setup data, so the caller can use both.
+ pub fn setup_prover_and_verifier(
+     cs: ConstraintSystem,
+ ) -> Result<(StdVerifier, StdProver), BiniusError> {
+-    let parallel_compression = ParallelCompressionAdaptor::new(StdCompression::default());
+-    let compression = parallel_compression.compression().clone();
+-
+     #[cfg(test)]
+     let stage_started = setup_stage_start("zk_verifier_setup");
+-    let verifier: StdVerifier = ZKVerifier::setup(cs, LOG_INV_RATE, compression)
++    let verifier: StdVerifier = ZKVerifier::setup(cs, LOG_INV_RATE)
+         .map_err(|e| BiniusError::Setup(format!("{e:?}")))?;
+     #[cfg(test)]
+     setup_stage_complete("zk_verifier_setup", stage_started);
+     #[cfg(test)]
+     let stage_started = setup_stage_start("zk_prover_setup");
+-    let prover: StdProver = ZKProver::setup(verifier.clone(), parallel_compression)
++    let prover: StdProver = ZKProver::setup(&verifier)
+         .map_err(|e| BiniusError::Setup(format!("{e:?}")))?;
+     #[cfg(test)]
+     setup_stage_complete("zk_prover_setup", stage_started);
+@@ -80,11 +75,9 @@
+ /// skips the prover construction — used on the verify side where the
+ /// prover is irrelevant.
+ pub fn setup_verifier_only(cs: ConstraintSystem) -> Result<StdVerifier, BiniusError> {
+-    let parallel_compression = ParallelCompressionAdaptor::new(StdCompression::default());
+-    let compression = parallel_compression.compression().clone();
+     #[cfg(test)]
+     let stage_started = setup_stage_start("zk_verifier_only_setup");
+-    let verifier = ZKVerifier::setup(cs, LOG_INV_RATE, compression)
++    let verifier = ZKVerifier::setup(cs, LOG_INV_RATE)
+         .map_err(|e| BiniusError::Setup(format!("{e:?}")))?;
+     #[cfg(test)]
+     setup_stage_complete("zk_verifier_only_setup", stage_started);
+@@ -115,31 +108,17 @@
+     output
+ }
+ 
+-/// Reconstruct the public section of the value vector from the constraint
+-/// system layout + caller-supplied inout values.
+-///
+-/// The public section in Binius is `[constants..., padding, inouts..., padding]`
+-/// with total length `offset_witness` (a power of two, ≥ MIN_WORDS_PER_SEGMENT).
+-/// Constants live at indices `[0, n_const)`, inouts live at indices
+-/// `[offset_inout, offset_inout + n_inout)`. Both prover and verifier
+-/// reconstruct this identically — no public-input bundling means the
+-/// verifier doesn't trust the prover for layout.
++/// Construct the instance inputs expected by the current ZK verifier.
++/// Constants are held by the constraint system; only caller-supplied inouts
++/// are passed to `ZKVerifier::verify`, in their declaration order.
++/// The helper name is retained for the existing adapter call sites.
+ pub fn build_public_section(cs: &ConstraintSystem, inouts: &[u64]) -> Vec<Word> {
+-    let layout = &cs.value_vec_layout;
+     assert_eq!(
+         inouts.len(),
+-        layout.n_inout,
++        cs.n_inout,
+         "caller provided {} inouts, circuit declares {}",
+         inouts.len(),
+-        layout.n_inout,
++        cs.n_inout,
+     );
+-
+-    let mut public = vec![Word::ZERO; layout.offset_witness];
+-    for (i, c) in cs.constants.iter().enumerate() {
+-        public[i] = *c;
+-    }
+-    for (i, v) in inouts.iter().enumerate() {
+-        public[layout.offset_inout + i] = Word(*v);
+-    }
+-    public
++    inouts.iter().copied().map(Word).collect()
+ }
+--- a/libs/mopro/binius-adapter/src/bip32.rs
++++ b/libs/mopro/binius-adapter/src/bip32.rs
+@@ -463,7 +463,7 @@
+     let challenger = StdChallenger::default();
+     let mut transcript = ProverTranscript::new(challenger);
+     prover
+-        .prove(witness, rand::rng(), &mut transcript)
++        .prove(&witness, rand::rng(), &mut transcript)
+         .map_err(|e| BiniusError::Prove(format!("{e:?}")))?;
+     Ok(transcript.finalize())
+ }

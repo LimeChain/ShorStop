@@ -1,0 +1,1220 @@
+{
+  "schema_version": 1,
+  "status": "matched_rust_1_98_1_comparison_candidate_full_workload_blocked",
+  "comparison_environment": {
+    "rustc": "1.98.1",
+    "rustflags": "-C target-cpu=native",
+    "profile": "release opt3 thinLTO codegen1",
+    "baseline_revision": "115108d5a661d95c0b474b6ab02558bfe6c6bec7",
+    "baseline_source_commit": "6b0df7c212586a2a1c4ba4e4bd5aaf85a50d2587",
+    "baseline_binary_sha256": "6470cf6794725f1ea0cdca03b54a8c87fd978a8b3dfea160dff140fdba66741e",
+    "candidate_revision": "487127b4af96f5d0c0bf2c960fcd0c706ef13b11",
+    "candidate_binary_sha256": "83cab64685b10547329a2f62781bcba17f247c68d0485f666c1c36dff0bd1aaf",
+    "candidate_patch_path": "docs/benchmarks/binius-487127-compat.patch",
+    "candidate_patch_base_commit": "6b0df7c212586a2a1c4ba4e4bd5aaf85a50d2587",
+    "candidate_patch_sha256": "edaca94339d24a3c47f86c24a3d41becec87ca64bd7b0ee57b85fd132f21ec68",
+    "candidate_benchmark_source_archive": "benchmarks/binius-upgrade-2026-12-05/candidate-benchmark-source-198.tar",
+    "candidate_benchmark_source_archive_sha256": "406fe3f9790eed0d69464a77e4872a80c6071398bcdebad50ce4d38af2fa8083",
+    "candidate_benchmark_source_file_count": 119,
+    "canonical_dependency_decision": "Keep baseline revision 115108d5a661d95c0b474b6ab02558bfe6c6bec7 as the default; the experimental candidate does not complete the production 2048-iteration proof.",
+    "baseline_cargo_lock_sha256": "32b123842e3902f14efbb16557372ee97a2e48ba6247bae4306875311a9766bf",
+    "candidate_cargo_lock_sha256": "aa70581bf2a24836b464ef46191d3c57087aca21bad9109b7154f7e499a8399d"
+  },
+  "standalone_pbkdf2": {
+    "statement": "Reduced PBKDF2-HMAC-SHA512 proof with standalone derived-seed output intentionally public for independent comparison.",
+    "independent_oracle": "Python hashlib.pbkdf2_hmac SHA512",
+    "api_scope": "Prove includes circuit verifier setup, prover setup, witness, and transcript; verify includes circuit verifier-only setup and transcript.",
+    "trials": "One prove and one fresh-process verification per successful iteration count; not repeated medians.",
+    "results": [
+      {
+        "iterations": 1,
+        "baseline": {
+          "prove": {
+            "status": "ok",
+            "test_passed": true,
+            "timeout_seconds": 600,
+            "rss_limit_bytes": 10737418240,
+            "physical_footprint_limit_bytes": 10737418240,
+            "maximum_rss_bytes": 383057920,
+            "peak_memory_footprint_bytes": 362218168,
+            "observed_group_rss_bytes": 202489856,
+            "observed_group_physical_footprint_bytes": 200426192,
+            "wall_elapsed_seconds": 1.8057308197021484,
+            "api_seconds": 1.293744666,
+            "verifier_setup_seconds": 0.583719,
+            "prover_setup_seconds": 0.611671,
+            "proof_bytes": 635920,
+            "proof_sha256": "a60c10ec50cc10f6717a4fada643fdffa11949f62353245cc50b9aeb09141a49",
+            "proof_sha256_recomputed": false,
+            "log_sha256": {
+              "stdout": "789cb7b8486632f6938c32f26dcc68975adf55e1c2a86069bfa6272839868063",
+              "stderr": "d0f8f6131d3146f2401f0d54a072d8cc1d6a61f63e01cc87f213ea49933330fe"
+            }
+          },
+          "verify": {
+            "status": "ok",
+            "test_passed": true,
+            "timeout_seconds": 600,
+            "rss_limit_bytes": 10737418240,
+            "physical_footprint_limit_bytes": 10737418240,
+            "maximum_rss_bytes": 138395648,
+            "peak_memory_footprint_bytes": 136462840,
+            "observed_group_rss_bytes": 74121216,
+            "observed_group_physical_footprint_bytes": 72008280,
+            "wall_elapsed_seconds": 0.6661660671234131,
+            "api_seconds": 0.583653083,
+            "verifier_setup_seconds": 0.564021,
+            "verification_accepted": true,
+            "independent_expected_checked": true,
+            "proof_bytes": 635920,
+            "proof_sha256": "a60c10ec50cc10f6717a4fada643fdffa11949f62353245cc50b9aeb09141a49",
+            "proof_sha256_recomputed": false,
+            "log_sha256": {
+              "stdout": "e3d03206941261c7231b573f0fd74dd8fcd4de90f4313852ba945938c7eaeb00",
+              "stderr": "d31d46a182bf7318626429d5d4ffccb1c152cbdc6fa3d557900d5abfdf291946"
+            }
+          }
+        },
+        "candidate": {
+          "prove": {
+            "status": "ok",
+            "test_passed": true,
+            "timeout_seconds": 600,
+            "rss_limit_bytes": 10737418240,
+            "physical_footprint_limit_bytes": 10737418240,
+            "maximum_rss_bytes": 575176704,
+            "peak_memory_footprint_bytes": 572785504,
+            "observed_group_rss_bytes": 511262720,
+            "observed_group_physical_footprint_bytes": 529236976,
+            "wall_elapsed_seconds": 0.45238399505615234,
+            "api_seconds": 0.255454125,
+            "verifier_setup_seconds": 0.125751,
+            "prover_setup_seconds": 0.030827,
+            "proof_bytes": 356704,
+            "proof_sha256": "dc28bd9c136bc98ae3cc8e47841f9bda8146e8dd44d83518fe9c8785e4817dc4",
+            "proof_sha256_recomputed": true,
+            "log_sha256": {
+              "stdout": "c0f29553ec2aee6a5288c36c64e2d284245c00fd8e7bf631d68f187609d34df6",
+              "stderr": "e2f72eacced544f7d8e61848ba98331c1d6eb6ed9949d5a2d828151644bec919"
+            }
+          },
+          "verify": {
+            "status": "ok",
+            "test_passed": true,
+            "timeout_seconds": 600,
+            "rss_limit_bytes": 10737418240,
+            "physical_footprint_limit_bytes": 10737418240,
+            "maximum_rss_bytes": 329105408,
+            "peak_memory_footprint_bytes": 327090800,
+            "observed_group_rss_bytes": 330268672,
+            "observed_group_physical_footprint_bytes": 327975728,
+            "wall_elapsed_seconds": 0.4642159938812256,
+            "api_seconds": 0.300321083,
+            "verifier_setup_seconds": 0.134694,
+            "verification_accepted": true,
+            "independent_expected_checked": true,
+            "proof_bytes": 356704,
+            "proof_sha256": "dc28bd9c136bc98ae3cc8e47841f9bda8146e8dd44d83518fe9c8785e4817dc4",
+            "proof_sha256_recomputed": false,
+            "log_sha256": {
+              "stdout": "8a36c1290ea85a482f6d61ab8a6645550df7b4847bc49a5a3da2b7b617033067",
+              "stderr": "c3dfa01978034305cb7e11e91160937c15023a038d347ab6d36b579c071ca332"
+            }
+          }
+        }
+      },
+      {
+        "iterations": 2,
+        "baseline": {
+          "prove": {
+            "status": "ok",
+            "test_passed": true,
+            "timeout_seconds": 600,
+            "rss_limit_bytes": 10737418240,
+            "physical_footprint_limit_bytes": 10737418240,
+            "maximum_rss_bytes": 434765824,
+            "peak_memory_footprint_bytes": 412091136,
+            "observed_group_rss_bytes": 256688128,
+            "observed_group_physical_footprint_bytes": 274809624,
+            "wall_elapsed_seconds": 2.6733522415161133,
+            "api_seconds": 2.558084833,
+            "verifier_setup_seconds": 1.214592,
+            "prover_setup_seconds": 1.236857,
+            "proof_bytes": 635920,
+            "proof_sha256": "73e5003ab30f7dffbbe6e582a47297ea1d34a4a16bbd59f07536a5a9c7a76aca",
+            "proof_sha256_recomputed": false,
+            "log_sha256": {
+              "stdout": "69db973c493eb5c7629a3091047d6573fae516e5c4f0c67bbbd52cf5d96aaf52",
+              "stderr": "5acaf5dfebe78b82f29064bceab564bf0ad5d87024270175064209703e33d06b"
+            }
+          },
+          "verify": {
+            "status": "ok",
+            "test_passed": true,
+            "timeout_seconds": 600,
+            "rss_limit_bytes": 10737418240,
+            "physical_footprint_limit_bytes": 10737418240,
+            "maximum_rss_bytes": 156336128,
+            "peak_memory_footprint_bytes": 131711504,
+            "observed_group_rss_bytes": 91078656,
+            "observed_group_physical_footprint_bytes": 88998536,
+            "wall_elapsed_seconds": 1.3445820808410645,
+            "api_seconds": 1.216340208,
+            "verifier_setup_seconds": 1.188558,
+            "verification_accepted": true,
+            "independent_expected_checked": true,
+            "proof_bytes": 635920,
+            "proof_sha256": "73e5003ab30f7dffbbe6e582a47297ea1d34a4a16bbd59f07536a5a9c7a76aca",
+            "proof_sha256_recomputed": false,
+            "log_sha256": {
+              "stdout": "0660fbc3c09d19a52cf1afdb0112bec75158ec245edcf69214181b57e8836155",
+              "stderr": "72ce6a34a77d0a405cfd3c112f82dfc5d143e32696372f9db37a2dfd184dd067"
+            }
+          }
+        },
+        "candidate": {
+          "prove": {
+            "status": "ok",
+            "test_passed": true,
+            "timeout_seconds": 600,
+            "rss_limit_bytes": 10737418240,
+            "physical_footprint_limit_bytes": 10737418240,
+            "maximum_rss_bytes": 508526592,
+            "peak_memory_footprint_bytes": 506184496,
+            "observed_group_rss_bytes": 299073536,
+            "observed_group_physical_footprint_bytes": 279724920,
+            "wall_elapsed_seconds": 0.4526090621948242,
+            "api_seconds": 0.269479042,
+            "verifier_setup_seconds": 0.129041,
+            "prover_setup_seconds": 0.031551,
+            "proof_bytes": 364176,
+            "proof_sha256": "e928fe5c812da6084935f9a19e675074604a23c40686840b28a9c99ae7d643d7",
+            "proof_sha256_recomputed": true,
+            "log_sha256": {
+              "stdout": "54bb5a83170d703597a67a5f6ad558712f9115a490f41e8b7968802f84f71000",
+              "stderr": "25f36df7afebeeba4eb3d6ae6191f9098370ae611ded071bf99afbf119abc682"
+            }
+          },
+          "verify": {
+            "status": "ok",
+            "test_passed": true,
+            "timeout_seconds": 600,
+            "rss_limit_bytes": 10737418240,
+            "physical_footprint_limit_bytes": 10737418240,
+            "maximum_rss_bytes": 330039296,
+            "peak_memory_footprint_bytes": 328041096,
+            "observed_group_rss_bytes": 330792960,
+            "observed_group_physical_footprint_bytes": 328516424,
+            "wall_elapsed_seconds": 0.45449399948120117,
+            "api_seconds": 0.29616625,
+            "verifier_setup_seconds": 0.127062,
+            "verification_accepted": true,
+            "independent_expected_checked": true,
+            "proof_bytes": 364176,
+            "proof_sha256": "e928fe5c812da6084935f9a19e675074604a23c40686840b28a9c99ae7d643d7",
+            "proof_sha256_recomputed": false,
+            "log_sha256": {
+              "stdout": "70329815802c94489f90e13a8e7c447422216d1787178f934ff3859683fc42c8",
+              "stderr": "9ae7b17e3fd924f4e3c62e9f20b05e955a62c487056b1a233c491af75a2fa25f"
+            }
+          }
+        }
+      },
+      {
+        "iterations": 4,
+        "baseline": {
+          "prove": {
+            "status": "ok",
+            "test_passed": true,
+            "timeout_seconds": 600,
+            "rss_limit_bytes": 10737418240,
+            "physical_footprint_limit_bytes": 10737418240,
+            "maximum_rss_bytes": 464257024,
+            "peak_memory_footprint_bytes": 406291200,
+            "observed_group_rss_bytes": 448544768,
+            "observed_group_physical_footprint_bytes": 407159744,
+            "wall_elapsed_seconds": 6.650789737701416,
+            "api_seconds": 6.438111833,
+            "verifier_setup_seconds": 3.150534,
+            "prover_setup_seconds": 3.168992,
+            "proof_bytes": 667248,
+            "proof_sha256": "0f0ff72b22323555362010af3b385b64076d76df8550ff182127e82e367132c3",
+            "proof_sha256_recomputed": false,
+            "log_sha256": {
+              "stdout": "1652eee5f188f7b15706f1994dc772c7ce94e92eb49382feffbe002d5aba37ad",
+              "stderr": "34503dd3e4ec6c07069957706048e7cd30c0e10fa97030461bb65439ab3a43d0"
+            }
+          },
+          "verify": {
+            "status": "ok",
+            "test_passed": true,
+            "timeout_seconds": 600,
+            "rss_limit_bytes": 10737418240,
+            "physical_footprint_limit_bytes": 10737418240,
+            "maximum_rss_bytes": 214351872,
+            "peak_memory_footprint_bytes": 187515408,
+            "observed_group_rss_bytes": 137216000,
+            "observed_group_physical_footprint_bytes": 135037576,
+            "wall_elapsed_seconds": 3.364027261734009,
+            "api_seconds": 3.171529458,
+            "verifier_setup_seconds": 3.130282,
+            "verification_accepted": true,
+            "independent_expected_checked": true,
+            "proof_bytes": 667248,
+            "proof_sha256": "0f0ff72b22323555362010af3b385b64076d76df8550ff182127e82e367132c3",
+            "proof_sha256_recomputed": false,
+            "log_sha256": {
+              "stdout": "4511934958a287d535470624b55300369c7e952e1b48c147ee2ecd09f4d94036",
+              "stderr": "95a6fe804e03ffdb7150faa97d10c36dc11a7c654c2cef9225a747a9291ce353"
+            }
+          }
+        },
+        "candidate": {
+          "prove": {
+            "status": "ok",
+            "test_passed": true,
+            "timeout_seconds": 600,
+            "rss_limit_bytes": 10737418240,
+            "physical_footprint_limit_bytes": 10737418240,
+            "maximum_rss_bytes": 584925184,
+            "peak_memory_footprint_bytes": 582550392,
+            "observed_group_rss_bytes": 515276800,
+            "observed_group_physical_footprint_bytes": 515228656,
+            "wall_elapsed_seconds": 0.4564228057861328,
+            "api_seconds": 0.274904625,
+            "verifier_setup_seconds": 0.126841,
+            "prover_setup_seconds": 0.031627,
+            "proof_bytes": 364256,
+            "proof_sha256": "0c2343e584fe9b5a9123c57acda61c2bf09a46585cd0ad7f4ebf93fec28ddf7f",
+            "proof_sha256_recomputed": true,
+            "log_sha256": {
+              "stdout": "81047e080f5096d8d030ba1c9c766f86d61a699446d6996c53bf35036c772f62",
+              "stderr": "8e685a3a579c4ca928a5921b979fe92e1c4a884e507cb7ddaa927ed31c719c18"
+            }
+          },
+          "verify": {
+            "status": "ok",
+            "test_passed": true,
+            "timeout_seconds": 600,
+            "rss_limit_bytes": 10737418240,
+            "physical_footprint_limit_bytes": 10737418240,
+            "maximum_rss_bytes": 336543744,
+            "peak_memory_footprint_bytes": 334561952,
+            "observed_group_rss_bytes": 337494016,
+            "observed_group_physical_footprint_bytes": 335233888,
+            "wall_elapsed_seconds": 0.4632377624511719,
+            "api_seconds": 0.313953959,
+            "verifier_setup_seconds": 0.127851,
+            "verification_accepted": true,
+            "independent_expected_checked": true,
+            "proof_bytes": 364256,
+            "proof_sha256": "0c2343e584fe9b5a9123c57acda61c2bf09a46585cd0ad7f4ebf93fec28ddf7f",
+            "proof_sha256_recomputed": false,
+            "log_sha256": {
+              "stdout": "9cf0cf75431f96056b113870940c04f5fe76a411438d8aebcd6150323d7ac903",
+              "stderr": "1b56c69b41243a4190569c3c14fc8bb8a6cd7b932992fa4e8156d06090618217"
+            }
+          }
+        }
+      },
+      {
+        "iterations": 8,
+        "baseline": {
+          "prove": {
+            "status": "ok",
+            "test_passed": true,
+            "timeout_seconds": 600,
+            "rss_limit_bytes": 10737418240,
+            "physical_footprint_limit_bytes": 10737418240,
+            "maximum_rss_bytes": 881098752,
+            "peak_memory_footprint_bytes": 821822520,
+            "observed_group_rss_bytes": 882245632,
+            "observed_group_physical_footprint_bytes": 495780872,
+            "wall_elapsed_seconds": 19.805943965911865,
+            "api_seconds": 19.591273458,
+            "verifier_setup_seconds": 9.586138,
+            "prover_setup_seconds": 9.796607,
+            "proof_bytes": 740912,
+            "proof_sha256": "bcd883c1f97a507b66b056f4d3b17b31976a2cf76ad104da2c2d262015dae8ea",
+            "proof_sha256_recomputed": false,
+            "log_sha256": {
+              "stdout": "6c9a10eae18b092e3e7dd7059a2cafdef95f122932b24d12b7691d7acd9bce12",
+              "stderr": "59f02546e1cbf3ae0e6b4f1cdb2f7fc7cd0cbc7df68d2e9046042777501cad4a"
+            }
+          },
+          "verify": {
+            "status": "ok",
+            "test_passed": true,
+            "timeout_seconds": 600,
+            "rss_limit_bytes": 10737418240,
+            "physical_footprint_limit_bytes": 10737418240,
+            "maximum_rss_bytes": 361676800,
+            "peak_memory_footprint_bytes": 299696824,
+            "observed_group_rss_bytes": 205635584,
+            "observed_group_physical_footprint_bytes": 180798184,
+            "wall_elapsed_seconds": 9.798791885375977,
+            "api_seconds": 9.645116542,
+            "verifier_setup_seconds": 9.568498,
+            "verification_accepted": true,
+            "independent_expected_checked": true,
+            "proof_bytes": 740912,
+            "proof_sha256": "bcd883c1f97a507b66b056f4d3b17b31976a2cf76ad104da2c2d262015dae8ea",
+            "proof_sha256_recomputed": false,
+            "log_sha256": {
+              "stdout": "8c3794a3dabd6f4726f9d131adc6f5933e83c928b0b5696ce56fd2c61ccf37b3",
+              "stderr": "28e76a0fdbb263bc66916144651dea269a32908fd3e9d2728aab8b8c7fb95583"
+            }
+          }
+        },
+        "candidate": {
+          "prove": {
+            "status": "ok",
+            "test_passed": true,
+            "timeout_seconds": 600,
+            "rss_limit_bytes": 10737418240,
+            "physical_footprint_limit_bytes": 10737418240,
+            "maximum_rss_bytes": 528187392,
+            "peak_memory_footprint_bytes": 526271280,
+            "observed_group_rss_bytes": 515883008,
+            "observed_group_physical_footprint_bytes": 366937024,
+            "wall_elapsed_seconds": 0.4599900245666504,
+            "api_seconds": 0.292705583,
+            "verifier_setup_seconds": 0.126453,
+            "prover_setup_seconds": 0.033276,
+            "proof_bytes": 371712,
+            "proof_sha256": "579936ed04169f5c7303bf6068c3d1d470ba830c280f999aa71808b8c247e46a",
+            "proof_sha256_recomputed": true,
+            "log_sha256": {
+              "stdout": "11009447b2b321adb3c513a6ce9f13f062d08f0c9d189d5483096bc68aad85f5",
+              "stderr": "de26de356f0a93704b2af7f955b68ec98b09999cebb74ab41ef005a11e8a0620"
+            }
+          },
+          "verify": {
+            "status": "ok",
+            "test_passed": true,
+            "timeout_seconds": 600,
+            "rss_limit_bytes": 10737418240,
+            "physical_footprint_limit_bytes": 10737418240,
+            "maximum_rss_bytes": 341884928,
+            "peak_memory_footprint_bytes": 339919520,
+            "observed_group_rss_bytes": 343064576,
+            "observed_group_physical_footprint_bytes": 340804448,
+            "wall_elapsed_seconds": 0.45703601837158203,
+            "api_seconds": 0.329351209,
+            "verifier_setup_seconds": 0.124413,
+            "verification_accepted": true,
+            "independent_expected_checked": true,
+            "proof_bytes": 371712,
+            "proof_sha256": "579936ed04169f5c7303bf6068c3d1d470ba830c280f999aa71808b8c247e46a",
+            "proof_sha256_recomputed": false,
+            "log_sha256": {
+              "stdout": "a51fdb9f0a620e8705ea46521513775a106d1808963f1b70f46e67ad02e4c833",
+              "stderr": "7a5345e88fa3562b89efff2d1eb79291989f765966436873a5837716e5d40612"
+            }
+          }
+        }
+      },
+      {
+        "iterations": 16,
+        "baseline": {
+          "prove": {
+            "status": "ok",
+            "test_passed": true,
+            "timeout_seconds": 600,
+            "rss_limit_bytes": 10737418240,
+            "physical_footprint_limit_bytes": 10737418240,
+            "maximum_rss_bytes": 1665794048,
+            "peak_memory_footprint_bytes": 1537017512,
+            "observed_group_rss_bytes": 1564835840,
+            "observed_group_physical_footprint_bytes": 1470547768,
+            "wall_elapsed_seconds": 68.56865191459656,
+            "api_seconds": 68.394656958,
+            "verifier_setup_seconds": 33.696958,
+            "prover_setup_seconds": 34.343141,
+            "proof_bytes": 816112,
+            "proof_sha256": "a77bd21295c60c6985f1eae51b2645080ea407c27ace5e22a328ac7e001110a4",
+            "proof_sha256_recomputed": false,
+            "log_sha256": {
+              "stdout": "6e3d9aaa99432732db5f79bd3fecaa8451adf99d869736554f668c278e5df219",
+              "stderr": "f7b545e6f9f86d4eb0bea3b67718d131ccd4beeb59297a6f1562356a4a23e5ec"
+            }
+          },
+          "verify": {
+            "status": "ok",
+            "test_passed": true,
+            "timeout_seconds": 600,
+            "rss_limit_bytes": 10737418240,
+            "physical_footprint_limit_bytes": 10737418240,
+            "maximum_rss_bytes": 696811520,
+            "peak_memory_footprint_bytes": 606340056,
+            "observed_group_rss_bytes": 428490752,
+            "observed_group_physical_footprint_bytes": 402949032,
+            "wall_elapsed_seconds": 33.86790585517883,
+            "api_seconds": 33.809633292,
+            "verifier_setup_seconds": 33.673511,
+            "verification_accepted": true,
+            "independent_expected_checked": true,
+            "proof_bytes": 816112,
+            "proof_sha256": "a77bd21295c60c6985f1eae51b2645080ea407c27ace5e22a328ac7e001110a4",
+            "proof_sha256_recomputed": false,
+            "log_sha256": {
+              "stdout": "fa38a99391b36acaf4552a15746c7d058b27b8dc014ed1fc21b3450424d491aa",
+              "stderr": "9275da68c3eb4fa3ebeffaf10a9f51dcbe3ebc2fdc05ebcbc91b3dc014237d31"
+            }
+          }
+        },
+        "candidate": {
+          "prove": {
+            "status": "ok",
+            "test_passed": true,
+            "timeout_seconds": 600,
+            "rss_limit_bytes": 10737418240,
+            "physical_footprint_limit_bytes": 10737418240,
+            "maximum_rss_bytes": 632127488,
+            "peak_memory_footprint_bytes": 599966608,
+            "observed_group_rss_bytes": 342212608,
+            "observed_group_physical_footprint_bytes": 349144000,
+            "wall_elapsed_seconds": 0.45818495750427246,
+            "api_seconds": 0.334633625,
+            "verifier_setup_seconds": 0.132147,
+            "prover_setup_seconds": 0.037867,
+            "proof_bytes": 379216,
+            "proof_sha256": "2bd9cab9664feaa053f29041e48152fc7463c06f03c0ff5e1655e52137c3eec7",
+            "proof_sha256_recomputed": true,
+            "log_sha256": {
+              "stdout": "e4c5b62ad610a895ef82e1d8a29c68012e639d3388bc4c4d4dd933ad5d97c54e",
+              "stderr": "3b02a27e0c4141025b75f885cf5c7a342275f80791c3e9f6cff25aca6b8ad575"
+            }
+          },
+          "verify": {
+            "status": "ok",
+            "test_passed": true,
+            "timeout_seconds": 600,
+            "rss_limit_bytes": 10737418240,
+            "physical_footprint_limit_bytes": 10737418240,
+            "maximum_rss_bytes": 356663296,
+            "peak_memory_footprint_bytes": 321061536,
+            "observed_group_rss_bytes": 329351168,
+            "observed_group_physical_footprint_bytes": 321831776,
+            "wall_elapsed_seconds": 0.4578680992126465,
+            "api_seconds": 0.369140916,
+            "verifier_setup_seconds": 0.13199,
+            "verification_accepted": true,
+            "independent_expected_checked": true,
+            "proof_bytes": 379216,
+            "proof_sha256": "2bd9cab9664feaa053f29041e48152fc7463c06f03c0ff5e1655e52137c3eec7",
+            "proof_sha256_recomputed": false,
+            "log_sha256": {
+              "stdout": "dccd1b2682120475c0cc53b2a09b9d978d8ffe2916b00559b8851bbc7618e7c8",
+              "stderr": "fc7bce66f97f4d63c04402a5061ece8111d38bbd5387b535d21a4b568416dc98"
+            }
+          }
+        }
+      },
+      {
+        "iterations": 32,
+        "baseline": {
+          "prove": {
+            "status": "ok",
+            "test_passed": true,
+            "timeout_seconds": 600,
+            "rss_limit_bytes": 10737418240,
+            "physical_footprint_limit_bytes": 10737418240,
+            "maximum_rss_bytes": 2921136128,
+            "peak_memory_footprint_bytes": 2661681720,
+            "observed_group_rss_bytes": 2922168320,
+            "observed_group_physical_footprint_bytes": 2662419192,
+            "wall_elapsed_seconds": 253.3904230594635,
+            "api_seconds": 253.21354975,
+            "verifier_setup_seconds": 126.610762,
+            "prover_setup_seconds": 125.951275,
+            "proof_bytes": 899472,
+            "proof_sha256": "344b8d2f7e04b5602b522de87c79c386b15b4e2ae66b94f224df275ca8567151",
+            "proof_sha256_recomputed": false,
+            "log_sha256": {
+              "stdout": "783911cac3ec14d0c6a95c987939d8f55b8420a53886b34fca98487f0eaca534",
+              "stderr": "172479e79db6d24a1accc6989c0d6d6565f7e5ae12d30b1b7c5c741c4902dfca"
+            }
+          },
+          "verify": {
+            "status": "ok",
+            "test_passed": true,
+            "timeout_seconds": 600,
+            "rss_limit_bytes": 10737418240,
+            "physical_footprint_limit_bytes": 10737418240,
+            "maximum_rss_bytes": 1341423616,
+            "peak_memory_footprint_bytes": 1166247328,
+            "observed_group_rss_bytes": 958906368,
+            "observed_group_physical_footprint_bytes": 784958760,
+            "wall_elapsed_seconds": 125.98270678520203,
+            "api_seconds": 125.906120583,
+            "verifier_setup_seconds": 125.640484,
+            "verification_accepted": true,
+            "independent_expected_checked": true,
+            "proof_bytes": 899472,
+            "proof_sha256": "344b8d2f7e04b5602b522de87c79c386b15b4e2ae66b94f224df275ca8567151",
+            "proof_sha256_recomputed": false,
+            "log_sha256": {
+              "stdout": "b5b1b2dca3df0b13e5a541363a2125f4f21057c59effbe363a11e2a01aea089f",
+              "stderr": "16f4f1133ede75dc1f2e667a12ef9dd7fb53a1bd6d870230f0367902b49fe26b"
+            }
+          }
+        },
+        "candidate": {
+          "prove": {
+            "status": "ok",
+            "test_passed": true,
+            "timeout_seconds": 600,
+            "rss_limit_bytes": 10737418240,
+            "physical_footprint_limit_bytes": 10737418240,
+            "maximum_rss_bytes": 735232000,
+            "peak_memory_footprint_bytes": 698696712,
+            "observed_group_rss_bytes": 239812608,
+            "observed_group_physical_footprint_bytes": 254608248,
+            "wall_elapsed_seconds": 0.45563220977783203,
+            "api_seconds": 0.409709833,
+            "verifier_setup_seconds": 0.141171,
+            "prover_setup_seconds": 0.043943,
+            "proof_bytes": 386720,
+            "proof_sha256": "0f2f03fe908783e4183b62d0abba8c681ac2066329483b98d8c62d2060a7d4b6",
+            "proof_sha256_recomputed": true,
+            "log_sha256": {
+              "stdout": "0091640b93035420ff4feb4bdf16ba41468ca7f5f038a7e77a836603c9247723",
+              "stderr": "a16aeb58ea41253f6a99bb4213549f7cd9d128f772251b41ac2d82b5c27c7003"
+            }
+          },
+          "verify": {
+            "status": "ok",
+            "test_passed": true,
+            "timeout_seconds": 600,
+            "rss_limit_bytes": 10737418240,
+            "physical_footprint_limit_bytes": 10737418240,
+            "maximum_rss_bytes": 412418048,
+            "peak_memory_footprint_bytes": 374866640,
+            "observed_group_rss_bytes": 236027904,
+            "observed_group_physical_footprint_bytes": 226804528,
+            "wall_elapsed_seconds": 0.4540140628814697,
+            "api_seconds": 0.439705542,
+            "verifier_setup_seconds": 0.1431,
+            "verification_accepted": true,
+            "independent_expected_checked": true,
+            "proof_bytes": 386720,
+            "proof_sha256": "0f2f03fe908783e4183b62d0abba8c681ac2066329483b98d8c62d2060a7d4b6",
+            "proof_sha256_recomputed": false,
+            "log_sha256": {
+              "stdout": "0952c572fcabd3bf9787a9faf5ef3256ef447fdb9d0aad25e8025f443e60473a",
+              "stderr": "f99c54ad47ec2d45d9e52cf680229d52a99d85d1c859408bef6bbb958b4f0e4d"
+            }
+          }
+        }
+      },
+      {
+        "iterations": 64,
+        "baseline": {
+          "prove": {
+            "status": "timeout",
+            "test_passed": false,
+            "timeout_seconds": 600,
+            "rss_limit_bytes": 10737418240,
+            "physical_footprint_limit_bytes": 10737418240,
+            "observed_group_rss_bytes": 3787833344,
+            "observed_group_physical_footprint_bytes": 3506113896,
+            "wall_elapsed_seconds": 600.0138878822327,
+            "api_seconds": null,
+            "verifier_setup_seconds": 492.313055,
+            "prover_setup_seconds": null,
+            "log_sha256": {
+              "stdout": "e2d85dd07578f2e7cd84e3b3e37a22d4bf1fbd8424fc8514345a0a1125feb219",
+              "stderr": "9dcc85d875cd9db4665bb00870534e9aa9115788016db19d4e653dac096e783e"
+            }
+          },
+          "verify": {
+            "status": "skipped_after_resource_failure",
+            "api_seconds": null,
+            "verifier_setup_seconds": null,
+            "verification_accepted": false,
+            "independent_expected_checked": false
+          },
+          "failure_cause": "600-second prove timeout during verifier setup; higher baseline iteration counts were skipped."
+        },
+        "candidate": {
+          "prove": {
+            "status": "ok",
+            "test_passed": true,
+            "timeout_seconds": 600,
+            "rss_limit_bytes": 10737418240,
+            "physical_footprint_limit_bytes": 10737418240,
+            "maximum_rss_bytes": 910032896,
+            "peak_memory_footprint_bytes": 885671016,
+            "observed_group_rss_bytes": 709132288,
+            "observed_group_physical_footprint_bytes": 745047240,
+            "wall_elapsed_seconds": 0.6763079166412354,
+            "api_seconds": 0.561032083,
+            "verifier_setup_seconds": 0.160044,
+            "prover_setup_seconds": 0.055961,
+            "proof_bytes": 394224,
+            "proof_sha256": "0252d399b2ce18044e7cd866fa6757edfc64f3c6938dedb58b9e313bfb9b7da9",
+            "proof_sha256_recomputed": true,
+            "log_sha256": {
+              "stdout": "c323792b4de818879126a9db75709b64273e039e8d91c07c8ce7b25fc7c22c5b",
+              "stderr": "7d756ae85f5b1f981378b4b392d40f1a5c2f5f93f54745b5d147a386e53e1254"
+            }
+          },
+          "verify": {
+            "status": "ok",
+            "test_passed": true,
+            "timeout_seconds": 600,
+            "rss_limit_bytes": 10737418240,
+            "physical_footprint_limit_bytes": 10737418240,
+            "maximum_rss_bytes": 398245888,
+            "peak_memory_footprint_bytes": 332284624,
+            "observed_group_rss_bytes": 399409152,
+            "observed_group_physical_footprint_bytes": 333169552,
+            "wall_elapsed_seconds": 0.6778559684753418,
+            "api_seconds": 0.580197625,
+            "verifier_setup_seconds": 0.148047,
+            "verification_accepted": true,
+            "independent_expected_checked": true,
+            "proof_bytes": 394224,
+            "proof_sha256": "0252d399b2ce18044e7cd866fa6757edfc64f3c6938dedb58b9e313bfb9b7da9",
+            "proof_sha256_recomputed": false,
+            "log_sha256": {
+              "stdout": "d642e47a23722a6e9264cb1706615d51d2ffaf884826c072596b811d0dddc030",
+              "stderr": "0f1cd108e4a4f734d61ebbd7db2f4711c45b3fc0b5ff6d588bd2d9018d4bb242"
+            }
+          }
+        }
+      },
+      {
+        "iterations": 128,
+        "baseline": {
+          "prove": {
+            "status": "skipped_after_resource_failure",
+            "api_seconds": null,
+            "verifier_setup_seconds": null,
+            "prover_setup_seconds": null
+          },
+          "verify": {
+            "status": "skipped_after_resource_failure",
+            "api_seconds": null,
+            "verifier_setup_seconds": null,
+            "verification_accepted": false,
+            "independent_expected_checked": false
+          }
+        },
+        "candidate": {
+          "prove": {
+            "status": "ok",
+            "test_passed": true,
+            "timeout_seconds": 600,
+            "rss_limit_bytes": 10737418240,
+            "physical_footprint_limit_bytes": 10737418240,
+            "maximum_rss_bytes": 1133838336,
+            "peak_memory_footprint_bytes": 1075889424,
+            "observed_group_rss_bytes": 891551744,
+            "observed_group_physical_footprint_bytes": 585630872,
+            "wall_elapsed_seconds": 1.1221728324890137,
+            "api_seconds": 0.899476666,
+            "verifier_setup_seconds": 0.204568,
+            "prover_setup_seconds": 0.084228,
+            "proof_bytes": 437376,
+            "proof_sha256": "28b70bcfc8c99498a377bdee486e485d8a78ce2db989fba3a87c5690f74e7d58",
+            "proof_sha256_recomputed": true,
+            "log_sha256": {
+              "stdout": "06adb5d4ba86bc9856405af4ec8555003a4e5809fd333da709ad98c585055405",
+              "stderr": "1037afcbf9ffc21d4d3c15307160121a9ebff2ca02223282e9b03547b8d90b77"
+            }
+          },
+          "verify": {
+            "status": "ok",
+            "test_passed": true,
+            "timeout_seconds": 600,
+            "rss_limit_bytes": 10737418240,
+            "physical_footprint_limit_bytes": 10737418240,
+            "maximum_rss_bytes": 561086464,
+            "peak_memory_footprint_bytes": 556745520,
+            "observed_group_rss_bytes": 517586944,
+            "observed_group_physical_footprint_bytes": 493323320,
+            "wall_elapsed_seconds": 1.1241049766540527,
+            "api_seconds": 0.884132208,
+            "verifier_setup_seconds": 0.185427,
+            "verification_accepted": true,
+            "independent_expected_checked": true,
+            "proof_bytes": 437376,
+            "proof_sha256": "28b70bcfc8c99498a377bdee486e485d8a78ce2db989fba3a87c5690f74e7d58",
+            "proof_sha256_recomputed": false,
+            "log_sha256": {
+              "stdout": "3114823e48bf8ec00c8a3c7ca4ef1930c7b78d440684e5369a81984bd70a2acc",
+              "stderr": "0c26506568078589f893fb1aeadfe5d6c2d9391137ab16dbcadd85d7456e5248"
+            }
+          }
+        }
+      },
+      {
+        "iterations": 256,
+        "baseline": {
+          "prove": {
+            "status": "skipped_after_resource_failure",
+            "api_seconds": null,
+            "verifier_setup_seconds": null,
+            "prover_setup_seconds": null
+          },
+          "verify": {
+            "status": "skipped_after_resource_failure",
+            "api_seconds": null,
+            "verifier_setup_seconds": null,
+            "verification_accepted": false,
+            "independent_expected_checked": false
+          }
+        },
+        "candidate": {
+          "prove": {
+            "status": "ok",
+            "test_passed": true,
+            "timeout_seconds": 600,
+            "rss_limit_bytes": 10737418240,
+            "physical_footprint_limit_bytes": 10737418240,
+            "maximum_rss_bytes": 1964146688,
+            "peak_memory_footprint_bytes": 1839646592,
+            "observed_group_rss_bytes": 1478918144,
+            "observed_group_physical_footprint_bytes": 1364395808,
+            "wall_elapsed_seconds": 1.7961452007293701,
+            "api_seconds": 1.611052542,
+            "verifier_setup_seconds": 0.285154,
+            "prover_setup_seconds": 0.149003,
+            "proof_bytes": 475376,
+            "proof_sha256": "9f32d07962110ab408132a6403d1130dfc5a1843e8feec99e3f2d0f1643713fa",
+            "proof_sha256_recomputed": true,
+            "log_sha256": {
+              "stdout": "36928b36a7d814804a093cf1b059fd480aeeb0d8ecd4a80f13f8bfed37102841",
+              "stderr": "30432ff7cd3eb6d8080a8311fcd0f66e62333872766d1aac404f6792a263639e"
+            }
+          },
+          "verify": {
+            "status": "ok",
+            "test_passed": true,
+            "timeout_seconds": 600,
+            "rss_limit_bytes": 10737418240,
+            "physical_footprint_limit_bytes": 10737418240,
+            "maximum_rss_bytes": 1179713536,
+            "peak_memory_footprint_bytes": 1082639584,
+            "observed_group_rss_bytes": 1180893184,
+            "observed_group_physical_footprint_bytes": 1057474048,
+            "wall_elapsed_seconds": 1.569223165512085,
+            "api_seconds": 1.506545459,
+            "verifier_setup_seconds": 0.278097,
+            "verification_accepted": true,
+            "independent_expected_checked": true,
+            "proof_bytes": 475376,
+            "proof_sha256": "9f32d07962110ab408132a6403d1130dfc5a1843e8feec99e3f2d0f1643713fa",
+            "proof_sha256_recomputed": false,
+            "log_sha256": {
+              "stdout": "35953dfef28fbce98b19c94839c65077822e59fb60c03eb4d55c6bc3cb403586",
+              "stderr": "24fbc53b10bf77cf8488ea4611aa3970449a022abf14bd7ee72cd0c9d93b4d33"
+            }
+          }
+        }
+      },
+      {
+        "iterations": 512,
+        "baseline": {
+          "prove": {
+            "status": "skipped_after_resource_failure",
+            "api_seconds": null,
+            "verifier_setup_seconds": null,
+            "prover_setup_seconds": null
+          },
+          "verify": {
+            "status": "skipped_after_resource_failure",
+            "api_seconds": null,
+            "verifier_setup_seconds": null,
+            "verification_accepted": false,
+            "independent_expected_checked": false
+          }
+        },
+        "candidate": {
+          "prove": {
+            "status": "ok",
+            "test_passed": true,
+            "timeout_seconds": 600,
+            "rss_limit_bytes": 10737418240,
+            "physical_footprint_limit_bytes": 10737418240,
+            "maximum_rss_bytes": 3533864960,
+            "peak_memory_footprint_bytes": 3274705968,
+            "observed_group_rss_bytes": 3352838144,
+            "observed_group_physical_footprint_bytes": 3191671952,
+            "wall_elapsed_seconds": 3.1374881267547607,
+            "api_seconds": 2.939334209,
+            "verifier_setup_seconds": 0.446562,
+            "prover_setup_seconds": 0.261687,
+            "proof_bytes": 520032,
+            "proof_sha256": "e3197f8107ba5efbd9c2b493f1f6b7b4123482085e72724663fbefda365a875f",
+            "proof_sha256_recomputed": true,
+            "log_sha256": {
+              "stdout": "f7d460b8e3045c280ea23e684640c475c0c99bd885f6a39a153db9e949f7fe6c",
+              "stderr": "6c01598895c1986c1a7fc5b2c7e19c428798e31bcbe094b797a1b219f6422cdb"
+            }
+          },
+          "verify": {
+            "status": "ok",
+            "test_passed": true,
+            "timeout_seconds": 600,
+            "rss_limit_bytes": 10737418240,
+            "physical_footprint_limit_bytes": 10737418240,
+            "maximum_rss_bytes": 2441445376,
+            "peak_memory_footprint_bytes": 2231896152,
+            "observed_group_rss_bytes": 2420899840,
+            "observed_group_physical_footprint_bytes": 2162068000,
+            "wall_elapsed_seconds": 2.929664134979248,
+            "api_seconds": 2.731980875,
+            "verifier_setup_seconds": 0.443922,
+            "verification_accepted": true,
+            "independent_expected_checked": true,
+            "proof_bytes": 520032,
+            "proof_sha256": "e3197f8107ba5efbd9c2b493f1f6b7b4123482085e72724663fbefda365a875f",
+            "proof_sha256_recomputed": false,
+            "log_sha256": {
+              "stdout": "7fe1e9d57f2c74200186309f8d434bafd59b8348051acb50f2e0acc3e71e6e4a",
+              "stderr": "fbad6e943d4dd317bc58bd8c6006e6cae7f284013c2c49699e8d7d280ed08f3c"
+            }
+          }
+        }
+      },
+      {
+        "iterations": 1024,
+        "baseline": {
+          "prove": {
+            "status": "skipped_after_resource_failure",
+            "api_seconds": null,
+            "verifier_setup_seconds": null,
+            "prover_setup_seconds": null
+          },
+          "verify": {
+            "status": "skipped_after_resource_failure",
+            "api_seconds": null,
+            "verifier_setup_seconds": null,
+            "verification_accepted": false,
+            "independent_expected_checked": false
+          }
+        },
+        "candidate": {
+          "prove": {
+            "status": "test_failure",
+            "test_passed": false,
+            "timeout_seconds": 600,
+            "rss_limit_bytes": 10737418240,
+            "physical_footprint_limit_bytes": 10737418240,
+            "maximum_rss_bytes": 4402397184,
+            "peak_memory_footprint_bytes": 4403285688,
+            "observed_group_rss_bytes": 4389273600,
+            "observed_group_physical_footprint_bytes": 4403384184,
+            "wall_elapsed_seconds": 4.0465569496154785,
+            "api_seconds": null,
+            "verifier_setup_seconds": null,
+            "prover_setup_seconds": null,
+            "log_sha256": {
+              "stdout": "48dd527123e162a00a511f5eab5e7cfe2e7168d8d841db984efdff74643e7ace",
+              "stderr": "a84231f0e95478f093b1e6f64bc82688d09cf4201593cb6108f45e7c5b193754"
+            }
+          },
+          "verify": {
+            "status": "skipped_prove_failed",
+            "api_seconds": null,
+            "verifier_setup_seconds": null,
+            "verification_accepted": false,
+            "independent_expected_checked": false
+          },
+          "failure_cause": "Upstream wiring address width assertion: needs 65 bits at 1024 iterations and 67 bits at 2048 iterations; at most 63 fit."
+        }
+      },
+      {
+        "iterations": 2048,
+        "baseline": {
+          "prove": {
+            "status": "skipped_after_resource_failure",
+            "api_seconds": null,
+            "verifier_setup_seconds": null,
+            "prover_setup_seconds": null
+          },
+          "verify": {
+            "status": "skipped_after_resource_failure",
+            "api_seconds": null,
+            "verifier_setup_seconds": null,
+            "verification_accepted": false,
+            "independent_expected_checked": false
+          }
+        },
+        "candidate": {
+          "prove": {
+            "status": "test_failure",
+            "test_passed": false,
+            "timeout_seconds": 600,
+            "rss_limit_bytes": 10737418240,
+            "physical_footprint_limit_bytes": 10737418240,
+            "maximum_rss_bytes": 6448513024,
+            "peak_memory_footprint_bytes": 8916016016,
+            "observed_group_rss_bytes": 6353829888,
+            "observed_group_physical_footprint_bytes": 8774310896,
+            "wall_elapsed_seconds": 9.690249919891357,
+            "api_seconds": null,
+            "verifier_setup_seconds": null,
+            "prover_setup_seconds": null,
+            "log_sha256": {
+              "stdout": "b270b7031553c4fc36745abb3ab4de053837bfd86a5149288e8c31961bbfe331",
+              "stderr": "206db31099075d2239dc8e54060c28d20add14dd8226c0e6143c1345be0bca6a"
+            }
+          },
+          "verify": {
+            "status": "skipped_prove_failed",
+            "api_seconds": null,
+            "verifier_setup_seconds": null,
+            "verification_accepted": false,
+            "independent_expected_checked": false
+          },
+          "failure_cause": "Upstream wiring address width assertion: needs 65 bits at 1024 iterations and 67 bits at 2048 iterations; at most 63 fit."
+        }
+      }
+    ],
+    "comparison_limits": [
+      "API timing differences include setup and do not isolate prover-kernel speed.",
+      "Do not extrapolate candidate results above 512 iterations.",
+      "The baseline 64-iteration timeout caused all higher baseline iteration counts to be skipped."
+    ]
+  },
+  "ethereum": {
+    "candidate_reduced_one_iteration": {
+      "iterations": 1,
+      "path": "m/44'/60'/0'/0/0",
+      "prove": {
+        "status": "ok",
+        "test_passed": true,
+        "timeout_seconds": 600,
+        "rss_limit_bytes": 10737418240,
+        "physical_footprint_limit_bytes": 10737418240,
+        "maximum_rss_bytes": 1220739072,
+        "peak_memory_footprint_bytes": 1149044056,
+        "observed_group_rss_bytes": 894795776,
+        "observed_group_physical_footprint_bytes": 848725360,
+        "wall_elapsed_seconds": 1.1247432231903076,
+        "api_seconds": 1.091987291,
+        "verifier_setup_seconds": 0.242346,
+        "prover_setup_seconds": 0.112285,
+        "proof_bytes": 554893,
+        "proof_sha256": "24fa615fdc49e72943fe5f5bd00277a430f11d90d326b852d2fdd09f9adf7112",
+        "proof_sha256_recomputed": true,
+        "log_sha256": {
+          "stdout": "5fe7e7222b74dd5727fe1de12e22f2a74b56d382489436ef01032958422d1ab0",
+          "stderr": "3485006f4cc57cb72a80e5019f3af83564f675526e961441c4d7607f867fbc5c"
+        },
+        "circuit_build_seconds": 0.475411,
+        "witness_populate_seconds": 0.021562,
+        "prover_seconds": 0.178323
+      },
+      "fresh_verify": {
+        "status": "ok",
+        "test_passed": true,
+        "timeout_seconds": 600,
+        "rss_limit_bytes": 10737418240,
+        "physical_footprint_limit_bytes": 10737418240,
+        "maximum_rss_bytes": 532250624,
+        "peak_memory_footprint_bytes": 471728944,
+        "observed_group_rss_bytes": 492208128,
+        "observed_group_physical_footprint_bytes": 419316768,
+        "wall_elapsed_seconds": 0.8929917812347412,
+        "api_seconds": 0.822734875,
+        "verifier_setup_seconds": 0.238902,
+        "verification_accepted": true,
+        "independent_expected_checked": true,
+        "proof_bytes": 554893,
+        "proof_sha256": "24fa615fdc49e72943fe5f5bd00277a430f11d90d326b852d2fdd09f9adf7112",
+        "proof_sha256_recomputed": false,
+        "log_sha256": {
+          "stdout": "87b7d0cde0a5c88f72de805ab9f52cfd6bbb7a2a0676d1740614407ba4f3ed34",
+          "stderr": "ca1ff41c7b8616f7fb5378a3b3c07f194848c9598acf07d2d66550cd00637303"
+        }
+      },
+      "statement": "Proof and fresh verification passed against the independent expected address."
+    },
+    "baseline_full_2048": {
+      "status": "memory_limit",
+      "test_passed": false,
+      "timeout_seconds": 600,
+      "rss_limit_bytes": 10737418240,
+      "physical_footprint_limit_bytes": 10737418240,
+      "observed_group_rss_bytes": 5259591680,
+      "observed_group_physical_footprint_bytes": 10767049128,
+      "wall_elapsed_seconds": 8.185383796691895,
+      "api_seconds": null,
+      "verifier_setup_seconds": null,
+      "prover_setup_seconds": null,
+      "log_sha256": {
+        "stdout": "702fd9532511d8353b89d93b6cdb935894ba67aaded15289e145c09e38b9dc96",
+        "stderr": "2591ea37ef520d3d00eb5bda285b79edad8458306852f3eededdbd86f567d3f3"
+      },
+      "circuit_build_seconds": null,
+      "witness_populate_seconds": null,
+      "prover_seconds": null
+    },
+    "candidate_full_2048": {
+      "status": "test_failure",
+      "test_passed": false,
+      "timeout_seconds": 600,
+      "rss_limit_bytes": 10737418240,
+      "physical_footprint_limit_bytes": 10737418240,
+      "maximum_rss_bytes": 6095405056,
+      "peak_memory_footprint_bytes": 8978439224,
+      "observed_group_rss_bytes": 5984944128,
+      "observed_group_physical_footprint_bytes": 8766348368,
+      "wall_elapsed_seconds": 12.609557867050171,
+      "api_seconds": null,
+      "verifier_setup_seconds": null,
+      "prover_setup_seconds": null,
+      "log_sha256": {
+        "stdout": "a03d0fdac9436bda609aa1d05c70b2f08b14104b78805356dd797f307068b015",
+        "stderr": "87209b33c48b7f0fcc67bc0f635d16315d2df38552da44041fba4c5a6c0c7f73"
+      },
+      "circuit_build_seconds": 11.684391,
+      "witness_populate_seconds": null,
+      "prover_seconds": null
+    },
+    "comparison_limit": "The earlier Rust 1.95.0 one-iteration Ethereum timeout and the candidate Rust 1.98.1 success are not a version-only comparison."
+  },
+  "candidate_capacity_failure": {
+    "standalone_pbkdf2_1024_required_address_bits": 65,
+    "standalone_pbkdf2_2048_required_address_bits": 67,
+    "upstream_maximum_address_bits": 63,
+    "panic_location": "crates/verifier/src/protocols/shift/wiring.rs:90",
+    "source": "https://github.com/IrreducibleOSS/binius64/blob/487127b4af96f5d0c0bf2c960fcd0c706ef13b11/crates/verifier/src/protocols/shift/wiring.rs#L77",
+    "resource_classification": "Assertion failure, not a timeout or memory-limit failure.",
+    "supported_setup_knob_found": false,
+    "ethereum_full_2048_peak_physical_footprint_bytes": 8978439224,
+    "configured_physical_footprint_limit_bytes": 10737418240
+  },
+  "candidate_validation": {
+    "required_rust": "1.98.1",
+    "focused_checks_passed": 20,
+    "coverage": [
+      "Three Ethereum compiled-constraint checks.",
+      "Small ZK roundtrips for SHA-512, Keccak, and one-iteration PBKDF2."
+    ],
+    "reduced_ethereum_proof_and_fresh_verify_passed": true,
+    "full_2048_iteration_ethereum_proof_passed": false,
+    "focused_receipt": "benchmarks/binius-upgrade-2026-12-05/candidate-focused-198/results.json"
+  },
+  "candidate_proof_artifacts": [
+    {
+      "statement": "standalone_pbkdf2",
+      "iterations": 1,
+      "bytes": 356704,
+      "sha256": "dc28bd9c136bc98ae3cc8e47841f9bda8146e8dd44d83518fe9c8785e4817dc4",
+      "recomputed_from_artifact": true
+    },
+    {
+      "statement": "standalone_pbkdf2",
+      "iterations": 2,
+      "bytes": 364176,
+      "sha256": "e928fe5c812da6084935f9a19e675074604a23c40686840b28a9c99ae7d643d7",
+      "recomputed_from_artifact": true
+    },
+    {
+      "statement": "standalone_pbkdf2",
+      "iterations": 4,
+      "bytes": 364256,
+      "sha256": "0c2343e584fe9b5a9123c57acda61c2bf09a46585cd0ad7f4ebf93fec28ddf7f",
+      "recomputed_from_artifact": true
+    },
+    {
+      "statement": "standalone_pbkdf2",
+      "iterations": 8,
+      "bytes": 371712,
+      "sha256": "579936ed04169f5c7303bf6068c3d1d470ba830c280f999aa71808b8c247e46a",
+      "recomputed_from_artifact": true
+    },
+    {
+      "statement": "standalone_pbkdf2",
+      "iterations": 16,
+      "bytes": 379216,
+      "sha256": "2bd9cab9664feaa053f29041e48152fc7463c06f03c0ff5e1655e52137c3eec7",
+      "recomputed_from_artifact": true
+    },
+    {
+      "statement": "standalone_pbkdf2",
+      "iterations": 32,
+      "bytes": 386720,
+      "sha256": "0f2f03fe908783e4183b62d0abba8c681ac2066329483b98d8c62d2060a7d4b6",
+      "recomputed_from_artifact": true
+    },
+    {
+      "statement": "standalone_pbkdf2",
+      "iterations": 64,
+      "bytes": 394224,
+      "sha256": "0252d399b2ce18044e7cd866fa6757edfc64f3c6938dedb58b9e313bfb9b7da9",
+      "recomputed_from_artifact": true
+    },
+    {
+      "statement": "standalone_pbkdf2",
+      "iterations": 128,
+      "bytes": 437376,
+      "sha256": "28b70bcfc8c99498a377bdee486e485d8a78ce2db989fba3a87c5690f74e7d58",
+      "recomputed_from_artifact": true
+    },
+    {
+      "statement": "standalone_pbkdf2",
+      "iterations": 256,
+      "bytes": 475376,
+      "sha256": "9f32d07962110ab408132a6403d1130dfc5a1843e8feec99e3f2d0f1643713fa",
+      "recomputed_from_artifact": true
+    },
+    {
+      "statement": "standalone_pbkdf2",
+      "iterations": 512,
+      "bytes": 520032,
+      "sha256": "e3197f8107ba5efbd9c2b493f1f6b7b4123482085e72724663fbefda365a875f",
+      "recomputed_from_artifact": true
+    },
+    {
+      "statement": "ethereum_exact",
+      "iterations": 1,
+      "bytes": 554893,
+      "sha256": "24fa615fdc49e72943fe5f5bd00277a430f11d90d326b852d2fdd09f9adf7112",
+      "recomputed_from_artifact": true
+    }
+  ],
+  "receipt_sha256": {
+    "benchmarks/binius-upgrade-2026-12-05/baseline-frozen-198.json": "dad2f43864664f73e2ff59819b464f2cc9dde8f7bd79e2a7d98271e79094fe2c",
+    "benchmarks/binius-upgrade-2026-12-05/candidate-frozen-198.json": "bc16a00ad8d3cecdf59b9082d54e15754cf2a1f66cca8fb4a6e5948d2767dd0a",
+    "benchmarks/binius-upgrade-2026-12-05/baseline-pbkdf2-198/results.json": "11bad2d4428e852c43fd67d8fac1cb8168eebcac019df571e520db88382c6605",
+    "benchmarks/binius-upgrade-2026-12-05/candidate-pbkdf2-198/results.json": "1351208661d67a792184c352ae1593400ebd4b05b75caf2bd0ff63467ca74fd8",
+    "benchmarks/binius-upgrade-2026-12-05/baseline-ethereum-full-198/results.json": "545da1af284566238e62b7cbdb04eddb5a58c7bef57b34d8fb32bfd41cd0d405",
+    "benchmarks/binius-upgrade-2026-12-05/candidate-ethereum-one-198/results.json": "904728892deb98700a668ce3a466a56bf58b9e558afb62f2c124f0ef46a83282",
+    "benchmarks/binius-upgrade-2026-12-05/candidate-ethereum-full-198/results.json": "4578a615488525fcd692a2183cad8026f57bdc388a546dedb943867ac0402fd1",
+    "benchmarks/binius-upgrade-2026-12-05/candidate-reproduction.json": "040dacba8a2eb546adf75ccd5c50d964a79723f41100629a77355e4c16209f56",
+    "benchmarks/binius-upgrade-2026-12-05/candidate-focused-198/results.json": "a1e45b42e4b513d0530ae16acb58f5118893ca22a09e3619a304f495b28df5c5"
+  },
+  "privacy_scope": "The existing Plonky3 lookup-total privacy limitation remains deferred at the user's request; see docs/chain-adapters.md.",
+  "extra_validation": {
+    "results_sha256": "1eea2d62b6f0b07f5ef1e52cdee4276f2a256758136ab66219a2aa3dedc9b887",
+    "receipt": "benchmarks/binius-upgrade-2026-12-05/candidate-extra-proof-checks-198/results.json",
+    "tests": [
+      {
+        "test": "keccak::tests::keccak_zk_roundtrip_empty_partial_words_and_max_len",
+        "status": "ok"
+      },
+      {
+        "test": "ethereum::tests::ethereum_zk_roundtrip_1",
+        "status": "ok"
+      },
+      {
+        "test": "ethereum::tests::ethereum_zk_roundtrip_2",
+        "status": "ok"
+      },
+      {
+        "test": "ethereum::tests::ethereum_zk_nonzero_path_roundtrip_1",
+        "status": "ok"
+      }
+    ],
+    "patch": "binius-487127-keccak-boundary-tests.patch",
+    "patch_sha256": "8cb621ae5373268c14c5276b16c33df5f0da7f61a24676a6cf9c6afd9106438a",
+    "measured_candidate_source_unchanged": true
+  }
+}
