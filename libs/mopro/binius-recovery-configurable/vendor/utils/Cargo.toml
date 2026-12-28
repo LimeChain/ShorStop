@@ -1,0 +1,22 @@
+[package]
+name = "binius-utils"
+version = "0.1.0"
+edition = "2024"
+authors = ["Irreducible Team"]
+build = "build.rs"
+
+
+[dependencies]
+array-util = { version = "1.0.2" }
+bytes = { version = "1.7.2" }
+hybrid-array = { version = "0.4.7" }
+rand = { version = "0.10.1", default-features = false, features = ["std", "std_rng"] }
+rayon = { version = "1.10.0" }
+regex = { version = "1.10", optional = true }
+thiserror = { version = "2.0.3" }
+
+[dev-dependencies]
+
+[features]
+default = []
+platform-diagnostics = ["dep:regex"]

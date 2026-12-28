@@ -1,0 +1,94 @@
+[package]
+name = "binius-prover"
+version = "0.1.0"
+edition = "2024"
+authors = ["Irreducible Team"]
+
+
+[dependencies]
+binius-alloc = { git = "https://github.com/IrreducibleOSS/binius64.git", rev = "487127b4af96f5d0c0bf2c960fcd0c706ef13b11" }
+binius-core = { git = "https://github.com/IrreducibleOSS/binius64.git", rev = "487127b4af96f5d0c0bf2c960fcd0c706ef13b11" }
+binius-field = { git = "https://github.com/IrreducibleOSS/binius64.git", rev = "487127b4af96f5d0c0bf2c960fcd0c706ef13b11" }
+binius-hash = { git = "https://github.com/IrreducibleOSS/binius64.git", rev = "487127b4af96f5d0c0bf2c960fcd0c706ef13b11" }
+binius-hash-prover = { git = "https://github.com/IrreducibleOSS/binius64.git", rev = "487127b4af96f5d0c0bf2c960fcd0c706ef13b11" }
+binius-ip = { git = "https://github.com/IrreducibleOSS/binius64.git", rev = "487127b4af96f5d0c0bf2c960fcd0c706ef13b11" }
+binius-iop = { git = "https://github.com/IrreducibleOSS/binius64.git", rev = "487127b4af96f5d0c0bf2c960fcd0c706ef13b11" }
+binius-iop-prover = { git = "https://github.com/IrreducibleOSS/binius64.git", rev = "487127b4af96f5d0c0bf2c960fcd0c706ef13b11", default-features = false }
+binius-ip-prover = { git = "https://github.com/IrreducibleOSS/binius64.git", rev = "487127b4af96f5d0c0bf2c960fcd0c706ef13b11", default-features = false }
+binius-math = { git = "https://github.com/IrreducibleOSS/binius64.git", rev = "487127b4af96f5d0c0bf2c960fcd0c706ef13b11" }
+binius-spartan-frontend = { git = "https://github.com/IrreducibleOSS/binius64.git", rev = "487127b4af96f5d0c0bf2c960fcd0c706ef13b11" }
+binius-spartan-prover = { git = "https://github.com/IrreducibleOSS/binius64.git", rev = "487127b4af96f5d0c0bf2c960fcd0c706ef13b11", default-features = false }
+binius-transcript = { git = "https://github.com/IrreducibleOSS/binius64.git", rev = "487127b4af96f5d0c0bf2c960fcd0c706ef13b11" }
+binius-verifier = { git = "https://github.com/IrreducibleOSS/binius64.git", rev = "487127b4af96f5d0c0bf2c960fcd0c706ef13b11" }
+binius-utils = { git = "https://github.com/IrreducibleOSS/binius64.git", rev = "487127b4af96f5d0c0bf2c960fcd0c706ef13b11" }
+bytemuck = { version = "1.18.0", features = ["derive", "min_const_generics", "must_cast", "zeroable_maybe_uninit", "extern_crate_alloc"] }
+bytes = { version = "1.7.2" }
+digest = { version = "0.11.2" }
+either = { version = "1.11.0" }
+getset = { version = "0.1.6" }
+itertools = { version = "0.15.0" }
+thiserror = { version = "2.0.3" }
+tracing = { version = "0.1.38" }
+rand = { version = "0.10.1", default-features = false, features = ["std", "std_rng"] }
+
+[dev-dependencies]
+binius-circuits = { git = "https://github.com/IrreducibleOSS/binius64.git", rev = "487127b4af96f5d0c0bf2c960fcd0c706ef13b11" }
+binius-frontend = { git = "https://github.com/IrreducibleOSS/binius64.git", rev = "487127b4af96f5d0c0bf2c960fcd0c706ef13b11" }
+binius-math = { git = "https://github.com/IrreducibleOSS/binius64.git", rev = "487127b4af96f5d0c0bf2c960fcd0c706ef13b11", features = ["test-utils"] }
+criterion = { version = "0.8.0", default-features = false }
+proptest = { version = "1.2.0", default-features = false, features = ["std"] }
+rstest = { version = "0.28.0" }
+rand = { version = "0.10.1", default-features = false, features = ["std", "std_rng", "thread_rng"] }
+sha2 = { version = "0.11.0" }
+
+[lib]
+bench = false
+
+[[bench]]
+name = "sumcheck"
+harness = false
+
+[[bench]]
+name = "batch_quadratic_mle"
+harness = false
+
+[[bench]]
+name = "bitand"
+harness = false
+
+[[bench]]
+name = "shift_reduction"
+harness = false
+
+[[bench]]
+name = "intmul"
+harness = false
+
+[[bench]]
+name = "binmul"
+harness = false
+
+[[bench]]
+name = "fold_words"
+harness = false
+
+[[bench]]
+name = "fold_across_words"
+harness = false
+
+[[bench]]
+name = "ring_switch"
+harness = false
+
+[[bench]]
+name = "prodcheck"
+harness = false
+
+[[bench]]
+name = "fracaddcheck"
+harness = false
+
+[features]
+default = []
+
+proof-gf256 = ["binius-verifier/proof-gf256"]

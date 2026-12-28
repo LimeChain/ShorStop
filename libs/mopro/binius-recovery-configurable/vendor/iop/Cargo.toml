@@ -1,0 +1,19 @@
+[package]
+name = "binius-iop"
+version = "0.1.0"
+edition = "2024"
+authors = ["Irreducible Team"]
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+binius-core = { git = "https://github.com/IrreducibleOSS/binius64.git", rev = "487127b4af96f5d0c0bf2c960fcd0c706ef13b11" }
+binius-field = { git = "https://github.com/IrreducibleOSS/binius64.git", rev = "487127b4af96f5d0c0bf2c960fcd0c706ef13b11" }
+binius-hash = { git = "https://github.com/IrreducibleOSS/binius64.git", rev = "487127b4af96f5d0c0bf2c960fcd0c706ef13b11" }
+binius-ip = { git = "https://github.com/IrreducibleOSS/binius64.git", rev = "487127b4af96f5d0c0bf2c960fcd0c706ef13b11" }
+binius-math = { git = "https://github.com/IrreducibleOSS/binius64.git", rev = "487127b4af96f5d0c0bf2c960fcd0c706ef13b11" }
+binius-transcript = { git = "https://github.com/IrreducibleOSS/binius64.git", rev = "487127b4af96f5d0c0bf2c960fcd0c706ef13b11" }
+binius-utils = { git = "https://github.com/IrreducibleOSS/binius64.git", rev = "487127b4af96f5d0c0bf2c960fcd0c706ef13b11" }
+digest = "0.11.2"
+getset = "0.1.6"
+itertools = "0.15.0"
+thiserror = "2.0.3"

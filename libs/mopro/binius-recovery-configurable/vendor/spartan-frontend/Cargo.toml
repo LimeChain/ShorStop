@@ -1,0 +1,16 @@
+[package]
+name = "binius-spartan-frontend"
+version = "0.1.0"
+edition = "2024"
+authors = ["Irreducible Team"]
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+binius-field = { git = "https://github.com/IrreducibleOSS/binius64.git", rev = "487127b4af96f5d0c0bf2c960fcd0c706ef13b11" }
+binius-utils = { git = "https://github.com/IrreducibleOSS/binius64.git", rev = "487127b4af96f5d0c0bf2c960fcd0c706ef13b11" }
+bytemuck = { version = "1.18.0", features = ["derive", "min_const_generics", "must_cast", "zeroable_maybe_uninit", "extern_crate_alloc"] }
+smallvec = { version = "1.15.1" }
+
+[dev-dependencies]
+binius-math = { features = ["test-utils"], git = "https://github.com/IrreducibleOSS/binius64.git", rev = "487127b4af96f5d0c0bf2c960fcd0c706ef13b11" }
+rand = { version = "0.10.1", default-features = false, features = ["std", "std_rng"] }
